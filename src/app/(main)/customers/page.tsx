@@ -31,6 +31,14 @@ import { Loader2, Lock } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { Customer } from '@/lib/types';
+import { columns } from '@/components/customers/columns';
+import { DataTable } from '@/components/data-table';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useMemoFirebase } from '@/firebase';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -44,6 +52,14 @@ export default function CustomersPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const firestore = useFirestore();
+
+  const customersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'customers');
+  }, [firestore]);
+  
+  const { data: customers, isLoading: isLoadingCustomers } = useCollection<Customer>(customersQuery);
 
   const form = useForm<z.infer<typeof customerFormSchema>>({
     resolver: zodResolver(customerFormSchema),
@@ -57,10 +73,23 @@ export default function CustomersPage() {
   });
 
   async function onSubmit(values: z.infer<typeof customerFormSchema>) {
+    if (!firestore) {
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Firestore is not initialized.",
+        });
+        return;
+    }
     setIsLoading(true);
-    console.log(values);
-    // Here you would typically send the data to your backend
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    const customerData = { 
+        ...values, 
+        createdAt: serverTimestamp(),
+        id: '' 
+    };
+    
+    addDocumentNonBlocking(collection(firestore, 'customers'), customerData);
+    
     toast({
       title: 'Customer Added',
       description: `Successfully added ${values.name}.`,
@@ -92,99 +121,115 @@ export default function CustomersPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Add New Customer</CardTitle>
-        <CardDescription>
-          Fill out the form below to add a new customer.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="John Doe" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="address"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Address</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div className="space-y-8">
+      <Card>
+        <CardHeader>
+          <CardTitle>Add New Customer</CardTitle>
+          <CardDescription>
+            Fill out the form below to add a new customer.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <FormField
                 control={form.control}
-                name="idType"
+                name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>ID Type</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="John Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Address</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <FormField
+                  control={form.control}
+                  name="idType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>ID Type</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select ID type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="ID">ID</SelectItem>
+                          <SelectItem value="PASSPORT">Passport</SelectItem>
+                          <SelectItem value="DRIVERS">Driver's License</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="tin"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>TIN</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select ID type" />
-                        </SelectTrigger>
+                        <Input placeholder="Taxpayer ID Number" {...field} />
                       </FormControl>
-                      <SelectContent>
-                        <SelectItem value="ID">ID</SelectItem>
-                        <SelectItem value="PASSPORT">Passport</SelectItem>
-                        <SelectItem value="DRIVERS">Driver's License</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="tin"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>TIN</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Taxpayer ID Number" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="sdNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>SD Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="SD#" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Add Customer
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="sdNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>SD Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="SD#" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <Button type="submit" disabled={isLoading}>
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Add Customer
+              </Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+            <CardTitle>Customers</CardTitle>
+            <CardDescription>A list of all customers in the system.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <DataTable 
+                columns={columns} 
+                data={customers || []} 
+                filterColumn='name'
+                filterPlaceholder='Filter by name...'
+            />
+        </CardContent>
+      </Card>
+    </div>
   );
 }

@@ -10,7 +10,7 @@ export interface User {
 export interface ActivityLog {
   id: string;
   adminId: string;
-  adminName: string;
+  adminName:string;
   action: string;
   timestamp: string;
   details?: string;
@@ -23,4 +23,8 @@ export interface Customer {
   idType: 'ID' | 'PASSPORT' | 'DRIVERS';
   tin: string;
   sdNumber: string;
+  createdAt?: {
+    seconds: number;
+    nanoseconds: number;
+  }
 }
