@@ -39,12 +39,12 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  address: z.string().min(5, { message: 'Address is required.' }),
+  address: z.string().min(1, { message: 'Address is required.' }),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
@@ -185,7 +185,24 @@ export default function EditCustomerPage() {
     }
   };
 
+  const handleRemoveSdNumber = async (sdToRemove: string) => {
+    if (!customerRef) return;
+    setIsSubmitting(true);
+    try {
+      await updateDoc(customerRef, {
+        sdNumbers: arrayRemove(sdToRemove)
+      });
+      toast({ title: 'SD Number Removed', description: `Successfully removed ${sdToRemove}.` });
+    } catch (error) {
+      console.error("Failed to remove SD number:", error);
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not remove SD number.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const capitalizeWords = (str: string) => {
+    if (!str) return '';
     return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
   };
 
@@ -197,14 +214,15 @@ export default function EditCustomerPage() {
     setIsSubmitting(true);
     try {
         const formattedName = capitalizeWords(values.name);
-        const updatedData: Partial<Omit<Customer, 'sdNumbers'>> = {
+        const updatedData: Partial<Omit<Customer, 'sdNumbers' | 'id'>> = {
             ...values,
             name: formattedName,
             updatedAt: serverTimestamp(),
         };
-        if (values.idImageUrl === undefined) {
-          updatedData.idImageUrl = '';
-        }
+        
+        // Ensure optional fields are not undefined
+        updatedData.idImageUrl = values.idImageUrl || '';
+
         await updateDoc(customerRef, updatedData);
         toast({ title: 'Customer Updated', description: `Successfully updated ${formattedName}.` });
         router.push(`/customers/${customerId}`);
@@ -300,7 +318,7 @@ export default function EditCustomerPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>ID Type</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl><SelectTrigger><SelectValue placeholder="Select ID type" /></SelectTrigger></FormControl>
                         <SelectContent>
                           <SelectItem value="ID">ID</SelectItem>
@@ -340,14 +358,29 @@ export default function EditCustomerPage() {
                 <FormLabel>SD Numbers</FormLabel>
                 <div className="flex flex-wrap gap-2">
                   {customer.sdNumbers?.map(sd => (
-                    <Badge key={sd} variant="secondary">{sd}</Badge>
+                    <Badge key={sd} variant="secondary" className="flex items-center gap-1">
+                      {sd}
+                      <Button 
+                        size="icon" 
+                        variant="ghost" 
+                        className="h-4 w-4 rounded-full"
+                        onClick={() => handleRemoveSdNumber(sd)}
+                        disabled={isSubmitting}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </Badge>
                   ))}
+                   {(!customer.sdNumbers || customer.sdNumbers.length === 0) && (
+                      <p className="text-sm text-muted-foreground">No SD numbers assigned.</p>
+                   )}
                 </div>
                  <div className="flex gap-2 pt-2">
                     <Input 
                       placeholder="Add new SD Number" 
                       value={newSdNumber}
                       onChange={(e) => setNewSdNumber(e.target.value)}
+                      className="max-w-xs"
                     />
                     <Button type="button" size="icon" onClick={handleAddSdNumber} disabled={isSubmitting || !newSdNumber.trim()}>
                       <PlusCircle className="h-4 w-4" />
@@ -409,5 +442,3 @@ export default function EditCustomerPage() {
     </div>
   );
 }
-
-    

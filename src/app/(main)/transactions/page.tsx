@@ -48,9 +48,10 @@ import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useDebounce } from 'use-debounce';
 
 const transactionFormSchema = z.object({
-  customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
+  customerName: z.string().min(1, { message: 'Customer name is required.' }),
   date: z.string().min(1, { message: 'A date is required.'}),
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
@@ -62,11 +63,11 @@ const transactionFormSchema = z.object({
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
   receiptUrl: z.string().optional(),
   sdNumber: z.string().min(1, { message: 'An SD number is required.' }),
-  // New customer fields
+  // New customer fields - all optional
   address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
-  tin: z.string().optional(),
+tin: z.string().optional(),
   idImageUrl: z.string().optional(),
 });
 
@@ -112,18 +113,22 @@ export default function TransactionsPage() {
       r: 0,
       t: 0,
       address: '',
+      idType: 'ID',
       idNumber: '',
       tin: '',
       sdNumber: '',
+      receiptUrl: '',
+      idImageUrl: '',
     },
   });
   
   const customerNameValue = form.watch('customerName');
+  const [debouncedCustomerName] = useDebounce(customerNameValue, 300);
   const totalValue = form.watch('total');
 
   useEffect(() => {
-    if (customerNameValue && customers) {
-      const foundCustomer = customers.find(c => c.name.toLowerCase() === customerNameValue.toLowerCase());
+    if (debouncedCustomerName && customers) {
+      const foundCustomer = customers.find(c => c.name.toLowerCase() === debouncedCustomerName.toLowerCase());
       if (foundCustomer) {
         setIsNewCustomer(false);
         setExistingCustomer(foundCustomer);
@@ -131,20 +136,35 @@ export default function TransactionsPage() {
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('tin', foundCustomer.tin);
-        if (foundCustomer.sdNumbers?.length > 0) {
+        if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
             form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
+        } else {
+            form.setValue('sdNumber', '');
         }
         if (foundCustomer.idImageUrl) {
           form.setValue('idImageUrl', foundCustomer.idImageUrl);
           setCapturedIdImage(foundCustomer.idImageUrl);
+        } else {
+          form.setValue('idImageUrl', '');
+          setCapturedIdImage(null);
         }
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
-        // Do not reset fields, allow manual entry
+        // Reset fields for new customer entry
+        form.setValue('address', '');
+        form.setValue('idType', 'ID');
+        form.setValue('idNumber', '');
+        form.setValue('tin', '');
+        form.setValue('sdNumber', '');
+        form.setValue('idImageUrl', '');
+        setCapturedIdImage(null);
       }
+    } else if (!debouncedCustomerName) {
+        setExistingCustomer(null);
+        setIsNewCustomer(false);
     }
-  }, [customerNameValue, customers, form]);
+  }, [debouncedCustomerName, customers, form]);
 
 
   useEffect(() => {
@@ -263,18 +283,23 @@ export default function TransactionsPage() {
         if (!newSdNumber.trim() || !existingCustomer || !firestore) return;
         
         setIsAddingSd(true);
+        const newSdNumberTrimmed = newSdNumber.trim();
         try {
             const customerRef = doc(firestore, 'customers', existingCustomer.id);
             await updateDoc(customerRef, {
-                sdNumbers: arrayUnion(newSdNumber.trim())
+                sdNumbers: arrayUnion(newSdNumberTrimmed)
             });
             
-            // This is a local update to avoid a full re-fetch
-            setExistingCustomer(prev => prev ? { ...prev, sdNumbers: [...(prev.sdNumbers || []), newSdNumber.trim()] } : null);
+            // This is a local update to avoid a full re-fetch and prevent glitches
+            setExistingCustomer(prev => {
+                if (!prev) return null;
+                const newSdNumbers = [...(prev.sdNumbers || []), newSdNumberTrimmed];
+                return { ...prev, sdNumbers: newSdNumbers };
+            });
 
-            form.setValue('sdNumber', newSdNumber.trim());
+            form.setValue('sdNumber', newSdNumberTrimmed);
             setNewSdNumber('');
-            toast({ title: "SD Number Added", description: `Added ${newSdNumber.trim()} to ${existingCustomer.name}` });
+            toast({ title: "SD Number Added", description: `Added ${newSdNumberTrimmed} to ${existingCustomer.name}` });
         } catch (error) {
             console.error("Error adding SD number", error);
             toast({ variant: 'destructive', title: "Error", description: "Failed to add SD number." });
@@ -284,6 +309,7 @@ export default function TransactionsPage() {
     }
   
   const capitalizeWords = (str: string) => {
+    if (!str) return '';
     return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
   };
 
@@ -303,23 +329,16 @@ export default function TransactionsPage() {
     const formattedName = capitalizeWords(values.customerName);
 
     if (isNewCustomer) {
-        const newCustomerData: { [key: string]: any } = {
+        const newCustomerData = {
             name: formattedName,
-            address: values.address,
-            idType: values.idType,
-            idNumber: values.idNumber,
-            tin: values.tin,
+            address: values.address || '',
+            idType: values.idType || 'ID',
+            idNumber: values.idNumber || '',
+            tin: values.tin || '',
             sdNumbers: values.sdNumber ? [values.sdNumber] : [],
             createdAt: serverTimestamp(),
-            idImageUrl: values.idImageUrl,
+            idImageUrl: values.idImageUrl || '',
         };
-        
-        // Sanitize new customer data
-        for (const key in newCustomerData) {
-            if (newCustomerData[key] === undefined) {
-                newCustomerData[key] = '';
-            }
-        }
         
         try {
             const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
@@ -350,13 +369,13 @@ export default function TransactionsPage() {
         return;
     }
 
-    const transactionData: { [key: string]: any } = {
+    const transactionData = {
       customerId: customerId,
       customerName: formattedName,
-      address: existingCustomer?.address || values.address,
-      idType: existingCustomer?.idType || values.idType,
-      idNumber: existingCustomer?.idNumber || values.idNumber,
-      tin: existingCustomer?.tin || values.tin,
+      address: existingCustomer?.address || values.address || '',
+      idType: existingCustomer?.idType || values.idType || 'ID',
+      idNumber: existingCustomer?.idNumber || values.idNumber || '',
+      tin: existingCustomer?.tin || values.tin || '',
       sdNumber: values.sdNumber,
       date: values.date,
       district: values.district,
@@ -368,15 +387,8 @@ export default function TransactionsPage() {
       r: values.r,
       t: values.t,
       createdAt: serverTimestamp(),
-      receiptUrl: values.receiptUrl
+      receiptUrl: values.receiptUrl || '',
     };
-
-    // Sanitize transaction data
-    for (const key in transactionData) {
-        if (transactionData[key] === undefined) {
-            transactionData[key] = '';
-        }
-    }
 
     try {
         await addDoc(collection(firestore, 'transactions'), transactionData);
@@ -384,25 +396,7 @@ export default function TransactionsPage() {
           title: 'Transaction Added',
           description: `Successfully added transaction for ${formattedName}.`,
         });
-        form.reset({
-            customerName: '',
-            date: format(new Date(), 'PPP'),
-            district: '2',
-            amountDwt: 0,
-            priceDwt: 0,
-            total: 0,
-            er: 210,
-            g: 0,
-            r: 0,
-            t: 0,
-            address: '',
-            idType: 'ID',
-            idNumber: '',
-            tin: '',
-            sdNumber: '',
-            idImageUrl: undefined,
-            receiptUrl: undefined,
-        });
+        form.reset();
         setCapturedReceiptImage(null);
         setCapturedIdImage(null);
         setIsNewCustomer(false);
@@ -451,6 +445,8 @@ export default function TransactionsPage() {
      );
   }
 
+  const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !customerNameValue);
+
   return (
     <Card>
       <CardHeader>
@@ -471,8 +467,11 @@ export default function TransactionsPage() {
                   <FormItem>
                     <FormLabel>Customer Name</FormLabel>
                     <FormControl>
-                        <Input placeholder="Enter customer name..." {...field} />
+                        <Input placeholder="Enter customer name..." {...field} list="customer-suggestions" />
                     </FormControl>
+                    <datalist id="customer-suggestions">
+                        {customers?.map(c => <option key={c.id} value={c.name} />)}
+                    </datalist>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -494,7 +493,7 @@ export default function TransactionsPage() {
              
              {isNewCustomer && customerNameValue && (
                 <div className="space-y-4 p-4 border rounded-md bg-muted/50">
-                     <p className="text-sm font-medium text-foreground">New Customer Details (Optional)</p>
+                     <p className="text-sm font-medium text-foreground">New Customer Details</p>
                     <FormField
                         control={form.control}
                         name="address"
@@ -670,7 +669,7 @@ export default function TransactionsPage() {
                         )}
                         />
                  ) : (
-                    !isNewCustomer && <Skeleton className="h-10 w-full"/>
+                    !isNewCustomer && <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem>
                  )}
             </div>
 
@@ -812,7 +811,7 @@ export default function TransactionsPage() {
               )}
             </div>
 
-            <Button type="submit" disabled={isSubmitting || areCustomersLoading || (!existingCustomer && !customerNameValue)}>
+            <Button type="submit" disabled={isButtonDisabled}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Add Transaction
             </Button>
@@ -822,5 +821,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
