@@ -119,6 +119,7 @@ export default function TransactionsPage() {
   });
 
   const totalValue = form.watch('total');
+  const customerNameValue = form.watch('customerName');
 
   useEffect(() => {
     if (typeof totalValue === 'number' && !isNaN(totalValue)) {
@@ -130,8 +131,6 @@ export default function TransactionsPage() {
         form.setValue('r', parseFloat(r.toFixed(2)));
     }
   }, [totalValue, form]);
-
-  const customerNameValue = form.watch('customerName');
 
   useEffect(() => {
     if (customerNameValue && customers) {
@@ -692,7 +691,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
-
-    
