@@ -106,13 +106,6 @@ export default function TransactionsPage() {
   const totalValue = form.watch('total');
 
   useEffect(() => {
-    const total = amountDwtValue * priceDwtValue;
-    if (total !== totalValue) {
-        form.setValue('total', total, { shouldValidate: true });
-    }
-  }, [amountDwtValue, priceDwtValue, form, totalValue]);
-
-  useEffect(() => {
       const g = totalValue + 7.5;
       const t = 2.5; // (g - totalValue) / 3 = 7.5 / 3
       const r = t * 2; // 2.5 * 2 = 5
@@ -534,3 +527,4 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
