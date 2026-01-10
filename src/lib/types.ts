@@ -36,7 +36,7 @@ export interface Transaction {
     id: string;
     customerId: string;
     customerName: string;
-    date: Date;
+    date: string;
     address: string;
     idType: 'ID' | 'PASSPORT' | 'DRIVERS';
     idNumber: string;

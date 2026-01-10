@@ -28,25 +28,19 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useState } from 'react';
-import { Loader2, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
-  date: z.date({
-    required_error: "A date is required.",
-  }),
+  date: z.string().min(1, { message: 'A date is required.'}),
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
   priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
@@ -94,7 +88,7 @@ export default function TransactionsPage() {
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       customerName: '',
-      date: new Date(),
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
@@ -211,7 +205,7 @@ export default function TransactionsPage() {
         return;
     }
 
-    const transactionData: Omit<Transaction, 'id'> = {
+    const transactionData: Omit<Transaction, 'id' | 'date'> & { date: string } = {
       ...values,
       customerId: customerId,
       customerName: customerDataForTx.name,
@@ -295,39 +289,11 @@ export default function TransactionsPage() {
                 control={form.control}
                 name="date"
                 render={({ field }) => (
-                  <FormItem className="flex flex-col">
+                  <FormItem>
                     <FormLabel>Date</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant={"outline"}
-                            className={cn(
-                              "w-full pl-3 text-left font-normal",
-                              !field.value && "text-muted-foreground"
-                            )}
-                          >
-                            {field.value ? (
-                              format(field.value, "PPP")
-                            ) : (
-                              <span>Pick a date</span>
-                            )}
-                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={field.onChange}
-                          disabled={(date) =>
-                            date > new Date() || date < new Date("1900-01-01")
-                          }
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <FormControl>
+                      <Input placeholder="e.g. January 1, 2024" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
