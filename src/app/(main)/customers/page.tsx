@@ -49,22 +49,21 @@ const customerFormSchema = z.object({
 });
 
 export default function CustomersPage() {
-  const { user: authUser, isLoading: isAuthLoading } = useAuth();
-  const { user: firebaseUser, isUserLoading: isUserHookLoading } = useUser();
+  const { user: authUserFromCustomHook } = useAuth(); // We still need this for role
+  const { user: firebaseUser, isUserLoading } = useUser(); // Single source of truth for auth state
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
 
-  const isDataLoading = isAuthLoading || isUserHookLoading;
-  const isAdmin = authUser?.role === 'ADMIN';
+  // Determine admin status based on our custom user object, but only when firebase has confirmed a user.
+  const isAdmin = firebaseUser && authUserFromCustomHook?.role === 'ADMIN';
 
   const customersQuery = useMemoFirebase(() => {
-    // We only create the query if we have a firestore instance AND the user is logged in
-    // AND the custom auth hook confirms they are an admin.
-    if (!firestore || !firebaseUser || !isAdmin) return null;
+    // Stricter condition: only create the query if firestore is ready AND user loading is finished AND we have a confirmed admin.
+    if (!firestore || isUserLoading || !isAdmin) return null;
     return collection(firestore, 'customers');
-  }, [firestore, firebaseUser, isAdmin]);
-  
+  }, [firestore, isUserLoading, isAdmin]);
+
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
   const form = useForm<z.infer<typeof customerFormSchema>>({
@@ -79,23 +78,24 @@ export default function CustomersPage() {
   });
 
   async function onSubmit(values: z.infer<typeof customerFormSchema>) {
-    if (!firestore) {
-        toast({
-            variant: "destructive",
-            title: "Error",
-            description: "Firestore is not initialized.",
-        });
-        return;
+    // Final check before submission
+    if (!firestore || !isAdmin) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Error',
+        description: 'You must be an authenticated admin to add a customer.',
+      });
+      return;
     }
     setIsSubmitting(true);
-    const customerData = { 
-        ...values, 
-        createdAt: serverTimestamp(),
-        id: '' 
+    const customerData = {
+      ...values,
+      createdAt: serverTimestamp(),
+      id: '',
     };
-    
+
     addDocumentNonBlocking(collection(firestore, 'customers'), customerData);
-    
+
     toast({
       title: 'Customer Added',
       description: `Successfully added ${values.name}.`,
@@ -104,39 +104,39 @@ export default function CustomersPage() {
     setIsSubmitting(false);
   }
 
-  // Show a loading state while any auth is being checked
-  if (isDataLoading) {
+  // Show a loading state while Firebase auth is being checked
+  if (isUserLoading) {
     return (
-        <div className="space-y-8">
-            <Card>
-                <CardHeader>
-                    <Skeleton className="h-8 w-48" />
-                    <Skeleton className="h-4 w-64" />
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-4">
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-20 w-full" />
-                        <div className="grid grid-cols-3 gap-4">
-                           <Skeleton className="h-10 w-full" />
-                           <Skeleton className="h-10 w-full" />
-                           <Skeleton className="h-10 w-full" />
-                        </div>
-                        <Skeleton className="h-10 w-32" />
-                    </div>
-                </CardContent>
-            </Card>
-             <Card>
-                <CardHeader>
-                    <Skeleton className="h-8 w-32" />
-                    <Skeleton className="h-4 w-48" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full" />
-                </CardContent>
-            </Card>
-        </div>
-    )
+      <div className="space-y-8">
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-64" />
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-20 w-full" />
+              <div className="grid grid-cols-3 gap-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+              <Skeleton className="h-10 w-32" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-8 w-32" />
+            <Skeleton className="h-4 w-48" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-48 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   // After auth check, if user is not an admin, show access denied
@@ -146,7 +146,7 @@ export default function CustomersPage() {
         <CardHeader>
           <CardTitle>Access Denied</CardTitle>
           <CardDescription>
-            You do not have permission to view this page.
+            You do not have permission to view or manage customers.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -162,6 +162,7 @@ export default function CustomersPage() {
     );
   }
 
+  // Only render the page content if the user is a confirmed admin
   return (
     <div className="space-y-8">
       <Card>
@@ -250,7 +251,7 @@ export default function CustomersPage() {
                   )}
                 />
               </div>
-              <Button type="submit" disabled={isSubmitting || isDataLoading || !isAdmin}>
+              <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Add Customer
               </Button>
@@ -260,22 +261,22 @@ export default function CustomersPage() {
       </Card>
       <Card>
         <CardHeader>
-            <CardTitle>Customers</CardTitle>
-            <CardDescription>A list of all customers in the system.</CardDescription>
+          <CardTitle>Customers</CardTitle>
+          <CardDescription>A list of all customers in the system.</CardDescription>
         </CardHeader>
         <CardContent>
-            {areCustomersLoading ? (
-                 <div className="flex items-center justify-center p-8">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                 </div>
-            ) : (
-                <DataTable 
-                    columns={columns} 
-                    data={customers || []} 
-                    filterColumn='name'
-                    filterPlaceholder='Filter by name...'
-                />
-            )}
+          {areCustomersLoading ? (
+            <div className="flex items-center justify-center p-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={customers || []}
+              filterColumn="name"
+              filterPlaceholder="Filter by name..."
+            />
+          )}
         </CardContent>
       </Card>
     </div>
