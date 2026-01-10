@@ -109,7 +109,7 @@ export default function LoginPage() {
       </CardContent>
       <CardFooter>
         <p className="text-xs text-center text-muted-foreground w-full">
-          Use admin@adroit.com or editor@adroit.com with password: 'password'
+          Use vgt@admin.com with password: 'Aquagend5683'
         </p>
       </CardFooter>
     </Card>

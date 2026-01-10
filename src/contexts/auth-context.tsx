@@ -17,6 +17,16 @@ async function checkCredentials(user: string, pass: string): Promise<User | null
       avatar: 'https://picsum.photos/seed/1/100/100'
     };
   }
+  if (user === 'vgt@admin.com' && pass === 'Aquagend5683') {
+    return {
+      id: '3',
+      name: 'VGT Admin',
+      email: 'vgt@admin.com',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      avatar: 'https://picsum.photos/seed/3/100/100'
+    };
+  }
   if (user === 'editor@adroit.com' && pass === 'password') {
     return {
       id: '2',
