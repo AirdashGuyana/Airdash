@@ -55,12 +55,15 @@ export default function CustomersPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
 
+  const isDataLoading = isAuthLoading || isUserHookLoading;
+  const isAdmin = authUser?.role === 'ADMIN';
+
   const customersQuery = useMemoFirebase(() => {
     // We only create the query if we have a firestore instance AND the user is logged in
     // AND the custom auth hook confirms they are an admin.
-    if (!firestore || !firebaseUser || !authUser || authUser.role !== 'ADMIN') return null;
+    if (!firestore || !firebaseUser || !isAdmin) return null;
     return collection(firestore, 'customers');
-  }, [firestore, firebaseUser, authUser]);
+  }, [firestore, firebaseUser, isAdmin]);
   
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
@@ -102,7 +105,7 @@ export default function CustomersPage() {
   }
 
   // Show a loading state while any auth is being checked
-  if (isAuthLoading || isUserHookLoading) {
+  if (isDataLoading) {
     return (
         <div className="space-y-8">
             <Card>
@@ -137,7 +140,7 @@ export default function CustomersPage() {
   }
 
   // After auth check, if user is not an admin, show access denied
-  if (authUser?.role !== 'ADMIN') {
+  if (!isAdmin) {
     return (
       <Card>
         <CardHeader>
@@ -247,7 +250,7 @@ export default function CustomersPage() {
                   )}
                 />
               </div>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" disabled={isSubmitting || isDataLoading || !isAdmin}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Add Customer
               </Button>
