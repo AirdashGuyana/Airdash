@@ -240,7 +240,7 @@ export default function TransactionsPage() {
                                 toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
                             } else {
                                 console.error("XHR upload error:", xhr.responseText);
-                                throw new Error('Failed to upload image to Backblaze.');
+                                toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload image to storage.' });
                             }
                              setIsSubmitting(false);
                              setIsCameraOpen(false);
@@ -248,7 +248,7 @@ export default function TransactionsPage() {
 
                         xhr.onerror = () => {
                             console.error('XHR request failed');
-                            toast({ variant: 'destructive', title: 'Upload Failed', description: 'Network error during upload.' });
+                            toast({ variant: 'destructive', title: 'Upload Failed', description: 'Network error during upload. Check CORS rules on your bucket.' });
                             setIsSubmitting(false);
                             setIsCameraOpen(false);
                         };
