@@ -29,6 +29,7 @@ import { useFirestore } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 
 const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: string, customerName: string }) => {
@@ -92,7 +93,15 @@ export const columns: ColumnDef<Customer>[] = [
             <ArrowUpDown className="ml-2 h-4 w-4" />
           </Button>
         )
-      },
+    },
+    cell: ({ row }) => {
+      const customer = row.original;
+      return (
+        <Link href={`/customers/${customer.id}`} className="hover:underline">
+          {customer.name}
+        </Link>
+      )
+    }
   },
   {
     accessorKey: 'address',
@@ -137,6 +146,9 @@ export const columns: ColumnDef<Customer>[] = [
               onClick={() => navigator.clipboard.writeText(customer.id)}
             >
               Copy customer ID
+            </DropdownMenuItem>
+             <DropdownMenuItem asChild>
+              <Link href={`/customers/${customer.id}`}>View details</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled>Edit customer</DropdownMenuItem>
