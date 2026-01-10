@@ -27,8 +27,8 @@ import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Camera, Loader2, Paperclip } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
@@ -37,6 +37,15 @@ import { Customer, Transaction } from '@/lib/types';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import Image from 'next/image';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
@@ -49,6 +58,7 @@ const transactionFormSchema = z.object({
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
   r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
+  receiptUrl: z.string().optional(),
   // New customer fields
   address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
@@ -76,6 +86,13 @@ export default function TransactionsPage() {
   const firestore = useFirestore();
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
+  
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || isUserLoading) return null;
@@ -101,24 +118,18 @@ export default function TransactionsPage() {
   });
 
   const customerNameValue = form.watch('customerName');
-  
-  useEffect(() => {
-    const subscription = form.watch((value, { name }) => {
-      if (name === 'total') {
-        const total = parseFloat(String(value.total)) || 0;
-        if (!isNaN(total)) {
-            const g = total * 1.075;
-            const t = (g - total) / 3;
-            const r = t * 2;
+  const totalValue = form.watch('total');
 
-            form.setValue('g', parseFloat(g.toFixed(2)), { shouldValidate: true });
-            form.setValue('t', parseFloat(t.toFixed(2)), { shouldValidate: true });
-            form.setValue('r', parseFloat(r.toFixed(2)), { shouldValidate: true });
-        }
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form]);
+  useEffect(() => {
+    if (typeof totalValue === 'number') {
+      const g = totalValue * 1.075;
+      const t = (g - totalValue) / 3;
+      const r = t * 2;
+      form.setValue('g', parseFloat(g.toFixed(2)));
+      form.setValue('t', parseFloat(t.toFixed(2)));
+      form.setValue('r', parseFloat(r.toFixed(2)));
+    }
+  }, [totalValue, form]);
 
 
   useEffect(() => {
@@ -127,7 +138,6 @@ export default function TransactionsPage() {
       if (foundCustomer) {
         setIsNewCustomer(false);
         setExistingCustomer(foundCustomer);
-        // Clear new customer fields
         form.setValue('address', foundCustomer.address);
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
@@ -136,7 +146,6 @@ export default function TransactionsPage() {
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
-        // Reset fields for new entry
         form.setValue('address', '');
         form.setValue('idType', 'ID');
         form.setValue('idNumber', '');
@@ -145,6 +154,58 @@ export default function TransactionsPage() {
       }
     }
   }, [customerNameValue, customers, form]);
+
+  useEffect(() => {
+    if (isCameraOpen) {
+      const getCameraPermission = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          console.error('Camera API is not available.');
+          setHasCameraPermission(false);
+          toast({ variant: 'destructive', title: 'Error', description: 'Camera not supported on this device.' });
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings.',
+          });
+        }
+      };
+      getCameraPermission();
+    } else {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
+      }
+    }
+  }, [isCameraOpen, toast]);
+
+  const handleCapture = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+        const dataUrl = canvas.toDataURL('image/png');
+        setCapturedImage(dataUrl);
+        form.setValue('receiptUrl', dataUrl);
+        setIsCameraOpen(false);
+      }
+    }
+  };
 
 
   async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
@@ -247,6 +308,7 @@ export default function TransactionsPage() {
         r: 0,
         t: 0,
     });
+    setCapturedImage(null);
     setIsNewCustomer(false);
     setExistingCustomer(null);
     setIsSubmitting(false);
@@ -533,6 +595,39 @@ export default function TransactionsPage() {
                   )}
                 />
             </div>
+            
+            <div className="flex items-center gap-4">
+              <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline">
+                    <Paperclip className="mr-2 h-4 w-4" />
+                    Attach Receipt
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Capture Receipt</DialogTitle>
+                  </DialogHeader>
+                  <div>
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                    <canvas ref={canvasRef} className="hidden" />
+                  </div>
+                  <DialogFooter>
+                    <Button onClick={handleCapture} disabled={!hasCameraPermission}>
+                      <Camera className="mr-2 h-4 w-4" />
+                      Capture
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {capturedImage && (
+                <div className="flex items-center gap-2">
+                  <Image src={capturedImage} alt="Receipt preview" width={40} height={40} className="rounded-md" />
+                  <span className="text-sm text-muted-foreground">Receipt attached.</span>
+                </div>
+              )}
+            </div>
 
             <Button type="submit" disabled={isSubmitting || (!existingCustomer && !isNewCustomer)}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -544,7 +639,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
-
-    

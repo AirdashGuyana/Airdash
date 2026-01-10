@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Loader2 } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { transactionColumns } from './transaction-columns';
+import Image from 'next/image';
 
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();

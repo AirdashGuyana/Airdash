@@ -4,8 +4,16 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { Transaction } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, Image as ImageIcon } from 'lucide-react';
 import { format } from 'date-fns';
+import Image from 'next/image';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 
 export const transactionColumns: ColumnDef<Transaction>[] = [
   {
@@ -83,5 +91,34 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
   {
     accessorKey: 'district',
     header: 'District',
+  },
+  {
+    accessorKey: 'receiptUrl',
+    header: 'Receipt',
+    cell: ({ row }) => {
+      const receiptUrl = row.getValue('receiptUrl') as string | undefined;
+
+      if (!receiptUrl) {
+        return <span className="text-muted-foreground">N/A</span>;
+      }
+
+      return (
+         <Dialog>
+            <DialogTrigger asChild>
+                <Button variant="ghost" size="icon">
+                    <ImageIcon className="h-4 w-4" />
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Receipt</DialogTitle>
+                </DialogHeader>
+                <div className="relative w-full aspect-[9/16] overflow-hidden rounded-md">
+                   <Image src={receiptUrl} alt="Transaction Receipt" layout="fill" objectFit="contain" />
+                </div>
+            </DialogContent>
+         </Dialog>
+      );
+    },
   },
 ];

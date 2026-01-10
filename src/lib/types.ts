@@ -50,6 +50,7 @@ export interface Transaction {
     g: number;
     r: number;
     t: number;
+    receiptUrl?: string;
     createdAt?: {
         seconds: number;
         nanoseconds: number;
