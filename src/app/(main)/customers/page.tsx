@@ -28,13 +28,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useState } from 'react';
 import { Loader2, Lock } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { Customer } from '@/lib/types';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
+import { Customer, User } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -49,20 +48,24 @@ const customerFormSchema = z.object({
 });
 
 export default function CustomersPage() {
-  const { user: authUserFromCustomHook } = useAuth(); // We still need this for role
-  const { user: firebaseUser, isUserLoading } = useUser(); // Single source of truth for auth state
+  const { user: firebaseUser, isUserLoading } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
 
-  // Determine admin status based on our custom user object, but only when firebase has confirmed a user.
-  const isAdmin = firebaseUser && authUserFromCustomHook?.role === 'ADMIN';
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !firebaseUser) return null;
+    return doc(firestore, 'users', firebaseUser.uid);
+  }, [firestore, firebaseUser]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<User>(userDocRef);
+
+  const isAdmin = userProfile?.role === 'ADMIN';
 
   const customersQuery = useMemoFirebase(() => {
-    // Stricter condition: only create the query if firestore is ready AND user loading is finished AND we have a confirmed admin.
-    if (!firestore || isUserLoading || !isAdmin) return null;
+    if (!firestore || !isAdmin) return null;
     return collection(firestore, 'customers');
-  }, [firestore, isUserLoading, isAdmin]);
+  }, [firestore, isAdmin]);
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
@@ -78,7 +81,6 @@ export default function CustomersPage() {
   });
 
   async function onSubmit(values: z.infer<typeof customerFormSchema>) {
-    // Final check before submission
     if (!firestore || !isAdmin) {
       toast({
         variant: 'destructive',
@@ -104,8 +106,7 @@ export default function CustomersPage() {
     setIsSubmitting(false);
   }
 
-  // Show a loading state while Firebase auth is being checked
-  if (isUserLoading) {
+  if (isUserLoading || isProfileLoading) {
     return (
       <div className="space-y-8">
         <Card>
@@ -139,7 +140,6 @@ export default function CustomersPage() {
     );
   }
 
-  // After auth check, if user is not an admin, show access denied
   if (!isAdmin) {
     return (
       <Card>
@@ -162,7 +162,6 @@ export default function CustomersPage() {
     );
   }
 
-  // Only render the page content if the user is a confirmed admin
   return (
     <div className="space-y-8">
       <Card>

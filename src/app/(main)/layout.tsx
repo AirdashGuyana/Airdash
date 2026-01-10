@@ -3,21 +3,21 @@
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (!isUserLoading && !user) {
       router.replace('/login');
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isUserLoading, user, router]);
 
-  if (isLoading || !isAuthenticated) {
+  if (isUserLoading || !user) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <div className="flex items-center space-x-4">

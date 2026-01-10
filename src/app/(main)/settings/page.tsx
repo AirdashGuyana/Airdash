@@ -1,10 +1,28 @@
 'use client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAuth } from "@/hooks/use-auth";
-import { Lock } from "lucide-react";
+import { useDoc, useFirestore, useMemoFirebase, useUser } from "@/firebase";
+import { User } from "@/lib/types";
+import { doc } from "firebase/firestore";
+import { Loader2, Lock } from "lucide-react";
 
 export default function SettingsPage() {
-    const { user } = useAuth();
+    const { user: firebaseUser, isUserLoading } = useUser();
+    const firestore = useFirestore();
+
+    const userDocRef = useMemoFirebase(() => {
+        if (!firestore || !firebaseUser) return null;
+        return doc(firestore, 'users', firebaseUser.uid);
+    }, [firestore, firebaseUser]);
+
+    const { data: userProfile, isLoading: isProfileLoading } = useDoc<User>(userDocRef);
+
+    if (isUserLoading || isProfileLoading) {
+        return (
+            <div className="flex items-center justify-center p-8">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        );
+    }
 
     return (
         <Card>
@@ -13,7 +31,7 @@ export default function SettingsPage() {
                 <CardDescription>Manage application settings. Access is restricted.</CardDescription>
             </CardHeader>
             <CardContent>
-                {user?.role === 'ADMIN' ? (
+                {userProfile?.role === 'ADMIN' ? (
                     <div>
                         <h3 className="font-semibold mb-2">Administrator Access</h3>
                         <p className="text-sm text-muted-foreground">You have full access to all settings because you are an administrator.</p>

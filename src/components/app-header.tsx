@@ -17,17 +17,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useAuth } from '@/hooks/use-auth';
-import { Home, LogOut, User } from 'lucide-react';
+import { useAuth, useUser } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { Home, LogOut, User as UserIcon } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import React from 'react';
 
 export function AppHeader() {
-  const { user, logout } = useAuth();
+  const auth = useAuth();
+  const { user } = useUser();
+  const router = useRouter();
   const pathname = usePathname();
   
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push('/login');
+  };
+
   const pathSegments = pathname.split('/').filter(Boolean);
 
   const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -67,26 +75,26 @@ export function AppHeader() {
             size="icon"
             className="overflow-hidden rounded-full"
           >
-            {user?.avatar ? (
+            {user?.photoURL ? (
               <Image
-                src={user.avatar}
+                src={user.photoURL}
                 width={36}
                 height={36}
                 alt="Avatar"
                 className="overflow-hidden rounded-full"
               />
             ) : (
-                <User className="h-5 w-5" />
+                <UserIcon className="h-5 w-5" />
             )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>{user?.name}</DropdownMenuLabel>
+          <DropdownMenuLabel>{user?.displayName || user?.email}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled>Profile</DropdownMenuItem>
           <DropdownMenuItem disabled>Settings</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={logout}>
+          <DropdownMenuItem onClick={handleLogout}>
             <LogOut className="mr-2 h-4 w-4" />
             Logout
           </DropdownMenuItem>

@@ -4,7 +4,10 @@ export interface User {
   email: string;
   role: 'ADMIN' | 'EDITOR';
   status: 'ACTIVE' | 'DISABLED';
-  avatar: string;
+  avatar?: string; // made optional
+  roleId?: string;
+  isEnabled?: boolean;
+  username?: string;
 }
 
 export interface ActivityLog {
