@@ -13,6 +13,70 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Badge } from '../ui/badge';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { useFirestore } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useToast } from '@/hooks/use-toast';
+
+
+const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: string, customerName: string }) => {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const handleDelete = () => {
+    if (!firestore) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Firestore is not available.',
+        });
+        return;
+    }
+    const customerDocRef = doc(firestore, 'customers', customerId);
+    deleteDocumentNonBlocking(customerDocRef);
+    toast({
+        title: 'Customer Deleted',
+        description: `Successfully deleted ${customerName}.`,
+    });
+  };
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
+          Delete customer
+        </div>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This action cannot be undone. This will permanently delete the customer
+            &quot;{customerName}&quot; and remove their data from our servers.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
+
 
 export const columns: ColumnDef<Customer>[] = [
   {
@@ -71,7 +135,7 @@ export const columns: ColumnDef<Customer>[] = [
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled>Edit customer</DropdownMenuItem>
-            <DropdownMenuItem disabled className="text-destructive">Delete customer</DropdownMenuItem>
+             <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
           </DropdownMenuContent>
         </DropdownMenu>
       );
