@@ -31,6 +31,10 @@ export interface Customer {
     seconds: number;
     nanoseconds: number;
   } | any;
+   updatedAt?: {
+    seconds: number;
+    nanoseconds: number;
+  } | any;
 }
 
 export interface Transaction {

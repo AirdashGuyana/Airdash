@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { doc, collection, query, where } from 'firebase/firestore';
@@ -9,16 +9,18 @@ import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Loader2, FilePenLine, ArrowLeft } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();
   const firestore = useFirestore();
+  const router = useRouter();
 
   const customerRef = useMemoFirebase(() => {
     if (!firestore || !customerId) return null;
@@ -33,24 +35,29 @@ export default function CustomerDetailsPage() {
   const { data: customer, isLoading: isCustomerLoading } = useDoc<Customer>(customerRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
-  if (isCustomerLoading || areTransactionsLoading) {
+  if (isCustomerLoading) {
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+            <Skeleton className="h-10 w-10" />
+            <Skeleton className="h-8 w-48" />
+        </div>
         <Card>
           <CardHeader>
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
+            <Skeleton className="h-8 w-32" />
           </CardHeader>
-          <CardContent className="space-y-4">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-3/4" />
+          <CardContent className="grid gap-6 md:grid-cols-3">
+             <Skeleton className="h-32 w-full" />
+             <div className="md:col-span-2 grid gap-4">
+                <Skeleton className="h-6 w-full" />
+                <Skeleton className="h-6 w-full" />
+                <Skeleton className="h-6 w-3/4" />
+             </div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <Skeleton className="h-8 w-32" />
-            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-8 w-48" />
           </CardHeader>
           <CardContent>
             <Skeleton className="h-48 w-full" />
@@ -62,61 +69,91 @@ export default function CustomerDetailsPage() {
 
   if (!customer) {
     return (
-      <Card>
+       <Card>
         <CardHeader>
           <CardTitle>Customer Not Found</CardTitle>
         </CardHeader>
         <CardContent>
           <p>The customer you are looking for does not exist.</p>
+           <Button onClick={() => router.back()} variant="outline" className="mt-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Go Back
+          </Button>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+                 <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9">
+                    <ArrowLeft className="h-5 w-5" />
+                    <span className="sr-only">Back</span>
+                </Button>
+                <h1 className="text-2xl font-semibold md:text-3xl">{customer.name}</h1>
+            </div>
+            <Button onClick={() => router.push(`/customers/${customerId}/edit`)}>
+                <FilePenLine className="mr-2 h-4 w-4" />
+                Edit Customer
+            </Button>
+        </div>
+      
       <Card>
         <CardHeader>
-          <CardTitle>{customer.name}</CardTitle>
-          <CardDescription>Customer Details</CardDescription>
+            <CardTitle>Customer Information</CardTitle>
+            <CardDescription>Personal and identification details.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
-          <div>
-            <p className="font-medium">Address</p>
-            <p className="text-muted-foreground">{customer.address}</p>
-          </div>
-          <div>
-            <p className="font-medium">ID Information</p>
-            <p className="text-muted-foreground">
-              {customer.idType}: {customer.idNumber}
-            </p>
-          </div>
-          <div>
-            <p className="font-medium">TIN</p>
-            <p className="text-muted-foreground">{customer.tin}</p>
-          </div>
-          <div>
-            <p className="font-medium">SD Number</p>
-            <p className="text-muted-foreground">{customer.sdNumber}</p>
-          </div>
-          {customer.idImageUrl && (
-             <div>
-                <p className="font-medium">ID Document</p>
+        <CardContent className="grid gap-8 md:grid-cols-3">
+            {customer.idImageUrl ? (
                  <Dialog>
                     <DialogTrigger asChild>
-                       <Button variant="link" className="p-0 h-auto">View Image</Button>
+                       <div className="relative aspect-[3/4] w-full max-w-xs cursor-pointer overflow-hidden rounded-lg border shadow-sm mx-auto md:mx-0">
+                           <Image src={customer.idImageUrl} alt="Customer ID" fill objectFit="cover" />
+                       </div>
                     </DialogTrigger>
-                    <DialogContent className="max-w-3xl">
+                    <DialogContent className="max-w-xl">
                         <DialogHeader>
-                            <DialogTitle>Customer ID</DialogTitle>
+                            <DialogTitle>Customer ID: {customer.idNumber}</DialogTitle>
                         </DialogHeader>
-                        <div className="relative w-full aspect-[9/16] overflow-hidden rounded-md">
-                           <Image src={customer.idImageUrl} alt="Customer ID" layout="fill" objectFit="contain" />
+                        <div className="relative mx-auto w-full max-w-md aspect-[3/4] overflow-hidden rounded-md">
+                           <Image src={customer.idImageUrl} alt="Customer ID" fill objectFit="contain" />
                         </div>
                     </DialogContent>
                  </Dialog>
-             </div>
-          )}
+            ) : (
+                <div className="aspect-[3/4] w-full max-w-xs flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto md:mx-0">
+                    <span>No ID Image</span>
+                </div>
+            )}
+
+            <div className="md:col-span-2 grid gap-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-2">
+                    <p className="font-medium text-muted-foreground">Address</p>
+                    <p className="col-span-2">{customer.address}</p>
+                </div>
+                <Separator />
+                <div className="grid grid-cols-2 gap-2">
+                    <p className="font-medium text-muted-foreground">ID Type</p>
+                    <p>{customer.idType}</p>
+                </div>
+                 <Separator />
+                <div className="grid grid-cols-2 gap-2">
+                    <p className="font-medium text-muted-foreground">ID Number</p>
+                    <p>{customer.idNumber}</p>
+                </div>
+                <Separator />
+                <div className="grid grid-cols-2 gap-2">
+                    <p className="font-medium text-muted-foreground">TIN</p>
+                    <p>{customer.tin}</p>
+                </div>
+                <Separator />
+                <div className="grid grid-cols-2 gap-2">
+                    <p className="font-medium text-muted-foreground">SD Number</p>
+                    <p>{customer.sdNumber}</p>
+                </div>
+            </div>
         </CardContent>
       </Card>
 

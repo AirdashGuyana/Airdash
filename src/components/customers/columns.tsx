@@ -29,6 +29,7 @@ import { doc } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 
 const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: string, customerName: string }) => {
@@ -96,7 +97,7 @@ export const columns: ColumnDef<Customer>[] = [
     cell: ({ row }) => {
       const customer = row.original;
       return (
-        <Link href={`/customers/${customer.id}`} className="hover:underline font-medium">
+        <Link href={`/customers/${customer.id}`} className="hover:underline font-medium text-primary">
           {customer.name}
         </Link>
       )
@@ -105,6 +106,7 @@ export const columns: ColumnDef<Customer>[] = [
   {
     accessorKey: 'address',
     header: 'Address',
+    cell: ({ row }) => <div className="truncate max-w-xs">{row.getValue("address")}</div>
   },
   {
     accessorKey: 'idNumber',
@@ -122,6 +124,7 @@ export const columns: ColumnDef<Customer>[] = [
     id: 'actions',
     cell: ({ row }) => {
       const customer = row.original;
+      const router = useRouter();
 
       return (
         <div className="flex justify-end">
@@ -142,8 +145,10 @@ export const columns: ColumnDef<Customer>[] = [
                 <DropdownMenuItem asChild>
                 <Link href={`/customers/${customer.id}`}>View details</Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(`/customers/${customer.id}/edit`)}>
+                  Edit customer
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem disabled>Edit customer</DropdownMenuItem>
                 <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
             </DropdownMenuContent>
             </DropdownMenu>
