@@ -118,8 +118,8 @@ export default function TransactionsPage() {
     },
   });
   
-  const totalValue = form.watch('total');
   const customerNameValue = form.watch('customerName');
+  const totalValue = form.watch('total');
 
   useEffect(() => {
     const total = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
@@ -213,6 +213,7 @@ export default function TransactionsPage() {
                     }
                     setIsSubmitting(true);
                     try {
+                        // 1. Get a pre-signed URL from our API
                         const response = await fetch('/api/upload-url', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -226,12 +227,14 @@ export default function TransactionsPage() {
 
                         const { uploadUrl, publicUrl } = await response.json();
 
+                        // 2. Upload the file to Backblaze B2 using XMLHttpRequest
                         const xhr = new XMLHttpRequest();
                         xhr.open('PUT', uploadUrl, true);
                         xhr.setRequestHeader('Content-Type', blob.type);
                         
                         xhr.onload = () => {
                             if (xhr.status >= 200 && xhr.status < 300) {
+                                // 3. Set the public URL in the form
                                 setCapturedImage(publicUrl);
                                 form.setValue('receiptUrl', publicUrl);
                                 toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
@@ -704,5 +707,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
