@@ -101,17 +101,17 @@ export default function TransactionsPage() {
   });
 
   const customerNameValue = form.watch('customerName');
-  const amountDwtValue = form.watch('amountDwt');
-  const priceDwtValue = form.watch('priceDwt');
   const totalValue = form.watch('total');
 
   useEffect(() => {
+    if (typeof totalValue === 'number' && !isNaN(totalValue)) {
       const g = totalValue + 7.5;
-      const t = 2.5; // (g - totalValue) / 3 = 7.5 / 3
-      const r = t * 2; // 2.5 * 2 = 5
+      const t = (g - totalValue) / 3;
+      const r = t * 2;
       form.setValue('g', g);
       form.setValue('t', t);
       form.setValue('r', r);
+    }
   }, [totalValue, form]);
 
 
@@ -527,4 +527,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
