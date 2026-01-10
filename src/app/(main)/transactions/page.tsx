@@ -1,0 +1,344 @@
+'use client';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useState } from 'react';
+import { Loader2, Calendar as CalendarIcon } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { Customer, Transaction } from '@/lib/types';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const transactionFormSchema = z.object({
+  customerId: z.string().min(1, { message: 'Please select a customer.' }),
+  date: z.date({
+    required_error: "A date is required.",
+  }),
+  district: z.string().min(1, { message: 'District is required.' }),
+  amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
+  priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
+  er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
+  g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
+  r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
+  t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
+});
+
+export default function TransactionsPage() {
+  const { isUserLoading } = useUser();
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const firestore = useFirestore();
+
+  const customersQuery = useMemoFirebase(() => {
+    if (!firestore || isUserLoading) return null;
+    return collection(firestore, 'customers');
+  }, [firestore, isUserLoading]);
+
+  const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
+
+  const form = useForm<z.infer<typeof transactionFormSchema>>({
+    resolver: zodResolver(transactionFormSchema),
+    defaultValues: {
+      customerId: '',
+      date: new Date(),
+      district: '',
+      amountDwt: 0,
+      priceDwt: 0,
+      er: 0,
+      g: 0,
+      r: 0,
+      t: 0,
+    },
+  });
+
+  const selectedCustomerId = form.watch('customerId');
+  const selectedCustomer = customers?.find(c => c.id === selectedCustomerId);
+
+  async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
+    if (!firestore || !selectedCustomer) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Customer not found or Firestore is unavailable.',
+      });
+      return;
+    }
+    setIsSubmitting(true);
+    
+    const transactionData: Omit<Transaction, 'id'> = {
+      ...values,
+      customerName: selectedCustomer.name,
+      address: selectedCustomer.address,
+      idType: selectedCustomer.idType,
+      tin: selectedCustomer.tin,
+      sdNumber: selectedCustomer.sdNumber,
+      createdAt: serverTimestamp(),
+    };
+
+    addDocumentNonBlocking(collection(firestore, 'transactions'), transactionData);
+
+    toast({
+      title: 'Transaction Added',
+      description: `Successfully added transaction for ${selectedCustomer.name}.`,
+    });
+    form.reset();
+    setIsSubmitting(false);
+  }
+  
+  if (isUserLoading) {
+     return (
+       <div className="space-y-8">
+         <Card>
+           <CardHeader>
+             <Skeleton className="h-8 w-48" />
+             <Skeleton className="h-4 w-64" />
+           </CardHeader>
+           <CardContent>
+             <div className="space-y-6">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <div className="grid grid-cols-2 gap-6">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+                <div className="grid grid-cols-4 gap-6">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+                <Skeleton className="h-10 w-32" />
+             </div>
+           </CardContent>
+         </Card>
+       </div>
+     );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Add New Transaction</CardTitle>
+        <CardDescription>
+          Create a new transaction record for a customer.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="customerId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Customer Name</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger disabled={areCustomersLoading}>
+                          <SelectValue placeholder={areCustomersLoading ? "Loading..." : "Select a customer"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {customers?.map(customer => (
+                          <SelectItem key={customer.id} value={customer.id}>{customer.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+               <FormField
+                control={form.control}
+                name="date"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Date</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant={"outline"}
+                            className={cn(
+                              "w-full pl-3 text-left font-normal",
+                              !field.value && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value ? (
+                              format(field.value, "PPP")
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value}
+                          onSelect={field.onChange}
+                          disabled={(date) =>
+                            date > new Date() || date < new Date("1900-01-01")
+                          }
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+             
+             {selectedCustomer && (
+              <div className="space-y-4 p-4 border rounded-md bg-muted/50">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                      <p><strong className="font-medium">Address:</strong> {selectedCustomer.address}</p>
+                      <p><strong className="font-medium">ID Type:</strong> {selectedCustomer.idType}</p>
+                      <p><strong className="font-medium">TIN:</strong> {selectedCustomer.tin}</p>
+                      <p><strong className="font-medium">SD#:</strong> {selectedCustomer.sdNumber}</p>
+                  </div>
+              </div>
+             )}
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <FormField
+                  control={form.control}
+                  name="district"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>District</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. Paramaribo" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="amountDwt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Amount DWT</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="priceDwt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Price DWT</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+               <FormField
+                  control={form.control}
+                  name="er"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>ER$</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="g"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>G$</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="r"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>R$</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="t"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>T$</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+            </div>
+
+            <Button type="submit" disabled={isSubmitting || !selectedCustomer}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Add Transaction
+            </Button>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
+  );
+}

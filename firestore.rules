@@ -70,5 +70,12 @@ service cloud.firestore {
     match /customers/{customerId} {
       allow read, write: if isSignedIn();
     }
+    
+    /**
+     * @description Manages transaction data. Any signed-in user can manage transactions.
+     */
+    match /transactions/{transactionId} {
+      allow read, write: if isSignedIn();
+    }
   }
 }

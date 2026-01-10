@@ -29,3 +29,25 @@ export interface Customer {
     nanoseconds: number;
   }
 }
+
+export interface Transaction {
+    id: string;
+    customerId: string;
+    customerName: string;
+    date: Date;
+    address: string;
+    idType: 'ID' | 'PASSPORT' | 'DRIVERS';
+    tin: string;
+    sdNumber: string;
+    district: string;
+    amountDwt: number;
+    priceDwt: number;
+    er: number;
+    g: number;
+    r: number;
+    t: number;
+    createdAt?: {
+        seconds: number;
+        nanoseconds: number;
+    };
+}
