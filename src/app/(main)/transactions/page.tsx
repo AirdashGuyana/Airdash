@@ -26,11 +26,11 @@ import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, Calendar as CalendarIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp } from 'firebase/firestore';
+import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -39,9 +39,10 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 
 const transactionFormSchema = z.object({
-  customerId: z.string().min(1, { message: 'Please select a customer.' }),
+  customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
   date: z.date({
     required_error: "A date is required.",
   }),
@@ -52,13 +53,31 @@ const transactionFormSchema = z.object({
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
   r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
+  // New customer fields
+  address: z.string().optional(),
+  idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
+  tin: z.string().optional(),
+  sdNumber: z.string().optional(),
+}).refine(data => {
+    // If the customer is new, these fields are required
+    if (data.customerName && !data.address) return false;
+    if (data.customerName && !data.idType) return false;
+    if (data.customerName && !data.tin) return false;
+    if (data.customerName && !data.sdNumber) return false;
+    return true;
+}, {
+    message: "Please fill out all fields for the new customer.",
+    path: ["address"], // show error on one of the new fields
 });
+
 
 export default function TransactionsPage() {
   const { isUserLoading } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
+  const [isNewCustomer, setIsNewCustomer] = useState(false);
+  const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || isUserLoading) return null;
@@ -70,7 +89,7 @@ export default function TransactionsPage() {
   const form = useForm<z.infer<typeof transactionFormSchema>>({
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
-      customerId: '',
+      customerName: '',
       date: new Date(),
       district: '',
       amountDwt: 0,
@@ -82,27 +101,108 @@ export default function TransactionsPage() {
     },
   });
 
-  const selectedCustomerId = form.watch('customerId');
-  const selectedCustomer = customers?.find(c => c.id === selectedCustomerId);
+  const customerNameValue = form.watch('customerName');
+
+  useEffect(() => {
+    if (customerNameValue && customers) {
+      const foundCustomer = customers.find(c => c.name.toLowerCase() === customerNameValue.toLowerCase());
+      if (foundCustomer) {
+        setIsNewCustomer(false);
+        setExistingCustomer(foundCustomer);
+        // Clear new customer fields
+        form.setValue('address', foundCustomer.address);
+        form.setValue('idType', foundCustomer.idType);
+        form.setValue('tin', foundCustomer.tin);
+        form.setValue('sdNumber', foundCustomer.sdNumber);
+      } else {
+        setIsNewCustomer(true);
+        setExistingCustomer(null);
+        // Reset fields for new entry
+        form.setValue('address', '');
+        form.setValue('idType', 'ID');
+        form.setValue('tin', '');
+        form.setValue('sdNumber', '');
+      }
+    }
+  }, [customerNameValue, customers, form]);
+
 
   async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
-    if (!firestore || !selectedCustomer) {
+    if (!firestore) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'Customer not found or Firestore is unavailable.',
+        description: 'Firestore is unavailable.',
       });
       return;
     }
     setIsSubmitting(true);
     
+    let customerId = existingCustomer?.id;
+    let customerDataForTx = {
+        name: values.customerName,
+        address: existingCustomer?.address || values.address!,
+        idType: existingCustomer?.idType || values.idType!,
+        tin: existingCustomer?.tin || values.tin!,
+        sdNumber: existingCustomer?.sdNumber || values.sdNumber!,
+    };
+
+
+    if (isNewCustomer) {
+        if (!values.address || !values.idType || !values.tin || !values.sdNumber) {
+             toast({
+                variant: 'destructive',
+                title: 'Missing Information',
+                description: 'Please fill all details for the new customer.',
+            });
+            setIsSubmitting(false);
+            return;
+        }
+        const newCustomerData = {
+            name: values.customerName,
+            address: values.address,
+            idType: values.idType,
+            tin: values.tin,
+            sdNumber: values.sdNumber,
+            createdAt: serverTimestamp(),
+        };
+        try {
+            const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
+            customerId = docRef.id;
+            toast({
+                title: 'Customer Added',
+                description: `Successfully added new customer ${values.customerName}.`,
+            });
+        } catch (error) {
+            console.error("Error creating customer:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Could not create new customer.',
+            });
+            setIsSubmitting(false);
+            return;
+        }
+    }
+    
+    if (!customerId) {
+         toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Could not determine customer.',
+        });
+        setIsSubmitting(false);
+        return;
+    }
+
     const transactionData: Omit<Transaction, 'id'> = {
       ...values,
-      customerName: selectedCustomer.name,
-      address: selectedCustomer.address,
-      idType: selectedCustomer.idType,
-      tin: selectedCustomer.tin,
-      sdNumber: selectedCustomer.sdNumber,
+      customerId: customerId,
+      customerName: customerDataForTx.name,
+      address: customerDataForTx.address,
+      idType: customerDataForTx.idType,
+      tin: customerDataForTx.tin,
+      sdNumber: customerDataForTx.sdNumber,
       createdAt: serverTimestamp(),
     };
 
@@ -110,9 +210,11 @@ export default function TransactionsPage() {
 
     toast({
       title: 'Transaction Added',
-      description: `Successfully added transaction for ${selectedCustomer.name}.`,
+      description: `Successfully added transaction for ${values.customerName}.`,
     });
     form.reset();
+    setIsNewCustomer(false);
+    setExistingCustomer(null);
     setIsSubmitting(false);
   }
   
@@ -152,7 +254,7 @@ export default function TransactionsPage() {
       <CardHeader>
         <CardTitle>Add New Transaction</CardTitle>
         <CardDescription>
-          Create a new transaction record for a customer.
+          Create a new transaction record. Enter a name to find an existing customer or create a new one.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -161,22 +263,13 @@ export default function TransactionsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
                 control={form.control}
-                name="customerId"
+                name="customerName"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Customer Name</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger disabled={areCustomersLoading}>
-                          <SelectValue placeholder={areCustomersLoading ? "Loading..." : "Select a customer"} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {customers?.map(customer => (
-                          <SelectItem key={customer.id} value={customer.id}>{customer.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                        <Input placeholder="Enter customer name..." {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -224,13 +317,82 @@ export default function TransactionsPage() {
               />
             </div>
              
-             {selectedCustomer && (
+             {isNewCustomer && customerNameValue && (
+                <div className="space-y-4 p-4 border rounded-md bg-muted/50">
+                     <p className="text-sm font-medium text-foreground">New Customer Details</p>
+                    <FormField
+                        control={form.control}
+                        name="address"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Address</FormLabel>
+                            <FormControl>
+                            <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <FormField
+                            control={form.control}
+                            name="idType"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>ID Type</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select ID type" />
+                                    </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                    <SelectItem value="ID">ID</SelectItem>
+                                    <SelectItem value="PASSPORT">Passport</SelectItem>
+                                    <SelectItem value="DRIVERS">Driver's License</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="tin"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>TIN</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Taxpayer ID Number" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="sdNumber"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>SD Number</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="SD#" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                </div>
+             )}
+             
+            {existingCustomer && (
               <div className="space-y-4 p-4 border rounded-md bg-muted/50">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                      <p><strong className="font-medium">Address:</strong> {selectedCustomer.address}</p>
-                      <p><strong className="font-medium">ID Type:</strong> {selectedCustomer.idType}</p>
-                      <p><strong className="font-medium">TIN:</strong> {selectedCustomer.tin}</p>
-                      <p><strong className="font-medium">SD#:</strong> {selectedCustomer.sdNumber}</p>
+                      <p><strong className="font-medium">Address:</strong> {existingCustomer.address}</p>
+                      <p><strong className="font-medium">ID Type:</strong> {existingCustomer.idType}</p>
+                      <p><strong className="font-medium">TIN:</strong> {existingCustomer.tin}</p>
+                      <p><strong className="font-medium">SD#:</strong> {existingCustomer.sdNumber}</p>
                   </div>
               </div>
              )}
@@ -332,7 +494,7 @@ export default function TransactionsPage() {
                 />
             </div>
 
-            <Button type="submit" disabled={isSubmitting || !selectedCustomer}>
+            <Button type="submit" disabled={isSubmitting || (!existingCustomer && !isNewCustomer)}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Add Transaction
             </Button>
