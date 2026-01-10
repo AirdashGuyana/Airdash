@@ -535,10 +535,10 @@ export default function TransactionsPage() {
                                 Attach ID
                             </Button>
                             </DialogTrigger>
-                            <DialogContent>
+                            <DialogContent className="max-w-sm">
                             <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
                             <div>
-                                <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                                <video ref={videoRef} className="w-full aspect-[9/16] rounded-md bg-muted" autoPlay muted playsInline />
                                 <canvas ref={canvasRef} className="hidden" />
                                 {hasCameraPermission === false && (
                                 <Alert variant="destructive" className="mt-4">
@@ -700,12 +700,12 @@ export default function TransactionsPage() {
                     Attach Receipt
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-xl">
                   <DialogHeader>
                     <DialogTitle>Capture Receipt</DialogTitle>
                   </DialogHeader>
                   <div>
-                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                    <video ref={videoRef} className="w-full aspect-[16/9] rounded-md bg-muted" autoPlay muted playsInline />
                     <canvas ref={canvasRef} className="hidden" />
                      {hasCameraPermission === false && (
                         <Alert variant="destructive" className="mt-4">
@@ -743,3 +743,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
