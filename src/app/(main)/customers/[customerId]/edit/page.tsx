@@ -185,6 +185,9 @@ export default function EditCustomerPage() {
     }
   };
 
+  const capitalizeWords = (str: string) => {
+    return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+  };
 
   async function onSubmit(values: CustomerFormData) {
     if (!firestore || !customerRef) {
@@ -193,15 +196,17 @@ export default function EditCustomerPage() {
     }
     setIsSubmitting(true);
     try {
+        const formattedName = capitalizeWords(values.name);
         const updatedData: Partial<Omit<Customer, 'sdNumbers'>> = {
             ...values,
+            name: formattedName,
             updatedAt: serverTimestamp(),
         };
         if (values.idImageUrl === undefined) {
           updatedData.idImageUrl = '';
         }
         await updateDoc(customerRef, updatedData);
-        toast({ title: 'Customer Updated', description: `Successfully updated ${values.name}.` });
+        toast({ title: 'Customer Updated', description: `Successfully updated ${formattedName}.` });
         router.push(`/customers/${customerId}`);
     } catch (error) {
         console.error("Failed to update customer:", error);
@@ -404,3 +409,5 @@ export default function EditCustomerPage() {
     </div>
   );
 }
+
+    

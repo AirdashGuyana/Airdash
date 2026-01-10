@@ -166,7 +166,10 @@ export default function CustomersPage() {
             }
         }
     };
-
+  
+  const capitalizeWords = (str: string) => {
+    return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+  };
 
   async function onSubmit(values: z.infer<typeof customerFormSchema>) {
     if (!firestore) {
@@ -179,29 +182,29 @@ export default function CustomersPage() {
     }
     setIsSubmitting(true);
     
-    // Sanitize data to prevent Firestore errors with `undefined`
-    const sanitizedValues: { [key: string]: any } = {};
-    for (const key in values) {
-      if (Object.prototype.hasOwnProperty.call(values, key)) {
-        const value = (values as any)[key];
-        sanitizedValues[key] = value === undefined ? '' : value;
-      }
-    }
+    const formattedName = capitalizeWords(values.name);
 
-    const { sdNumber, ...rest } = sanitizedValues;
-
-    const customerData = {
-      ...rest,
-      sdNumbers: sdNumber ? [sdNumber] : [],
+    const customerData: { [key: string]: any } = {
+      ...values,
+      name: formattedName,
+      sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
       id: '', // This will be replaced by Firestore
     };
+    delete customerData.sdNumber;
+    
+    // Sanitize data to prevent Firestore errors with `undefined`
+    for (const key in customerData) {
+      if (customerData[key] === undefined) {
+        customerData[key] = '';
+      }
+    }
 
     try {
         await addDoc(collection(firestore, 'customers'), customerData);
         toast({
             title: 'Customer Added',
-            description: `Successfully added ${values.name}.`,
+            description: `Successfully added ${formattedName}.`,
         });
         form.reset();
         setCapturedImage(null);
@@ -421,3 +424,5 @@ export default function CustomersPage() {
     </div>
   );
 }
+
+    

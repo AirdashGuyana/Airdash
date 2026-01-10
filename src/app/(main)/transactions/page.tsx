@@ -282,6 +282,10 @@ export default function TransactionsPage() {
             setIsAddingSd(false);
         }
     }
+  
+  const capitalizeWords = (str: string) => {
+    return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+  };
 
 
   async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
@@ -296,10 +300,11 @@ export default function TransactionsPage() {
     setIsSubmitting(true);
     
     let customerId = existingCustomer?.id;
+    const formattedName = capitalizeWords(values.customerName);
 
     if (isNewCustomer) {
         const newCustomerData: { [key: string]: any } = {
-            name: values.customerName,
+            name: formattedName,
             address: values.address,
             idType: values.idType,
             idNumber: values.idNumber,
@@ -321,7 +326,7 @@ export default function TransactionsPage() {
             customerId = docRef.id;
             toast({
                 title: 'Customer Added',
-                description: `Successfully added new customer ${values.customerName}.`,
+                description: `Successfully added new customer ${formattedName}.`,
             });
         } catch (error) {
             console.error("Error creating customer:", error);
@@ -347,7 +352,7 @@ export default function TransactionsPage() {
 
     const transactionData: { [key: string]: any } = {
       customerId: customerId,
-      customerName: values.customerName,
+      customerName: formattedName,
       address: existingCustomer?.address || values.address,
       idType: existingCustomer?.idType || values.idType,
       idNumber: existingCustomer?.idNumber || values.idNumber,
@@ -377,7 +382,7 @@ export default function TransactionsPage() {
         await addDoc(collection(firestore, 'transactions'), transactionData);
         toast({
           title: 'Transaction Added',
-          description: `Successfully added transaction for ${values.customerName}.`,
+          description: `Successfully added transaction for ${formattedName}.`,
         });
         form.reset({
             customerName: '',
@@ -817,3 +822,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
