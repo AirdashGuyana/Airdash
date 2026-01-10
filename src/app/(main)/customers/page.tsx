@@ -32,12 +32,11 @@ import { Camera, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp } from 'firebase/firestore';
+import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -178,21 +177,40 @@ export default function CustomersPage() {
       return;
     }
     setIsSubmitting(true);
+    
+    // Sanitize data to prevent Firestore errors with `undefined`
+    const sanitizedValues: { [key: string]: any } = {};
+    for (const key in values) {
+      if (Object.prototype.hasOwnProperty.call(values, key)) {
+        const value = (values as any)[key];
+        sanitizedValues[key] = value === undefined ? '' : value;
+      }
+    }
+
     const customerData = {
-      ...values,
+      ...sanitizedValues,
       createdAt: serverTimestamp(),
-      id: '',
+      id: '', // This will be replaced by Firestore
     };
 
-    addDocumentNonBlocking(collection(firestore, 'customers'), customerData);
-
-    toast({
-      title: 'Customer Added',
-      description: `Successfully added ${values.name}.`,
-    });
-    form.reset();
-    setCapturedImage(null);
-    setIsSubmitting(false);
+    try {
+        await addDoc(collection(firestore, 'customers'), customerData);
+        toast({
+            title: 'Customer Added',
+            description: `Successfully added ${values.name}.`,
+        });
+        form.reset();
+        setCapturedImage(null);
+    } catch (error) {
+        console.error("Error adding customer:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Could not add customer.',
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   }
 
   if (isUserLoading || areCustomersLoading) {
@@ -346,7 +364,7 @@ export default function CustomersPage() {
                        <DialogTitle>Capture ID Image</DialogTitle>
                      </DialogHeader>
                      <div>
-                       <video ref={videoRef} className="w-full aspect-[9/16] rounded-md bg-muted" autoPlay muted playsInline />
+                       <video ref={videoRef} className="w-full aspect-[3/4] rounded-md bg-muted" autoPlay muted playsInline />
                        <canvas ref={canvasRef} className="hidden" />
                         {hasCameraPermission === false && (
                            <Alert variant="destructive" className="mt-4">
@@ -368,7 +386,7 @@ export default function CustomersPage() {
 
                  {capturedImage && (
                    <div className="flex items-center gap-2">
-                     <Image src={capturedImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover" />
+                     <Image src={capturedImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
                      <span className="text-sm text-muted-foreground">ID attached.</span>
                    </div>
                  )}
@@ -399,3 +417,5 @@ export default function CustomersPage() {
     </div>
   );
 }
+
+    

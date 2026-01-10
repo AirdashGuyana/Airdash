@@ -34,7 +34,6 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -109,6 +108,10 @@ export default function TransactionsPage() {
       g: 0,
       r: 0,
       t: 0,
+      address: '',
+      idNumber: '',
+      tin: '',
+      sdNumber: '',
     },
   });
   
@@ -126,7 +129,10 @@ export default function TransactionsPage() {
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('tin', foundCustomer.tin);
         form.setValue('sdNumber', foundCustomer.sdNumber);
-        form.setValue('idImageUrl', foundCustomer.idImageUrl);
+        if (foundCustomer.idImageUrl) {
+          form.setValue('idImageUrl', foundCustomer.idImageUrl);
+          setCapturedIdImage(foundCustomer.idImageUrl);
+        }
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
@@ -261,18 +267,9 @@ export default function TransactionsPage() {
     setIsSubmitting(true);
     
     let customerId = existingCustomer?.id;
-    let customerDataForTx = {
-        name: values.customerName,
-        address: existingCustomer?.address || values.address,
-        idType: existingCustomer?.idType || values.idType,
-        idNumber: existingCustomer?.idNumber || values.idNumber,
-        tin: existingCustomer?.tin || values.tin,
-        sdNumber: existingCustomer?.sdNumber || values.sdNumber,
-    };
-
 
     if (isNewCustomer) {
-        const newCustomerData: Partial<Customer> = {
+        const newCustomerData: { [key: string]: any } = {
             name: values.customerName,
             address: values.address,
             idType: values.idType,
@@ -280,11 +277,16 @@ export default function TransactionsPage() {
             tin: values.tin,
             sdNumber: values.sdNumber,
             createdAt: serverTimestamp(),
+            idImageUrl: values.idImageUrl,
         };
-        if (values.idImageUrl) {
-            newCustomerData.idImageUrl = values.idImageUrl;
+        
+        // Sanitize new customer data
+        for (const key in newCustomerData) {
+            if (newCustomerData[key] === undefined) {
+                newCustomerData[key] = '';
+            }
         }
-
+        
         try {
             const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
             customerId = docRef.id;
@@ -314,14 +316,14 @@ export default function TransactionsPage() {
         return;
     }
 
-    const transactionData: Omit<Transaction, 'id' | 'date'> & { date: string, createdAt: any } = {
+    const transactionData: { [key: string]: any } = {
       customerId: customerId,
-      customerName: customerDataForTx.name,
-      address: customerDataForTx.address || '',
-      idType: customerDataForTx.idType || 'ID',
-      idNumber: customerDataForTx.idNumber || '',
-      tin: customerDataForTx.tin || '',
-      sdNumber: customerDataForTx.sdNumber || '',
+      customerName: values.customerName,
+      address: existingCustomer?.address || values.address,
+      idType: existingCustomer?.idType || values.idType,
+      idNumber: existingCustomer?.idNumber || values.idNumber,
+      tin: existingCustomer?.tin || values.tin,
+      sdNumber: existingCustomer?.sdNumber || values.sdNumber,
       date: values.date,
       district: values.district,
       amountDwt: values.amountDwt,
@@ -332,42 +334,55 @@ export default function TransactionsPage() {
       r: values.r,
       t: values.t,
       createdAt: serverTimestamp(),
+      receiptUrl: values.receiptUrl
     };
 
-    if (values.receiptUrl) {
-        (transactionData as Transaction).receiptUrl = values.receiptUrl;
+    // Sanitize transaction data
+    for (const key in transactionData) {
+        if (transactionData[key] === undefined) {
+            transactionData[key] = '';
+        }
     }
 
-    addDocumentNonBlocking(collection(firestore, 'transactions'), transactionData);
-
-    toast({
-      title: 'Transaction Added',
-      description: `Successfully added transaction for ${values.customerName}.`,
-    });
-    form.reset({
-        customerName: '',
-        date: format(new Date(), 'PPP'),
-        district: '2',
-        amountDwt: 0,
-        priceDwt: 0,
-        total: 0,
-        er: 210,
-        g: 0,
-        r: 0,
-        t: 0,
-        address: '',
-        idType: 'ID',
-        idNumber: '',
-        tin: '',
-        sdNumber: '',
-        idImageUrl: undefined,
-        receiptUrl: undefined,
-    });
-    setCapturedReceiptImage(null);
-    setCapturedIdImage(null);
-    setIsNewCustomer(false);
-    setExistingCustomer(null);
-    setIsSubmitting(false);
+    try {
+        await addDoc(collection(firestore, 'transactions'), transactionData);
+        toast({
+          title: 'Transaction Added',
+          description: `Successfully added transaction for ${values.customerName}.`,
+        });
+        form.reset({
+            customerName: '',
+            date: format(new Date(), 'PPP'),
+            district: '2',
+            amountDwt: 0,
+            priceDwt: 0,
+            total: 0,
+            er: 210,
+            g: 0,
+            r: 0,
+            t: 0,
+            address: '',
+            idType: 'ID',
+            idNumber: '',
+            tin: '',
+            sdNumber: '',
+            idImageUrl: undefined,
+            receiptUrl: undefined,
+        });
+        setCapturedReceiptImage(null);
+        setCapturedIdImage(null);
+        setIsNewCustomer(false);
+        setExistingCustomer(null);
+    } catch(error) {
+         console.error("Error creating transaction:", error);
+         toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Could not create transaction.',
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   }
   
 
@@ -535,7 +550,7 @@ export default function TransactionsPage() {
                             <DialogContent className="max-w-md">
                             <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
                             <div>
-                                <video ref={videoRef} className="w-full aspect-[9/16] rounded-md bg-muted" autoPlay muted playsInline />
+                                <video ref={videoRef} className="w-full aspect-[3/4] rounded-md bg-muted" autoPlay muted playsInline />
                                 <canvas ref={canvasRef} className="hidden" />
                                 {hasCameraPermission === false && (
                                 <Alert variant="destructive" className="mt-4">
@@ -554,7 +569,7 @@ export default function TransactionsPage() {
                         </Dialog>
                         {capturedIdImage && (
                             <div className="flex items-center gap-2">
-                            <Image src={capturedIdImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover" />
+                            <Image src={capturedIdImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
                             <span className="text-sm text-muted-foreground">ID attached.</span>
                             </div>
                         )}
@@ -724,13 +739,13 @@ export default function TransactionsPage() {
 
               {capturedReceiptImage && (
                 <div className="flex items-center gap-2">
-                  <Image src={capturedReceiptImage} alt="Receipt preview" width={40} height={40} className="rounded-md object-cover" />
+                  <Image src={capturedReceiptImage} alt="Receipt preview" width={80} height={45} className="rounded-md object-cover" />
                   <span className="text-sm text-muted-foreground">Receipt attached.</span>
                 </div>
               )}
             </div>
 
-            <Button type="submit" disabled={isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer)}>
+            <Button type="submit" disabled={isSubmitting || areCustomersLoading || (!existingCustomer && !customerNameValue)}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Add Transaction
             </Button>
@@ -740,3 +755,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
