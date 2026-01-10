@@ -15,3 +15,12 @@ export interface ActivityLog {
   timestamp: string;
   details?: string;
 }
+
+export interface Customer {
+  id: string;
+  name: string;
+  address: string;
+  idType: 'ID' | 'PASSPORT' | 'DRIVERS';
+  tin: string;
+  sdNumber: string;
+}

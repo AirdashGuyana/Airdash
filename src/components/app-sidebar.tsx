@@ -6,6 +6,7 @@ import {
   Settings,
   BookText,
   PanelLeft,
+  UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -26,6 +27,7 @@ import { Icons } from './icons';
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
   { href: '/users', icon: Users, label: 'Users' },
+  { href: '/customers', icon: UserPlus, label: 'Customers' },
   { href: '/logs', icon: BookText, label: 'Activity Logs' },
 ];
 
