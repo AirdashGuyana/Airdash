@@ -33,7 +33,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
@@ -49,16 +49,18 @@ const customerFormSchema = z.object({
 });
 
 export default function CustomersPage() {
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { user: authUser, isLoading: isAuthLoading } = useAuth();
+  const { user: firebaseUser, isUserLoading: isUserHookLoading } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
 
   const customersQuery = useMemoFirebase(() => {
-    // Only create the query if we have a firestore instance AND the user is confirmed as an admin
-    if (!firestore || !user || user.role !== 'ADMIN') return null;
+    // We only create the query if we have a firestore instance AND the user is logged in
+    // AND the custom auth hook confirms they are an admin.
+    if (!firestore || !firebaseUser || !authUser || authUser.role !== 'ADMIN') return null;
     return collection(firestore, 'customers');
-  }, [firestore, user]);
+  }, [firestore, firebaseUser, authUser]);
   
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
@@ -99,8 +101,8 @@ export default function CustomersPage() {
     setIsSubmitting(false);
   }
 
-  // Show a loading state while auth is being checked
-  if (isAuthLoading) {
+  // Show a loading state while any auth is being checked
+  if (isAuthLoading || isUserHookLoading) {
     return (
         <div className="space-y-8">
             <Card>
@@ -135,7 +137,7 @@ export default function CustomersPage() {
   }
 
   // After auth check, if user is not an admin, show access denied
-  if (user?.role !== 'ADMIN') {
+  if (authUser?.role !== 'ADMIN') {
     return (
       <Card>
         <CardHeader>
