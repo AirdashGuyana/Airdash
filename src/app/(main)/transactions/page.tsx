@@ -49,7 +49,7 @@ import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { format } from 'date-fns';
 
-const baseTransactionSchema = z.object({
+const transactionFormSchema = z.object({
   customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
   date: z.string().min(1, { message: 'A date is required.'}),
   district: z.string().min(1, { message: 'District is required.' }),
@@ -95,18 +95,6 @@ export default function TransactionsPage() {
   }, [firestore, isUserLoading]);
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
-
-  const transactionFormSchema = baseTransactionSchema.refine(
-    (data) => {
-      if (!isNewCustomer) {
-        return true;
-      }
-      return !!data.address && !!data.idType && !!data.idNumber && !!data.tin && !!data.sdNumber;
-    },
-    {
-      message: 'Please fill out all fields for the new customer.',
-    }
-  );
 
   const form = useForm<z.infer<typeof transactionFormSchema>>({
     resolver: zodResolver(transactionFormSchema),
@@ -282,34 +270,26 @@ export default function TransactionsPage() {
     let customerId = existingCustomer?.id;
     let customerDataForTx = {
         name: values.customerName,
-        address: existingCustomer?.address || values.address!,
-        idType: existingCustomer?.idType || values.idType!,
-        idNumber: existingCustomer?.idNumber || values.idNumber!,
-        tin: existingCustomer?.tin || values.tin!,
-        sdNumber: existingCustomer?.sdNumber || values.sdNumber!,
+        address: existingCustomer?.address || values.address,
+        idType: existingCustomer?.idType || values.idType,
+        idNumber: existingCustomer?.idNumber || values.idNumber,
+        tin: existingCustomer?.tin || values.tin,
+        sdNumber: existingCustomer?.sdNumber || values.sdNumber,
     };
 
 
     if (isNewCustomer) {
-        if (!values.address || !values.idType || !values.idNumber || !values.tin || !values.sdNumber) {
-             toast({
-                variant: 'destructive',
-                title: 'Missing Information',
-                description: 'Please fill all details for the new customer.',
-            });
-            setIsSubmitting(false);
-            return;
-        }
-        const newCustomerData = {
+        const newCustomerData: Partial<Customer> = {
             name: values.customerName,
-            address: values.address,
-            idType: values.idType,
-            idNumber: values.idNumber,
-            tin: values.tin,
-            sdNumber: values.sdNumber,
-            idImageUrl: values.idImageUrl,
             createdAt: serverTimestamp(),
         };
+        if (values.address) newCustomerData.address = values.address;
+        if (values.idType) newCustomerData.idType = values.idType;
+        if (values.idNumber) newCustomerData.idNumber = values.idNumber;
+        if (values.tin) newCustomerData.tin = values.tin;
+        if (values.sdNumber) newCustomerData.sdNumber = values.sdNumber;
+        if (values.idImageUrl) newCustomerData.idImageUrl = values.idImageUrl;
+
         try {
             const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
             customerId = docRef.id;
@@ -343,11 +323,11 @@ export default function TransactionsPage() {
       ...values,
       customerId: customerId,
       customerName: customerDataForTx.name,
-      address: customerDataForTx.address,
-      idType: customerDataForTx.idType,
-      idNumber: customerDataForTx.idNumber,
-      tin: customerDataForTx.tin,
-      sdNumber: customerDataForTx.sdNumber,
+      address: customerDataForTx.address || '',
+      idType: customerDataForTx.idType || 'ID',
+      idNumber: customerDataForTx.idNumber || '',
+      tin: customerDataForTx.tin || '',
+      sdNumber: customerDataForTx.sdNumber || '',
       createdAt: serverTimestamp(),
     };
 
@@ -748,3 +728,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    

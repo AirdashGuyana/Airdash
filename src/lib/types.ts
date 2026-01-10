@@ -30,7 +30,7 @@ export interface Customer {
   createdAt?: {
     seconds: number;
     nanoseconds: number;
-  }
+  } | any;
 }
 
 export interface Transaction {
@@ -55,5 +55,7 @@ export interface Transaction {
     createdAt?: {
         seconds: number;
         nanoseconds: number;
-    };
+    } | any;
 }
+
+    
