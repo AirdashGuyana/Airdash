@@ -1,4 +1,3 @@
-
 'use client';
 import {
   Card,
@@ -122,23 +121,6 @@ export default function TransactionsPage() {
   const totalValue = form.watch('total');
 
   useEffect(() => {
-    const total = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
-    if (total > 0) {
-      const g = total + (total * 0.075);
-      const t = (g - total) / 3;
-      const r = t * 2;
-      form.setValue('g', parseFloat(g.toFixed(2)));
-      form.setValue('t', parseFloat(t.toFixed(2)));
-      form.setValue('r', parseFloat(r.toFixed(2)));
-    } else {
-        form.setValue('g', 0);
-        form.setValue('t', 0);
-        form.setValue('r', 0);
-    }
-  }, [totalValue, form]);
-
-
-  useEffect(() => {
     if (customerNameValue && customers) {
       const foundCustomer = customers.find(c => c.name.toLowerCase() === customerNameValue.toLowerCase());
       if (foundCustomer) {
@@ -161,6 +143,22 @@ export default function TransactionsPage() {
     }
   }, [customerNameValue, customers, form]);
 
+
+  useEffect(() => {
+    const total = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
+    if (total > 0) {
+      const g = total + (total * 0.075);
+      const t = (g - total) / 3;
+      const r = t * 2;
+      form.setValue('g', parseFloat(g.toFixed(2)));
+      form.setValue('t', parseFloat(t.toFixed(2)));
+      form.setValue('r', parseFloat(r.toFixed(2)));
+    } else {
+        form.setValue('g', 0);
+        form.setValue('t', 0);
+        form.setValue('r', 0);
+    }
+  }, [totalValue, form]);
 
   useEffect(() => {
     if (isCameraOpen) {
@@ -213,51 +211,29 @@ export default function TransactionsPage() {
                     }
                     setIsSubmitting(true);
                     try {
-                        // 1. Get a pre-signed URL from our API
-                        const response = await fetch('/api/upload-url', {
+                        const formData = new FormData();
+                        formData.append('file', blob, 'receipt.jpg');
+
+                        const response = await fetch('/api/upload-receipt', {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ contentType: blob.type }),
+                            body: formData,
                         });
 
                         if (!response.ok) {
                             const errorData = await response.json();
-                            throw new Error(errorData.error || 'Failed to get pre-signed URL.');
+                            throw new Error(errorData.error || 'Failed to upload file.');
                         }
 
-                        const { uploadUrl, publicUrl } = await response.json();
+                        const { publicUrl } = await response.json();
 
-                        // 2. Upload the file to Backblaze B2 using XMLHttpRequest
-                        const xhr = new XMLHttpRequest();
-                        xhr.open('PUT', uploadUrl, true);
-                        xhr.setRequestHeader('Content-Type', blob.type);
-                        
-                        xhr.onload = () => {
-                            if (xhr.status >= 200 && xhr.status < 300) {
-                                // 3. Set the public URL in the form
-                                setCapturedImage(publicUrl);
-                                form.setValue('receiptUrl', publicUrl);
-                                toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
-                            } else {
-                                console.error("XHR upload error:", xhr.responseText);
-                                toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload image to storage.' });
-                            }
-                             setIsSubmitting(false);
-                             setIsCameraOpen(false);
-                        };
-
-                        xhr.onerror = () => {
-                            console.error('XHR request failed');
-                            toast({ variant: 'destructive', title: 'Upload Failed', description: 'Network error during upload. Check CORS rules on your bucket.' });
-                            setIsSubmitting(false);
-                            setIsCameraOpen(false);
-                        };
-
-                        xhr.send(blob);
+                        setCapturedImage(publicUrl);
+                        form.setValue('receiptUrl', publicUrl);
+                        toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
 
                     } catch (error) {
                         console.error('Upload failed:', error);
                         toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+                    } finally {
                         setIsSubmitting(false);
                         setIsCameraOpen(false);
                     }
