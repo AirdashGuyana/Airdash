@@ -108,9 +108,9 @@ export default function TransactionsPage() {
       const g = totalValue + 7.5;
       const t = (g - totalValue) / 3;
       const r = t * 2;
-      form.setValue('g', g);
-      form.setValue('t', t);
-      form.setValue('r', r);
+      form.setValue('g', parseFloat(g.toFixed(2)));
+      form.setValue('t', parseFloat(t.toFixed(2)));
+      form.setValue('r', parseFloat(r.toFixed(2)));
     }
   }, [totalValue, form]);
 
@@ -229,7 +229,18 @@ export default function TransactionsPage() {
       title: 'Transaction Added',
       description: `Successfully added transaction for ${values.customerName}.`,
     });
-    form.reset();
+    form.reset({
+        customerName: '',
+        date: new Date().toLocaleDateString('en-CA'),
+        district: '2',
+        amountDwt: 0,
+        priceDwt: 0,
+        total: 0,
+        er: 210,
+        g: 0,
+        r: 0,
+        t: 0,
+    });
     setIsNewCustomer(false);
     setExistingCustomer(null);
     setIsSubmitting(false);
