@@ -104,17 +104,20 @@ export default function TransactionsPage() {
   const totalValue = form.watch('total');
   
   useEffect(() => {
-    const total = parseFloat(String(totalValue)) || 0;
-    if (!isNaN(total)) {
-      const g = total + 7.5;
-      const tax = (g - total) / 3; // This simplifies to 2.5, but we'll use the formula
-      const r = tax * 2;
+    const subscription = form.watch((value) => {
+        const total = parseFloat(String(value.total)) || 0;
+        if (!isNaN(total)) {
+            const g = total + 7.5;
+            const tax = (g - total) / 3;
+            const r = tax * 2;
 
-      form.setValue('g', parseFloat(g.toFixed(2)));
-      form.setValue('t', parseFloat(tax.toFixed(2)));
-      form.setValue('r', parseFloat(r.toFixed(2)));
-    }
-  }, [totalValue, form]);
+            form.setValue('g', parseFloat(g.toFixed(2)), { shouldValidate: true });
+            form.setValue('t', parseFloat(tax.toFixed(2)), { shouldValidate: true });
+            form.setValue('r', parseFloat(r.toFixed(2)), { shouldValidate: true });
+        }
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
 
 
   useEffect(() => {
@@ -540,5 +543,7 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
 
     
