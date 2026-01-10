@@ -1,0 +1,147 @@
+/**
+ * Core Philosophy: This ruleset implements a strict Role-Based Access Control (RBAC) model for an administrative application. A user's administrative status is the primary factor for most create, update, and delete permissions. Regular users have minimal rights, typically restricted to reading their own user profile.
+ *
+ * Data Structure: The data is organized into flat, top-level collections (users, roles, customers, etc.). The most critical collection is `/roles_admin`, which serves as an access control list; the existence of a document at `/roles_admin/{userId}` grants that user admin privileges throughout the system.
+ *
+ * Key Security Decisions:
+ * - Admin Rights via Document Existence: Instead of a boolean flag on a user document, admin status is determined by `exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid))`. This is a highly secure and performant pattern.
+ * - Immutable Audit Trail: The `/activity_logs` collection is write-once. Documents can be created but never updated or deleted, ensuring the integrity of the audit log.
+ * - Admin-Managed Data: Core business data like `/customers` and application configuration like `/roles` are exclusively managed by admins.
+ * - Default Deny: Unspecified operations or paths are implicitly denied. All granted permissions are explicitly defined.
+ *
+ * Denormalization for Authorization: The rules rely on the `/roles_admin` collection to function as a denormalized list of admin UIDs. This avoids costly `get` calls to user documents to check for a role or permission flag. Similarly, `/activity_logs` must contain the `userId` of the actor directly, allowing for simple ownership validation on create.
+ *
+ * Structural Segregation: Admin status is segregated into the `/roles_admin` collection, completely separate from the public-facing user profiles in `/users`. This prevents accidental exposure of roles and simplifies the security logic for checking administrative privileges.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ----------------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId.
+     * This is the foundation of the user-ownership model.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if the requesting user is an administrator.
+     * Admin status is granted by the existence of a document in the roles_admin collection.
+     * This is the primary function for privileged access control.
+     */
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /**
+     * Validates that an incoming document's ID matches the path ID upon creation.
+     * Enforces relational integrity from the start.
+     */
+    function incomingDataMatchesPathId(docId) {
+      return request.resource.data.id == docId;
+    }
+
+    /**
+     * Validates that a document's ID field is immutable upon update.
+     * Prevents re-linking or re-assigning documents.
+     */
+    function idIsImmutable() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    // ----------------------------------------------------------------------
+    // Collection Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Manages user profiles. Users can read their own profile, but only admins can create, modify, or list users.
+     * @path /users/{userId}
+     * @allow (get) An authenticated user `user_123` can get their own document at `/users/user_123`.
+     * @deny (get) A user `user_abc` cannot get the document for `user_xyz`.
+     * @deny (update) A user cannot update their own profile; only an admin can.
+     * @allow (create) An admin can create a new user document.
+     * @principle Restricts access to a user's own data tree and grants full management to admins.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && incomingDataMatchesPathId(userId);
+      allow update: if isAdmin() && resource != null && idIsImmutable();
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Defines role metadata (name, permissions list). This is configuration data managed by admins. All signed-in users can read it.
+     * @path /roles/{roleId}
+     * @allow (get, list) Any authenticated user can read role definitions to understand permissions.
+     * @deny (create) A non-admin user cannot create a new role definition.
+     * @allow (update) An admin can update the name or permissions of an existing role.
+     * @principle Enforces admin-only control over application configuration data while allowing read access for context.
+     */
+    match /roles/{roleId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && incomingDataMatchesPathId(roleId);
+      allow update: if isAdmin() && resource != null && idIsImmutable();
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Stores an immutable audit trail of user actions. Users can create their own log entries, but nobody can modify or delete them. Only admins can read the logs.
+     * @path /activity_logs/{logId}
+     * @allow (create) An authenticated user `user_123` can create a log entry where the `userId` field is `user_123`.
+     * @deny (create) A user `user_123` cannot create a log entry on behalf of `user_456`.
+     * @deny (update, delete) An admin cannot modify or delete a log entry once it has been written.
+     * @allow (list) An admin can list all activity logs for auditing.
+     * @principle Ensures the integrity of the audit trail by making it write-once and read-only for admins.
+     */
+    match /activity_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Manages customer data. This is core business data that should only be accessible and manageable by administrators.
+     * @path /customers/{customerId}
+     * @allow (create, get, list, update, delete) An authenticated admin can perform full CRUD operations on customer data.
+     * @deny (get) A non-admin user cannot read any customer information.
+     * @deny (list) A non-admin user cannot list the customers.
+     * @principle Enforces strict, admin-only access for sensitive business data.
+     */
+    match /customers/{customerId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && incomingDataMatchesPathId(customerId);
+      allow update: if isAdmin() && resource != null && idIsImmutable();
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Manages admin role assignments. The existence of a document here grants a user admin privileges. This is the most sensitive collection.
+     * @path /roles_admin/{userId}
+     * @allow (get, create) An admin can view or grant admin privileges to another user.
+     * @deny (list) A non-admin user cannot see who the administrators are.
+     * @deny (create) A non-admin user cannot make themselves an admin.
+     * @allow (delete) An admin can revoke admin privileges from another user.
+     * @principle Secures the RBAC system itself, ensuring only existing admins can manage admin roles.
+     */
+    match /roles_admin/{userId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin() && resource != null;
+    }
+  }
+}

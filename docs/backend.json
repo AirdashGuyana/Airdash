@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the admin panel.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "username": {
+          "type": "string",
+          "description": "The user's username."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "roleId": {
+          "type": "string",
+          "description": "Reference to Role. (Relationship: Role 1:N User)"
+        },
+        "isEnabled": {
+          "type": "boolean",
+          "description": "Indicates whether the user account is enabled."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email",
+        "roleId",
+        "isEnabled"
+      ]
+    },
+    "Role": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Role",
+      "type": "object",
+      "description": "Represents a role with specific permissions within the admin panel.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the role."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the role."
+        },
+        "permissions": {
+          "type": "array",
+          "description": "A list of permissions associated with the role.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "permissions"
+      ]
+    },
+    "ActivityLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ActivityLog",
+      "type": "object",
+      "description": "Represents an activity log entry for auditing purposes.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the activity log entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ActivityLog). The user who performed the action."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp of when the action was performed.",
+          "format": "date-time"
+        },
+        "action": {
+          "type": "string",
+          "description": "The action that was performed (e.g., 'create', 'edit', 'delete')."
+        },
+        "entityType": {
+          "type": "string",
+          "description": "The type of entity that was affected by the action (e.g., 'User', 'Customer')."
+        },
+        "entityId": {
+          "type": "string",
+          "description": "The ID of the entity that was affected by the action."
+        },
+        "details": {
+          "type": "string",
+          "description": "Additional details about the action performed."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "action",
+        "entityType",
+        "entityId"
+      ]
+    },
+    "Customer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Customer",
+      "type": "object",
+      "description": "Represents a customer in the system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the customer."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The first name of the customer."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The last name of the customer."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the customer.",
+          "format": "email"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The phone number of the customer."
+        },
+        "address": {
+          "type": "string",
+          "description": "The address of the customer."
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user information. Used for authentication (custom auth) and user management within the admin panel.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles/{roleId}",
+        "definition": {
+          "entityName": "Role",
+          "schema": {
+            "$ref": "#/backend/entities/Role"
+          },
+          "description": "Stores role definitions, including permissions.  Roles are referenced by users to define their access levels.",
+          "params": [
+            {
+              "name": "roleId",
+              "description": "The unique identifier of the role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/activity_logs/{logId}",
+        "definition": {
+          "entityName": "ActivityLog",
+          "schema": {
+            "$ref": "#/backend/entities/ActivityLog"
+          },
+          "description": "Stores activity logs for auditing purposes. Includes the userId of the user who performed the action.",
+          "params": [
+            {
+              "name": "logId",
+              "description": "The unique identifier of the activity log entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/customers/{customerId}",
+        "definition": {
+          "entityName": "Customer",
+          "schema": {
+            "$ref": "#/backend/entities/Customer"
+          },
+          "description": "Stores customer information.",
+          "params": [
+            {
+              "name": "customerId",
+              "description": "The unique identifier of the customer."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "AdminRole",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Documents in this collection indicate admin privileges. The existence of a document for a user grants them admin access.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support the Adroit Admin panel with a focus on role-based access control, activity logging, and user management. The structure prioritizes authorization independence and facilitates secure data access. Each collection is designed to have a homogeneous security posture, and access is modeled using path-based ownership where applicable and membership maps for collaborative data.\n\n**Authorization Independence:**\n\n*   Role assignments, managed via `/roles/{roleId}`, are directly used to determine permissions. User documents in `/users/{userId}` contain a `roleId` field, referencing the role. While this does not denormalize the entire role document, it's sufficient given that role assignment is primarily for UI purposes (showing what the user *should* have access to) and the actual authorization logic relies on the existence of role documents (`/roles_admin/{userId}`).\n*   For Activity Logs, the `userId` is stored within the document itself. This enables the rules to verify who performed the action without needing to `get()` the user document.\n\n**QAPs (Rules are not Filters):**\n\n*   Segregation is used extensively.  Admin roles are managed in `/roles_admin/{userId}`, which dictates overall admin access. Data is segregated by user and entity type to ensure that listing operations are secure and don't require filtering in rules. For example, listing users is restricted based on the requesting user's admin role, and listing activity logs is scoped to the logs associated with a specific user.\n\n\n*   The `customers` collection would likely require additional security considerations in a real-world application. If customers were to be associated with users, the strategy of Authorization Independence would involve duplicating some data from the `users` document on the `customer` document. For example, copying the user's role to the `customer` document would avoid the need for security rules to fetch the `user` document in order to make access decisions regarding the `customer` document."
+  }
+}
