@@ -95,11 +95,11 @@ export default function TransactionsPage() {
     defaultValues: {
       customerName: '',
       date: new Date(),
-      district: '',
+      district: '2',
       amountDwt: 0,
       priceDwt: 0,
       total: 0,
-      er: 0,
+      er: 210,
       g: 0,
       r: 0,
       t: 0,
