@@ -1,7 +1,7 @@
 'use client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDoc, useFirestore, useMemoFirebase, useUser } from "@/firebase";
-import { User } from "@/lib/types";
+import { AdminRole } from "@/lib/types";
 import { doc } from "firebase/firestore";
 import { Loader2, Lock } from "lucide-react";
 
@@ -9,14 +9,14 @@ export default function SettingsPage() {
     const { user: firebaseUser, isUserLoading } = useUser();
     const firestore = useFirestore();
 
-    const userDocRef = useMemoFirebase(() => {
+    const adminRoleDocRef = useMemoFirebase(() => {
         if (!firestore || !firebaseUser) return null;
-        return doc(firestore, 'users', firebaseUser.uid);
+        return doc(firestore, 'roles_admin', firebaseUser.uid);
     }, [firestore, firebaseUser]);
 
-    const { data: userProfile, isLoading: isProfileLoading } = useDoc<User>(userDocRef);
+    const { data: adminRole, isLoading: isAdminRoleLoading } = useDoc<AdminRole>(adminRoleDocRef);
 
-    if (isUserLoading || isProfileLoading) {
+    if (isUserLoading || isAdminRoleLoading) {
         return (
             <div className="flex items-center justify-center p-8">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -31,7 +31,7 @@ export default function SettingsPage() {
                 <CardDescription>Manage application settings. Access is restricted.</CardDescription>
             </CardHeader>
             <CardContent>
-                {userProfile?.role === 'ADMIN' ? (
+                {adminRole ? (
                     <div>
                         <h3 className="font-semibold mb-2">Administrator Access</h3>
                         <p className="text-sm text-muted-foreground">You have full access to all settings because you are an administrator.</p>

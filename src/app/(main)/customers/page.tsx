@@ -33,7 +33,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
-import { Customer, User } from '@/lib/types';
+import { Customer, AdminRole } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -53,14 +53,14 @@ export default function CustomersPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
 
-  const userDocRef = useMemoFirebase(() => {
+  const adminRoleDocRef = useMemoFirebase(() => {
     if (!firestore || !firebaseUser) return null;
-    return doc(firestore, 'users', firebaseUser.uid);
+    return doc(firestore, 'roles_admin', firebaseUser.uid);
   }, [firestore, firebaseUser]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<User>(userDocRef);
+  const { data: adminRole, isLoading: isAdminRoleLoading } = useDoc<AdminRole>(adminRoleDocRef);
 
-  const isAdmin = userProfile?.role === 'ADMIN';
+  const isAdmin = !!adminRole;
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
@@ -106,7 +106,7 @@ export default function CustomersPage() {
     setIsSubmitting(false);
   }
 
-  if (isUserLoading || isProfileLoading) {
+  if (isUserLoading || isAdminRoleLoading) {
     return (
       <div className="space-y-8">
         <Card>
