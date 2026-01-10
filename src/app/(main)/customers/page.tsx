@@ -95,7 +95,7 @@ export default function CustomersPage() {
           return;
         }
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
           setHasCameraPermission(true);
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
@@ -405,5 +405,7 @@ export default function CustomersPage() {
     </div>
   );
 }
+
+    
 
     

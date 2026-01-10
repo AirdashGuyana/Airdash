@@ -179,7 +179,7 @@ export default function TransactionsPage() {
           return;
         }
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
           setHasCameraPermission(true);
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
@@ -705,7 +705,7 @@ export default function TransactionsPage() {
                     <DialogTitle>Capture Receipt</DialogTitle>
                   </DialogHeader>
                   <div>
-                    <video ref={videoRef} className="w-full aspect-[16/9] rounded-md bg-muted" autoPlay muted playsInline />
+                    <video ref={videoRef} className="w-full aspect-[9/16] rounded-md bg-muted" autoPlay muted playsInline />
                     <canvas ref={canvasRef} className="hidden" />
                      {hasCameraPermission === false && (
                         <Alert variant="destructive" className="mt-4">
@@ -743,5 +743,7 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
 
     
