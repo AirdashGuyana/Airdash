@@ -107,8 +107,10 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     const total = amountDwtValue * priceDwtValue;
-    form.setValue('total', total);
-  }, [amountDwtValue, priceDwtValue, form]);
+    if (total !== totalValue) {
+        form.setValue('total', total, { shouldValidate: true });
+    }
+  }, [amountDwtValue, priceDwtValue, form, totalValue]);
 
   useEffect(() => {
       const g = totalValue + 7.5;
@@ -459,7 +461,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Total</FormLabel>
                       <FormControl>
-                        <Input type="number" {...field} readOnly className="bg-muted" />
+                        <Input type="number" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
