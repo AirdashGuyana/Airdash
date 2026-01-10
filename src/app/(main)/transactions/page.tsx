@@ -102,7 +102,7 @@ export default function TransactionsPage() {
 
   const customerNameValue = form.watch('customerName');
   const totalValue = form.watch('total');
-
+  
   useEffect(() => {
     if (typeof totalValue === 'number' && !isNaN(totalValue)) {
       const g = totalValue + 7.5;
