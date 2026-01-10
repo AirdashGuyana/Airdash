@@ -101,20 +101,21 @@ export default function TransactionsPage() {
   });
 
   const customerNameValue = form.watch('customerName');
-  const totalValue = form.watch('total');
   
   useEffect(() => {
-    const subscription = form.watch((value) => {
+    const subscription = form.watch((value, { name }) => {
+      if (name === 'total') {
         const total = parseFloat(String(value.total)) || 0;
         if (!isNaN(total)) {
-            const g = total + 7.5;
-            const tax = (g - total) / 3;
-            const r = tax * 2;
+            const g = total * 1.075;
+            const t = (g - total) / 3;
+            const r = t * 2;
 
             form.setValue('g', parseFloat(g.toFixed(2)), { shouldValidate: true });
-            form.setValue('t', parseFloat(tax.toFixed(2)), { shouldValidate: true });
+            form.setValue('t', parseFloat(t.toFixed(2)), { shouldValidate: true });
             form.setValue('r', parseFloat(r.toFixed(2)), { shouldValidate: true });
         }
+      }
     });
     return () => subscription.unsubscribe();
   }, [form]);
