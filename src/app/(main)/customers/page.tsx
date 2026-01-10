@@ -27,13 +27,13 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useState } from 'react';
-import { Loader2, Lock } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
-import { Customer, AdminRole } from '@/lib/types';
+import { collection, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { Customer } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -48,24 +48,15 @@ const customerFormSchema = z.object({
 });
 
 export default function CustomersPage() {
-  const { user: firebaseUser, isUserLoading } = useUser();
+  const { isUserLoading } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
 
-  const adminRoleDocRef = useMemoFirebase(() => {
-    if (!firestore || !firebaseUser) return null;
-    return doc(firestore, 'roles_admin', firebaseUser.uid);
-  }, [firestore, firebaseUser]);
-
-  const { data: adminRole, isLoading: isAdminRoleLoading } = useDoc<AdminRole>(adminRoleDocRef);
-
-  const isAdmin = !!adminRole;
-
   const customersQuery = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
+    if (!firestore) return null;
     return collection(firestore, 'customers');
-  }, [firestore, isAdmin]);
+  }, [firestore]);
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
@@ -81,11 +72,11 @@ export default function CustomersPage() {
   });
 
   async function onSubmit(values: z.infer<typeof customerFormSchema>) {
-    if (!firestore || !isAdmin) {
+    if (!firestore) {
       toast({
         variant: 'destructive',
-        title: 'Authentication Error',
-        description: 'You must be an authenticated admin to add a customer.',
+        title: 'Error',
+        description: 'Firestore is not available. Please try again later.',
       });
       return;
     }
@@ -106,7 +97,7 @@ export default function CustomersPage() {
     setIsSubmitting(false);
   }
 
-  if (isUserLoading || isAdminRoleLoading) {
+  if (isUserLoading) {
     return (
       <div className="space-y-8">
         <Card>
@@ -137,28 +128,6 @@ export default function CustomersPage() {
           </CardContent>
         </Card>
       </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Access Denied</CardTitle>
-          <CardDescription>
-            You do not have permission to view or manage customers.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg">
-            <Lock className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="font-semibold text-lg">Admin Access Required</h3>
-            <p className="text-sm text-muted-foreground">
-              Please contact an administrator to gain access.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
     );
   }
 

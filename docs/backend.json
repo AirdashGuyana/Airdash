@@ -19,10 +19,6 @@
           "description": "The user's email address.",
           "format": "email"
         },
-        "roleId": {
-          "type": "string",
-          "description": "Reference to Role. (Relationship: Role 1:N User)"
-        },
         "isEnabled": {
           "type": "boolean",
           "description": "Indicates whether the user account is enabled."
@@ -32,7 +28,6 @@
         "id",
         "username",
         "email",
-        "roleId",
         "isEnabled"
       ]
     },
@@ -164,7 +159,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user information. Used for authentication (custom auth) and user management within the admin panel.",
+          "description": "Stores user information. Used for authentication and user management.",
           "params": [
             {
               "name": "userId",
@@ -180,7 +175,7 @@
           "schema": {
             "$ref": "#/backend/entities/Role"
           },
-          "description": "Stores role definitions, including permissions.  Roles are referenced by users to define their access levels.",
+          "description": "Stores role definitions, including permissions.",
           "params": [
             {
               "name": "roleId",
@@ -196,7 +191,7 @@
           "schema": {
             "$ref": "#/backend/entities/ActivityLog"
           },
-          "description": "Stores activity logs for auditing purposes. Includes the userId of the user who performed the action.",
+          "description": "Stores activity logs for auditing purposes.",
           "params": [
             {
               "name": "logId",
@@ -220,24 +215,8 @@
             }
           ]
         }
-      },
-      {
-        "path": "/roles_admin/{userId}",
-        "definition": {
-          "entityName": "AdminRole",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Documents in this collection indicate admin privileges. The existence of a document for a user grants them admin access.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            }
-          ]
-        }
       }
     ],
-    "reasoning": "The Firestore structure is designed to support the Adroit Admin panel with a focus on role-based access control, activity logging, and user management. The structure prioritizes authorization independence and facilitates secure data access. Each collection is designed to have a homogeneous security posture, and access is modeled using path-based ownership where applicable and membership maps for collaborative data.\n\n**Authorization Independence:**\n\n*   Role assignments, managed via `/roles/{roleId}`, are directly used to determine permissions. User documents in `/users/{userId}` contain a `roleId` field, referencing the role. While this does not denormalize the entire role document, it's sufficient given that role assignment is primarily for UI purposes (showing what the user *should* have access to) and the actual authorization logic relies on the existence of role documents (`/roles_admin/{userId}`).\n*   For Activity Logs, the `userId` is stored within the document itself. This enables the rules to verify who performed the action without needing to `get()` the user document.\n\n**QAPs (Rules are not Filters):**\n\n*   Segregation is used extensively.  Admin roles are managed in `/roles_admin/{userId}`, which dictates overall admin access. Data is segregated by user and entity type to ensure that listing operations are secure and don't require filtering in rules. For example, listing users is restricted based on the requesting user's admin role, and listing activity logs is scoped to the logs associated with a specific user.\n\n\n*   The `customers` collection would likely require additional security considerations in a real-world application. If customers were to be associated with users, the strategy of Authorization Independence would involve duplicating some data from the `users` document on the `customer` document. For example, copying the user's role to the `customer` document would avoid the need for security rules to fetch the `user` document in order to make access decisions regarding the `customer` document."
+    "reasoning": "The Firestore structure is designed for an internal CMS where all authenticated users have full access. The concept of roles and admin-specific access is removed to simplify the system. All collections are accessible for read and write by any signed-in user."
   }
 }

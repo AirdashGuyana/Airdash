@@ -48,15 +48,6 @@ export const columns: ColumnDef<User>[] = [
     }
   },
   {
-    accessorKey: 'role',
-    header: 'Role',
-    cell: ({ row }) => {
-        const role = row.getValue("role") as string;
-        const variant = role === 'ADMIN' ? 'default' : 'secondary';
-        return <Badge variant={variant}>{role}</Badge>
-    }
-  },
-  {
     accessorKey: 'status',
     header: 'Status',
     cell: ({ row }) => {
