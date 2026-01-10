@@ -118,30 +118,20 @@ export default function TransactionsPage() {
     },
   });
 
-  const amountDwtValue = form.watch('amountDwt');
-  const priceDwtValue = form.watch('priceDwt');
   const totalValue = form.watch('total');
 
   useEffect(() => {
-    if (typeof amountDwtValue === 'number' && typeof priceDwtValue === 'number') {
-      const total = amountDwtValue * priceDwtValue;
-      if (total !== totalValue) {
-        form.setValue('total', parseFloat(total.toFixed(2)));
-      }
-    }
-  }, [amountDwtValue, priceDwtValue, form, totalValue]);
-
- useEffect(() => {
     if (typeof totalValue === 'number' && !isNaN(totalValue)) {
-      const g = totalValue * 1.075;
-      const tax = (g - totalValue) / 3;
-      const r = tax * 2;
-      form.setValue('g', parseFloat(g.toFixed(2)));
-      form.setValue('t', parseFloat(tax.toFixed(2)));
-      form.setValue('r', parseFloat(r.toFixed(2)));
+        const g = totalValue + (totalValue * 0.075);
+        const t = (g - totalValue) / 3;
+        const r = t * 2;
+        form.setValue('g', parseFloat(g.toFixed(2)));
+        form.setValue('t', parseFloat(t.toFixed(2)));
+        form.setValue('r', parseFloat(r.toFixed(2)));
     }
   }, [totalValue, form]);
 
+  const customerNameValue = form.watch('customerName');
 
   useEffect(() => {
     if (customerNameValue && customers) {
@@ -368,7 +358,6 @@ export default function TransactionsPage() {
     setIsSubmitting(false);
   }
   
-  const customerNameValue = form.watch('customerName');
 
   if (isUserLoading) {
      return (
@@ -703,5 +692,7 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
 
     
