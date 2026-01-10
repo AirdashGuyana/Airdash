@@ -32,13 +32,9 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
     cell: ({ row }) => {
         const dateStr = row.getValue('date') as string;
         try {
-            // Attempt to parse ISO string or other common formats
             const date = new Date(dateStr);
             if(isNaN(date.getTime())) {
-                 // Fallback for 'YYYY-MM-DD' which might be parsed as UTC midnight
-                const parts = dateStr.split('-').map(p => parseInt(p, 10));
-                const utcDate = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-                 return <span>{format(utcDate, 'PPP')}</span>;
+                 return <span>{dateStr}</span>;
             }
             return <span>{format(date, 'PPP')}</span>;
         } catch {
@@ -122,3 +118,5 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
     },
   },
 ];
+
+    

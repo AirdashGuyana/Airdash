@@ -47,8 +47,9 @@ import {
 } from '@/components/ui/dialog';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { format } from 'date-fns';
 
-const transactionFormSchema = z.object({
+const baseTransactionSchema = z.object({
   customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
   date: z.string().min(1, { message: 'A date is required.'}),
   district: z.string().min(1, { message: 'District is required.' }),
@@ -67,17 +68,6 @@ const transactionFormSchema = z.object({
   tin: z.string().optional(),
   sdNumber: z.string().optional(),
   idImageUrl: z.string().optional(),
-}).refine(data => {
-    // If the customer is new, these fields are required
-    if (data.customerName && !data.address) return false;
-    if (data.customerName && !data.idType) return false;
-    if (data.customerName && !data.idNumber) return false;
-    if (data.customerName && !data.tin) return false;
-    if (data.customerName && !data.sdNumber) return false;
-    return true;
-}, {
-    message: "Please fill out all fields for the new customer.",
-    path: ["address"], // show error on one of the new fields
 });
 
 
@@ -106,11 +96,24 @@ export default function TransactionsPage() {
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
+  const transactionFormSchema = baseTransactionSchema.refine(
+    (data) => {
+      if (!isNewCustomer) {
+        return true;
+      }
+      return !!data.address && !!data.idType && !!data.idNumber && !!data.tin && !!data.sdNumber;
+    },
+    {
+      message: 'Please fill out all fields for the new customer.',
+      path: ['address'], 
+    }
+  );
+
   const form = useForm<z.infer<typeof transactionFormSchema>>({
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       customerName: '',
-      date: new Date().toLocaleDateString('en-CA'),
+      date: format(new Date(), 'PPP'),
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
@@ -357,7 +360,7 @@ export default function TransactionsPage() {
     });
     form.reset({
         customerName: '',
-        date: new Date().toLocaleDateString('en-CA'),
+        date: format(new Date(), 'PPP'),
         district: '2',
         amountDwt: 0,
         priceDwt: 0,
@@ -438,7 +441,7 @@ export default function TransactionsPage() {
                   <FormItem>
                     <FormLabel>Date</FormLabel>
                     <FormControl>
-                      <Input placeholder="YYYY-MM-DD" {...field} />
+                      <Input placeholder="e.g. May 5, 2024" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -743,6 +746,8 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
 
     
 
