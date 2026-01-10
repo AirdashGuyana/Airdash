@@ -77,6 +77,15 @@ export default function EditCustomerPage() {
 
   const form = useForm<CustomerFormData>({
     resolver: zodResolver(customerFormSchema),
+    defaultValues: {
+      name: '',
+      address: '',
+      idType: 'ID',
+      idNumber: '',
+      tin: '',
+      sdNumber: '',
+      idImageUrl: '',
+    },
   });
 
   useEffect(() => {
