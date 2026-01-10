@@ -27,7 +27,7 @@ import { Icons } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, AuthError } from 'firebase/auth';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -40,7 +40,6 @@ export default function LoginPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -51,7 +50,6 @@ export default function LoginPage() {
   });
 
   useEffect(() => {
-    // If user is already logged in, redirect to dashboard
     if (!isUserLoading && user) {
       router.push('/dashboard');
     }
@@ -59,22 +57,37 @@ export default function LoginPage() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    setLoginError(null);
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
       // onAuthStateChanged in the provider will handle the redirect
     } catch (error) {
-      console.error(error);
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: 'Invalid email or password. Please try again.',
-      });
-      setIsLoading(false);
+        const authError = error as AuthError;
+        // If the user does not exist, create a new user account.
+        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
+            try {
+                await createUserWithEmailAndPassword(auth, values.email, values.password);
+            } catch (creationError) {
+                const creationAuthError = creationError as AuthError;
+                console.error("User creation failed:", creationAuthError);
+                toast({
+                    variant: 'destructive',
+                    title: 'Login Failed',
+                    description: `Could not create account: ${creationAuthError.message}`,
+                });
+                setIsLoading(false);
+            }
+        } else {
+            console.error("Login failed:", authError);
+            toast({
+                variant: 'destructive',
+                title: 'Login Failed',
+                description: authError.message || 'An unexpected error occurred.',
+            });
+            setIsLoading(false);
+        }
     }
   }
 
-  // Prevent flash of login page if user is already authenticated
   if (isUserLoading || user) {
     return (
         <div className="flex h-screen w-screen items-center justify-center">
@@ -82,7 +95,6 @@ export default function LoginPage() {
         </div>
     );
   }
-
 
   return (
     <Card className="w-full max-w-sm">
