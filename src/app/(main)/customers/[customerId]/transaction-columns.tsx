@@ -4,7 +4,7 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { Transaction } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ArrowUpDown, Image as ImageIcon } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Image as ImageIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import Image from 'next/image';
 import {
@@ -14,6 +14,76 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { useFirestore } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
+
+const DeleteTransactionMenuItem = ({ transactionId }: { transactionId: string }) => {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const handleDelete = () => {
+    if (!firestore) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Firestore is not available.',
+        });
+        return;
+    }
+    const transactionDocRef = doc(firestore, 'transactions', transactionId);
+    deleteDocumentNonBlocking(transactionDocRef);
+    toast({
+        title: 'Transaction Deleted',
+        description: `Successfully deleted transaction.`,
+    });
+  };
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
+          Delete
+        </div>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This action cannot be undone. This will permanently delete this transaction record.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
 
 export const transactionColumns: ColumnDef<Transaction>[] = [
   {
@@ -119,4 +189,34 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
       );
     },
   },
+    {
+    id: 'actions',
+    cell: ({ row }) => {
+      const transaction = row.original;
+      const router = useRouter();
+
+      return (
+        <div className="flex justify-end">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => router.push(`/transactions/${transaction.id}/edit`)}>
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DeleteTransactionMenuItem transactionId={transaction.id} />
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+      );
+    },
+  },
 ];
+
+    

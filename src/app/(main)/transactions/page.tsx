@@ -368,10 +368,10 @@ export default function TransactionsPage() {
         const transactionData: { [key: string]: any } = {
             customerId: customerId,
             customerName: formattedName,
-            address: isNewCustomer ? values.address : existingCustomer?.address,
-            idType: isNewCustomer ? values.idType : existingCustomer?.idType,
-            idNumber: isNewCustomer ? values.idNumber : existingCustomer?.idNumber,
-            tin: isNewCustomer ? values.tin : existingCustomer?.tin,
+            address: isNewCustomer ? (values.address || '') : (existingCustomer?.address || ''),
+            idType: isNewCustomer ? (values.idType || 'ID') : (existingCustomer?.idType || 'ID'),
+            idNumber: isNewCustomer ? (values.idNumber || '') : (existingCustomer?.idNumber || ''),
+            tin: isNewCustomer ? (values.tin || '') : (existingCustomer?.tin || ''),
             sdNumber: values.sdNumber,
             date: values.date,
             district: values.district,
@@ -379,7 +379,7 @@ export default function TransactionsPage() {
             priceDwt: values.priceDwt,
             total: values.total,
             er: values.er,
-g: values.g,
+            g: values.g,
             r: values.r,
             t: values.t,
             createdAt: serverTimestamp(),
@@ -447,7 +447,7 @@ g: values.g,
      );
   }
 
-  const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !customerNameValue);
+  const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameValue);
 
   return (
     <Card>

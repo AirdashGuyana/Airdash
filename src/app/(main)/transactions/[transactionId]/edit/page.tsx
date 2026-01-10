@@ -1,0 +1,304 @@
+
+'use client';
+
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useEffect, useState } from 'react';
+import { Loader2, Save, ArrowLeft } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { Transaction } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useParams, useRouter } from 'next/navigation';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+
+const transactionFormSchema = z.object({
+  date: z.string().min(1, { message: 'A date is required.'}),
+  district: z.string().min(1, { message: 'District is required.' }),
+  amountDwt: z.coerce.number().min(0),
+  priceDwt: z.coerce.number().min(0),
+  total: z.coerce.number(),
+  er: z.coerce.number().min(0),
+  g: z.coerce.number().min(0),
+  r: z.coerce.number().min(0),
+  t: z.coerce.number().min(0),
+});
+
+type TransactionFormData = z.infer<typeof transactionFormSchema>;
+
+export default function EditTransactionPage() {
+  const { transactionId } = useParams();
+  const router = useRouter();
+  const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const transactionRef = useMemoFirebase(() => {
+    if (!firestore || !transactionId) return null;
+    return doc(firestore, 'transactions', transactionId as string);
+  }, [firestore, transactionId]);
+
+  const { data: transaction, isLoading: isTransactionLoading } = useDoc<Transaction>(transactionRef);
+
+  const form = useForm<TransactionFormData>({
+    resolver: zodResolver(transactionFormSchema),
+    defaultValues: {
+      date: '',
+      district: '',
+      amountDwt: 0,
+      priceDwt: 0,
+      total: 0,
+      er: 0,
+      g: 0,
+      r: 0,
+      t: 0,
+    },
+  });
+
+  const totalValue = form.watch('total');
+
+  useEffect(() => {
+    if (transaction) {
+      form.reset({
+        date: transaction.date,
+        district: transaction.district,
+        amountDwt: transaction.amountDwt,
+        priceDwt: transaction.priceDwt,
+        total: transaction.total,
+        er: transaction.er,
+        g: transaction.g,
+        r: transaction.r,
+        t: transaction.t,
+      });
+    }
+  }, [transaction, form]);
+
+  useEffect(() => {
+    if (totalValue > 0) {
+      const g = totalValue + (totalValue * 0.075);
+      const t = (g - totalValue) / 3;
+      const r = t * 2;
+      form.setValue('g', parseFloat(g.toFixed(2)));
+      form.setValue('t', parseFloat(t.toFixed(2)));
+      form.setValue('r', parseFloat(r.toFixed(2)));
+    } else {
+        form.setValue('g', 0);
+        form.setValue('t', 0);
+        form.setValue('r', 0);
+    }
+  }, [totalValue, form]);
+
+  async function onSubmit(values: TransactionFormData) {
+    if (!firestore || !transactionRef) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Firestore is not available.' });
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const updatedData = {
+        ...values,
+        updatedAt: serverTimestamp(),
+      };
+      await updateDoc(transactionRef, updatedData);
+      toast({ title: 'Transaction Updated', description: 'Successfully updated transaction.' });
+      router.push(`/customers/${transaction?.customerId}`);
+    } catch (error) {
+        console.error("Failed to update transaction:", error);
+        toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update transaction details.' });
+    } finally {
+        setIsSubmitting(false);
+    }
+  }
+
+  if (isTransactionLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-10 w-10" />
+          <Skeleton className="h-8 w-48" />
+        </div>
+        <Card>
+          <CardHeader><Skeleton className="h-8 w-48" /></CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <Skeleton className="h-10 w-32" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!transaction) {
+    return (
+      <Card>
+        <CardHeader><CardTitle>Transaction Not Found</CardTitle></CardHeader>
+        <CardContent><p>The transaction you are looking for does not exist.</p></CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9">
+          <ArrowLeft className="h-5 w-5" />
+          <span className="sr-only">Back</span>
+        </Button>
+        <div>
+          <h1 className="text-2xl font-semibold md:text-3xl">Edit Transaction</h1>
+          <p className="text-muted-foreground">For {transaction.customerName}</p>
+        </div>
+      </div>
+      <Card>
+        <CardContent className="pt-6">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                  control={form.control}
+                  name="date"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date</FormLabel>
+                      <FormControl><Input {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="district"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>District</FormLabel>
+                      <FormControl><Input {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                 <FormField
+                  control={form.control}
+                  name="amountDwt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Amount DWT</FormLabel>
+                      <FormControl><Input type="number" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="priceDwt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Price DWT</FormLabel>
+                      <FormControl><Input type="number" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="total"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total</FormLabel>
+                      <FormControl><Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+            </div>
+            
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+               <FormField
+                  control={form.control}
+                  name="er"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>ER$</FormLabel>
+                      <FormControl><Input type="number" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="g"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>G$</FormLabel>
+                      <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="r"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>R$</FormLabel>
+                      <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="t"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>T$</FormLabel>
+                      <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+            </div>
+
+              <div className="flex justify-end gap-2">
+                 <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+                <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    Save Changes
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+    
