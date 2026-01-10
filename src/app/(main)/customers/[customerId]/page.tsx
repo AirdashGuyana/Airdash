@@ -13,6 +13,8 @@ import { Loader2 } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();
@@ -97,6 +99,24 @@ export default function CustomerDetailsPage() {
             <p className="font-medium">SD Number</p>
             <p className="text-muted-foreground">{customer.sdNumber}</p>
           </div>
+          {customer.idImageUrl && (
+             <div>
+                <p className="font-medium">ID Document</p>
+                 <Dialog>
+                    <DialogTrigger asChild>
+                       <Button variant="link" className="p-0 h-auto">View Image</Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-3xl">
+                        <DialogHeader>
+                            <DialogTitle>Customer ID</DialogTitle>
+                        </DialogHeader>
+                        <div className="relative w-full aspect-[9/16] overflow-hidden rounded-md">
+                           <Image src={customer.idImageUrl} alt="Customer ID" layout="fill" objectFit="contain" />
+                        </div>
+                    </DialogContent>
+                 </Dialog>
+             </div>
+          )}
         </CardContent>
       </Card>
 

@@ -139,6 +139,11 @@
         "idNumber": {
           "type": "string",
           "description": "The customer's ID number."
+        },
+        "idImageUrl": {
+          "type": "string",
+          "description": "URL for the customer's ID image.",
+          "format": "uri"
         }
       },
       "required": [

@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -65,6 +66,7 @@ const transactionFormSchema = z.object({
   idNumber: z.string().optional(),
   tin: z.string().optional(),
   sdNumber: z.string().optional(),
+  idImageUrl: z.string().optional(),
 }).refine(data => {
     // If the customer is new, these fields are required
     if (data.customerName && !data.address) return false;
@@ -87,9 +89,12 @@ export default function TransactionsPage() {
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
   
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [isReceiptCameraOpen, setIsReceiptCameraOpen] = useState(false);
+  const [isIdCameraOpen, setIsIdCameraOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
-  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [capturedReceiptImage, setCapturedReceiptImage] = useState<string | null>(null);
+  const [capturedIdImage, setCapturedIdImage] = useState<string | null>(null);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -131,6 +136,7 @@ export default function TransactionsPage() {
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('tin', foundCustomer.tin);
         form.setValue('sdNumber', foundCustomer.sdNumber);
+        form.setValue('idImageUrl', foundCustomer.idImageUrl);
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
@@ -139,6 +145,7 @@ export default function TransactionsPage() {
         form.setValue('idNumber', '');
         form.setValue('tin', '');
         form.setValue('sdNumber', '');
+        form.setValue('idImageUrl', undefined);
       }
     }
   }, [customerNameValue, customers, form]);
@@ -159,6 +166,8 @@ export default function TransactionsPage() {
         form.setValue('r', 0);
     }
   }, [totalValue, form]);
+  
+  const isCameraOpen = isReceiptCameraOpen || isIdCameraOpen;
 
   useEffect(() => {
     if (isCameraOpen) {
@@ -195,7 +204,7 @@ export default function TransactionsPage() {
     }
   }, [isCameraOpen, toast]);
 
-    const handleCapture = () => {
+    const handleCapture = (uploadType: 'receipt' | 'id') => {
         if (videoRef.current && canvasRef.current) {
             const video = videoRef.current;
             const canvas = canvasRef.current;
@@ -210,11 +219,15 @@ export default function TransactionsPage() {
                         return;
                     }
                     setIsSubmitting(true);
+                    
+                    const apiUrl = uploadType === 'receipt' ? '/api/upload-receipt' : '/api/upload-id';
+                    const fileName = uploadType === 'receipt' ? 'receipt.jpg' : 'id.jpg';
+
                     try {
                         const formData = new FormData();
-                        formData.append('file', blob, 'receipt.jpg');
+                        formData.append('file', blob, fileName);
 
-                        const response = await fetch('/api/upload-receipt', {
+                        const response = await fetch(apiUrl, {
                             method: 'POST',
                             body: formData,
                         });
@@ -225,17 +238,27 @@ export default function TransactionsPage() {
                         }
 
                         const { publicUrl } = await response.json();
-
-                        setCapturedImage(publicUrl);
-                        form.setValue('receiptUrl', publicUrl);
-                        toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
+                        
+                        if (uploadType === 'receipt') {
+                            setCapturedReceiptImage(publicUrl);
+                            form.setValue('receiptUrl', publicUrl);
+                            toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
+                        } else {
+                             setCapturedIdImage(publicUrl);
+                             form.setValue('idImageUrl', publicUrl);
+                             toast({ title: 'Success', description: 'ID image uploaded successfully.' });
+                        }
 
                     } catch (error) {
                         console.error('Upload failed:', error);
                         toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
                     } finally {
                         setIsSubmitting(false);
-                        setIsCameraOpen(false);
+                        if (uploadType === 'receipt') {
+                          setIsReceiptCameraOpen(false);
+                        } else {
+                          setIsIdCameraOpen(false);
+                        }
                     }
                 }, 'image/jpeg', 0.9);
             }
@@ -282,6 +305,7 @@ export default function TransactionsPage() {
             idNumber: values.idNumber,
             tin: values.tin,
             sdNumber: values.sdNumber,
+            idImageUrl: values.idImageUrl,
             createdAt: serverTimestamp(),
         };
         try {
@@ -343,7 +367,8 @@ export default function TransactionsPage() {
         r: 0,
         t: 0,
     });
-    setCapturedImage(null);
+    setCapturedReceiptImage(null);
+    setCapturedIdImage(null);
     setIsNewCustomer(false);
     setExistingCustomer(null);
     setIsSubmitting(false);
@@ -502,6 +527,41 @@ export default function TransactionsPage() {
                             )}
                         />
                     </div>
+                     <div className="flex items-center gap-4">
+                        <Dialog open={isIdCameraOpen} onOpenChange={setIsIdCameraOpen}>
+                            <DialogTrigger asChild>
+                            <Button type="button" variant="outline" size="sm">
+                                <Paperclip className="mr-2 h-4 w-4" />
+                                Attach ID
+                            </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                            <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
+                            <div>
+                                <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                                <canvas ref={canvasRef} className="hidden" />
+                                {hasCameraPermission === false && (
+                                <Alert variant="destructive" className="mt-4">
+                                    <AlertTitle>Camera Access Denied</AlertTitle>
+                                    <AlertDescription>Please enable camera permissions.</AlertDescription>
+                                </Alert>
+                                )}
+                            </div>
+                            <DialogFooter>
+                                <Button onClick={() => handleCapture('id')} disabled={!hasCameraPermission || isSubmitting}>
+                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                                Capture & Upload
+                                </Button>
+                            </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                        {capturedIdImage && (
+                            <div className="flex items-center gap-2">
+                            <Image src={capturedIdImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover" />
+                            <span className="text-sm text-muted-foreground">ID attached.</span>
+                            </div>
+                        )}
+                    </div>
                 </div>
              )}
              
@@ -633,7 +693,7 @@ export default function TransactionsPage() {
             </div>
             
             <div className="flex items-center gap-4">
-              <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+              <Dialog open={isReceiptCameraOpen} onOpenChange={setIsReceiptCameraOpen}>
                 <DialogTrigger asChild>
                   <Button type="button" variant="outline">
                     <Paperclip className="mr-2 h-4 w-4" />
@@ -657,7 +717,7 @@ export default function TransactionsPage() {
                     )}
                   </div>
                   <DialogFooter>
-                    <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting}>
+                    <Button onClick={() => handleCapture('receipt')} disabled={!hasCameraPermission || isSubmitting}>
                       {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
                       Capture & Upload
                     </Button>
@@ -665,9 +725,9 @@ export default function TransactionsPage() {
                 </DialogContent>
               </Dialog>
 
-              {capturedImage && (
+              {capturedReceiptImage && (
                 <div className="flex items-center gap-2">
-                  <Image src={capturedImage} alt="Receipt preview" width={40} height={40} className="rounded-md object-cover" />
+                  <Image src={capturedReceiptImage} alt="Receipt preview" width={40} height={40} className="rounded-md object-cover" />
                   <span className="text-sm text-muted-foreground">Receipt attached.</span>
                 </div>
               )}

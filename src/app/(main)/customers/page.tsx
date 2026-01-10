@@ -27,8 +27,8 @@ import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useRef, useState, useEffect } from 'react';
+import { Camera, Loader2, Paperclip } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
@@ -39,6 +39,9 @@ import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import Image from 'next/image';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -47,6 +50,7 @@ const customerFormSchema = z.object({
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
   sdNumber: z.string().min(1, { message: 'SD# is required.' }),
+  idImageUrl: z.string().optional(),
 });
 
 export default function CustomersPage() {
@@ -54,6 +58,13 @@ export default function CustomersPage() {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
+  
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -73,6 +84,89 @@ export default function CustomersPage() {
       sdNumber: '',
     },
   });
+
+  useEffect(() => {
+    if (isCameraOpen) {
+      const getCameraPermission = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          console.error('Camera API is not available.');
+          setHasCameraPermission(false);
+          toast({ variant: 'destructive', title: 'Error', description: 'Camera not supported on this device.' });
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings.',
+          });
+        }
+      };
+      getCameraPermission();
+    } else {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
+      }
+    }
+  }, [isCameraOpen, toast]);
+
+    const handleCapture = () => {
+        if (videoRef.current && canvasRef.current) {
+            const video = videoRef.current;
+            const canvas = canvasRef.current;
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            if (context) {
+                context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+                canvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        toast({ variant: 'destructive', title: 'Error', description: 'Failed to capture image.' });
+                        return;
+                    }
+                    setIsSubmitting(true);
+                    try {
+                        const formData = new FormData();
+                        formData.append('file', blob, 'id-image.jpg');
+
+                        const response = await fetch('/api/upload-id', {
+                            method: 'POST',
+                            body: formData,
+                        });
+
+                        if (!response.ok) {
+                            const errorData = await response.json();
+                            throw new Error(errorData.error || 'Failed to upload file.');
+                        }
+
+                        const { publicUrl } = await response.json();
+
+                        setCapturedImage(publicUrl);
+                        form.setValue('idImageUrl', publicUrl);
+                        toast({ title: 'Success', description: 'ID image uploaded successfully.' });
+
+                    } catch (error) {
+                        console.error('Upload failed:', error);
+                        toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+                    } finally {
+                        setIsSubmitting(false);
+                        setIsCameraOpen(false);
+                    }
+                }, 'image/jpeg', 0.9);
+            }
+        }
+    };
+
 
   async function onSubmit(values: z.infer<typeof customerFormSchema>) {
     if (!firestore) {
@@ -97,6 +191,7 @@ export default function CustomersPage() {
       description: `Successfully added ${values.name}.`,
     });
     form.reset();
+    setCapturedImage(null);
     setIsSubmitting(false);
   }
 
@@ -237,6 +332,48 @@ export default function CustomersPage() {
                   )}
                 />
               </div>
+
+               <div className="flex items-center gap-4">
+                 <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+                   <DialogTrigger asChild>
+                     <Button type="button" variant="outline">
+                       <Paperclip className="mr-2 h-4 w-4" />
+                       Attach ID
+                     </Button>
+                   </DialogTrigger>
+                   <DialogContent>
+                     <DialogHeader>
+                       <DialogTitle>Capture ID Image</DialogTitle>
+                     </DialogHeader>
+                     <div>
+                       <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                       <canvas ref={canvasRef} className="hidden" />
+                        {hasCameraPermission === false && (
+                           <Alert variant="destructive" className="mt-4">
+                               <AlertTitle>Camera Access Denied</AlertTitle>
+                               <AlertDescription>
+                                   Please enable camera permissions in your browser settings to use this feature.
+                               </AlertDescription>
+                           </Alert>
+                       )}
+                     </div>
+                     <DialogFooter>
+                       <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting}>
+                         {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                         Capture & Upload
+                       </Button>
+                     </DialogFooter>
+                   </DialogContent>
+                 </Dialog>
+
+                 {capturedImage && (
+                   <div className="flex items-center gap-2">
+                     <Image src={capturedImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover" />
+                     <span className="text-sm text-muted-foreground">ID attached.</span>
+                   </div>
+                 )}
+               </div>
+
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Add Customer

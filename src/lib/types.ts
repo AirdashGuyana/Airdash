@@ -26,6 +26,7 @@ export interface Customer {
   idNumber: string;
   tin: string;
   sdNumber: string;
+  idImageUrl?: string;
   createdAt?: {
     seconds: number;
     nanoseconds: number;
