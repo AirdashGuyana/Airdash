@@ -1,4 +1,3 @@
-
 'use client';
 import {
   Card,
@@ -118,8 +117,18 @@ export default function TransactionsPage() {
     },
   });
 
-  const totalValue = form.watch('total');
   const customerNameValue = form.watch('customerName');
+  const totalValue = form.watch('total');
+  
+  useEffect(() => {
+    const value = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
+    const g = value + (value * 0.075);
+    const t = (g - value) / 3;
+    const r = t * 2;
+    form.setValue('g', parseFloat(g.toFixed(2)));
+    form.setValue('t', parseFloat(t.toFixed(2)));
+    form.setValue('r', parseFloat(r.toFixed(2)));
+  }, [totalValue, form]);
 
   useEffect(() => {
     if (customerNameValue && customers) {
@@ -143,16 +152,6 @@ export default function TransactionsPage() {
       }
     }
   }, [customerNameValue, customers, form]);
-
-  useEffect(() => {
-    const value = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
-    const g = value + (value * 0.075);
-    const t = (g - value) / 3;
-    const r = t * 2;
-    form.setValue('g', parseFloat(g.toFixed(2)));
-    form.setValue('t', parseFloat(t.toFixed(2)));
-    form.setValue('r', parseFloat(r.toFixed(2)));
-  }, [totalValue, form]);
 
 
   useEffect(() => {
@@ -699,5 +698,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
