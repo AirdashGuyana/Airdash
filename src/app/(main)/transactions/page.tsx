@@ -117,10 +117,10 @@ export default function TransactionsPage() {
       t: 0,
     },
   });
-
-  const customerNameValue = form.watch('customerName');
-  const totalValue = form.watch('total');
   
+  const totalValue = form.watch('total');
+  const customerNameValue = form.watch('customerName');
+
   useEffect(() => {
     const total = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
     if (total > 0) {
@@ -199,63 +199,67 @@ export default function TransactionsPage() {
 
     const handleCapture = () => {
         if (videoRef.current && canvasRef.current) {
-        const video = videoRef.current;
-        const canvas = canvasRef.current;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const context = canvas.getContext('2d');
-        if (context) {
-            context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-            canvas.toBlob(async (blob) => {
-            if (!blob) {
-                toast({ variant: 'destructive', title: 'Error', description: 'Failed to capture image.' });
-                return;
+            const video = videoRef.current;
+            const canvas = canvasRef.current;
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            if (context) {
+                context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+                canvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        toast({ variant: 'destructive', title: 'Error', description: 'Failed to capture image.' });
+                        return;
+                    }
+                    setIsSubmitting(true);
+                    try {
+                        const response = await fetch('/api/upload-url', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ contentType: blob.type }),
+                        });
+
+                        if (!response.ok) {
+                            const errorData = await response.json();
+                            throw new Error(errorData.error || 'Failed to get pre-signed URL.');
+                        }
+
+                        const { uploadUrl, publicUrl } = await response.json();
+
+                        const xhr = new XMLHttpRequest();
+                        xhr.open('PUT', uploadUrl, true);
+                        xhr.setRequestHeader('Content-Type', blob.type);
+                        
+                        xhr.onload = () => {
+                            if (xhr.status >= 200 && xhr.status < 300) {
+                                setCapturedImage(publicUrl);
+                                form.setValue('receiptUrl', publicUrl);
+                                toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
+                            } else {
+                                console.error("XHR upload error:", xhr.responseText);
+                                throw new Error('Failed to upload image to Backblaze.');
+                            }
+                             setIsSubmitting(false);
+                             setIsCameraOpen(false);
+                        };
+
+                        xhr.onerror = () => {
+                            console.error('XHR request failed');
+                            toast({ variant: 'destructive', title: 'Upload Failed', description: 'Network error during upload.' });
+                            setIsSubmitting(false);
+                            setIsCameraOpen(false);
+                        };
+
+                        xhr.send(blob);
+
+                    } catch (error) {
+                        console.error('Upload failed:', error);
+                        toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+                        setIsSubmitting(false);
+                        setIsCameraOpen(false);
+                    }
+                }, 'image/jpeg', 0.9);
             }
-            setIsSubmitting(true); // Show loader
-            try {
-                // 1. Get pre-signed URL from our API route
-                const response = await fetch('/api/upload-url', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ contentType: blob.type }),
-                });
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.error || 'Failed to get pre-signed URL.');
-                }
-
-                const { uploadUrl, publicUrl } = await response.json();
-
-                // 2. Upload the file to Backblaze B2
-                const uploadResponse = await fetch(uploadUrl, {
-                  method: 'PUT',
-                  body: blob,
-                  headers: {
-                      'Content-Type': blob.type,
-                  },
-                });
-
-                if (!uploadResponse.ok) {
-                    const errorText = await uploadResponse.text();
-                    console.error("Backblaze upload error:", errorText);
-                    throw new Error('Failed to upload image to Backblaze.');
-                }
-                
-                // 3. Set the form value and preview
-                setCapturedImage(publicUrl);
-                form.setValue('receiptUrl', publicUrl);
-                toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
-
-            } catch (error) {
-                console.error('Upload failed:', error);
-                toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-            } finally {
-                setIsSubmitting(false); // Hide loader
-                setIsCameraOpen(false); // Close camera dialog
-            }
-            }, 'image/jpeg', 0.9); // Use JPEG for smaller file size
-        }
         }
     };
 
