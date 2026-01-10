@@ -432,8 +432,8 @@ export default function TransactionsPage() {
               </div>
              )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                 <FormField
                   control={form.control}
                   name="district"
                   render={({ field }) => (
@@ -446,9 +446,6 @@ export default function TransactionsPage() {
                     </FormItem>
                   )}
                 />
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                  <FormField
                   control={form.control}
                   name="amountDwt"
@@ -475,6 +472,9 @@ export default function TransactionsPage() {
                     </FormItem>
                   )}
                 />
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                  <FormField
                   control={form.control}
                   name="total"
