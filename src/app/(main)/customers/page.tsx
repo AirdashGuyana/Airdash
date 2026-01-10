@@ -32,13 +32,12 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { collection, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { useMemoFirebase } from '@/firebase';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -55,11 +54,12 @@ export default function CustomersPage() {
   const firestore = useFirestore();
 
   const customersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    // Only create the query if we have a firestore instance AND the user is an admin
+    if (!firestore || user?.role !== 'ADMIN') return null;
     return collection(firestore, 'customers');
-  }, [firestore]);
+  }, [firestore, user]);
   
-  const { data: customers, isLoading: isLoadingCustomers } = useCollection<Customer>(customersQuery);
+  const { data: customers } = useCollection<Customer>(customersQuery);
 
   const form = useForm<z.infer<typeof customerFormSchema>>({
     resolver: zodResolver(customerFormSchema),
