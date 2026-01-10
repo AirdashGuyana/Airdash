@@ -105,7 +105,6 @@ export default function TransactionsPage() {
     },
     {
       message: 'Please fill out all fields for the new customer.',
-      path: ['address'], 
     }
   );
 
@@ -420,6 +419,9 @@ export default function TransactionsPage() {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {form.formState.errors.root && (
+                <FormMessage>{form.formState.errors.root.message}</FormMessage>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
                 control={form.control}
@@ -708,7 +710,7 @@ export default function TransactionsPage() {
                     <DialogTitle>Capture Receipt</DialogTitle>
                   </DialogHeader>
                   <div>
-                    <video ref={videoRef} className="w-full aspect-[9/16] rounded-md bg-muted" autoPlay muted playsInline />
+                    <video ref={videoRef} className="w-full aspect-[16/9] rounded-md bg-muted" autoPlay muted playsInline />
                     <canvas ref={canvasRef} className="hidden" />
                      {hasCameraPermission === false && (
                         <Alert variant="destructive" className="mt-4">
@@ -746,9 +748,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
-
-    
-
-    
