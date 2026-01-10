@@ -328,83 +328,70 @@ export default function TransactionsPage() {
     let customerId = existingCustomer?.id;
     const formattedName = capitalizeWords(values.customerName);
 
-    if (isNewCustomer) {
-        const newCustomerData: { [key: string]: any } = {
-            name: formattedName,
-            address: values.address,
-            idType: values.idType,
-            idNumber: values.idNumber,
-            tin: values.tin,
-            sdNumbers: values.sdNumber ? [values.sdNumber] : [],
-            createdAt: serverTimestamp(),
-            idImageUrl: values.idImageUrl,
-        };
+    try {
+        if (isNewCustomer) {
+            const newCustomerData: { [key: string]: any } = {
+                name: formattedName,
+                address: values.address,
+                idType: values.idType,
+                idNumber: values.idNumber,
+                tin: values.tin,
+                sdNumbers: values.sdNumber ? [values.sdNumber] : [],
+                createdAt: serverTimestamp(),
+                idImageUrl: values.idImageUrl,
+            };
 
-        // Sanitize data to prevent Firestore errors with `undefined`
-        for (const key in newCustomerData) {
-            if (newCustomerData[key] === undefined) {
-                newCustomerData[key] = '';
+            for (const key in newCustomerData) {
+                if (newCustomerData[key] === undefined) {
+                    newCustomerData[key] = '';
+                }
             }
-        }
-        
-        try {
+            
             const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
             customerId = docRef.id;
             toast({
                 title: 'Customer Added',
                 description: `Successfully added new customer ${formattedName}.`,
             });
-        } catch (error) {
-            console.error("Error creating customer:", error);
-            toast({
+        }
+        
+        if (!customerId) {
+             toast({
                 variant: 'destructive',
                 title: 'Error',
-                description: 'Could not create new customer.',
+                description: 'Could not determine customer. Please select or create one.',
             });
             setIsSubmitting(false);
             return;
         }
-    }
-    
-    if (!customerId) {
-         toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Could not determine customer.',
-        });
-        setIsSubmitting(false);
-        return;
-    }
 
-    const transactionData: { [key: string]: any } = {
-      customerId: customerId,
-      customerName: formattedName,
-      address: existingCustomer?.address || values.address,
-      idType: existingCustomer?.idType || values.idType,
-      idNumber: existingCustomer?.idNumber || values.idNumber,
-      tin: existingCustomer?.tin || values.tin,
-      sdNumber: values.sdNumber,
-      date: values.date,
-      district: values.district,
-      amountDwt: values.amountDwt,
-      priceDwt: values.priceDwt,
-      total: values.total,
-      er: values.er,
-      g: values.g,
-      r: values.r,
-      t: values.t,
-      createdAt: serverTimestamp(),
-      receiptUrl: values.receiptUrl,
-    };
-    
-    // Sanitize data to prevent Firestore errors with `undefined`
-    for (const key in transactionData) {
-        if (transactionData[key] === undefined) {
-            transactionData[key] = '';
+        const transactionData: { [key: string]: any } = {
+            customerId: customerId,
+            customerName: formattedName,
+            address: isNewCustomer ? values.address : existingCustomer?.address,
+            idType: isNewCustomer ? values.idType : existingCustomer?.idType,
+            idNumber: isNewCustomer ? values.idNumber : existingCustomer?.idNumber,
+            tin: isNewCustomer ? values.tin : existingCustomer?.tin,
+            sdNumber: values.sdNumber,
+            date: values.date,
+            district: values.district,
+            amountDwt: values.amountDwt,
+            priceDwt: values.priceDwt,
+            total: values.total,
+            er: values.er,
+g: values.g,
+            r: values.r,
+            t: values.t,
+            createdAt: serverTimestamp(),
+            receiptUrl: values.receiptUrl,
+        };
+        
+        for (const key in transactionData) {
+            if (transactionData[key] === undefined) {
+                transactionData[key] = '';
+            }
         }
-    }
 
-    try {
         await addDoc(collection(firestore, 'transactions'), transactionData);
         toast({
           title: 'Transaction Added',
@@ -415,12 +402,13 @@ export default function TransactionsPage() {
         setCapturedIdImage(null);
         setIsNewCustomer(false);
         setExistingCustomer(null);
+
     } catch(error) {
          console.error("Error creating transaction:", error);
          toast({
             variant: 'destructive',
             title: 'Error',
-            description: 'Could not create transaction.',
+            description: (error as Error).message || 'Could not create transaction.',
         });
     } finally {
         setIsSubmitting(false);
@@ -835,3 +823,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
