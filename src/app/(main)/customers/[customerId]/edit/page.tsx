@@ -4,7 +4,6 @@
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -29,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRef, useState, useEffect } from 'react';
-import { Camera, Loader2, Save, ArrowLeft } from 'lucide-react';
+import { Camera, Loader2, Save, ArrowLeft, PlusCircle, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useFirestore, useMemoFirebase } from '@/firebase';
@@ -40,7 +39,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
+import { Badge } from '@/components/ui/badge';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -48,7 +48,6 @@ const customerFormSchema = z.object({
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
-  sdNumber: z.string().min(1, { message: 'SD# is required.' }),
   idImageUrl: z.string().optional(),
 });
 
@@ -64,6 +63,7 @@ export default function EditCustomerPage() {
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [newSdNumber, setNewSdNumber] = useState('');
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -83,7 +83,6 @@ export default function EditCustomerPage() {
       idType: 'ID',
       idNumber: '',
       tin: '',
-      sdNumber: '',
       idImageUrl: '',
     },
   });
@@ -96,7 +95,6 @@ export default function EditCustomerPage() {
         idType: customer.idType,
         idNumber: customer.idNumber,
         tin: customer.tin,
-        sdNumber: customer.sdNumber,
         idImageUrl: customer.idImageUrl,
       });
       if (customer.idImageUrl) {
@@ -169,6 +167,24 @@ export default function EditCustomerPage() {
             }
         }
     };
+  
+  const handleAddSdNumber = async () => {
+    if (!newSdNumber.trim() || !customerRef) return;
+    setIsSubmitting(true);
+    try {
+      await updateDoc(customerRef, {
+        sdNumbers: arrayUnion(newSdNumber.trim())
+      });
+      toast({ title: 'SD Number Added', description: `Successfully added ${newSdNumber}.` });
+      setNewSdNumber('');
+    } catch (error) {
+      console.error("Failed to add SD number:", error);
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not add SD number.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
 
   async function onSubmit(values: CustomerFormData) {
     if (!firestore || !customerRef) {
@@ -177,7 +193,7 @@ export default function EditCustomerPage() {
     }
     setIsSubmitting(true);
     try {
-        const updatedData: Partial<Customer> = {
+        const updatedData: Partial<Omit<Customer, 'sdNumbers'>> = {
             ...values,
             updatedAt: serverTimestamp(),
         };
@@ -303,30 +319,37 @@ export default function EditCustomerPage() {
                   )}
                 />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
-                  control={form.control}
-                  name="tin"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>TIN</FormLabel>
-                      <FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="sdNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>SD Number</FormLabel>
-                      <FormControl><Input placeholder="SD#" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              <FormField
+                control={form.control}
+                name="tin"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>TIN</FormLabel>
+                    <FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <div className="space-y-2">
+                <FormLabel>SD Numbers</FormLabel>
+                <div className="flex flex-wrap gap-2">
+                  {customer.sdNumbers?.map(sd => (
+                    <Badge key={sd} variant="secondary">{sd}</Badge>
+                  ))}
+                </div>
+                 <div className="flex gap-2 pt-2">
+                    <Input 
+                      placeholder="Add new SD Number" 
+                      value={newSdNumber}
+                      onChange={(e) => setNewSdNumber(e.target.value)}
+                    />
+                    <Button type="button" size="icon" onClick={handleAddSdNumber} disabled={isSubmitting || !newSdNumber.trim()}>
+                      <PlusCircle className="h-4 w-4" />
+                    </Button>
+                </div>
               </div>
+
 
                <div className="flex items-center gap-4">
                  <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>

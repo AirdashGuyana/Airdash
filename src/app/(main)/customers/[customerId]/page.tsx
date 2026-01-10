@@ -16,6 +16,7 @@ import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();
@@ -149,9 +150,13 @@ export default function CustomerDetailsPage() {
                     <p>{customer.tin}</p>
                 </div>
                 <Separator />
-                <div className="grid grid-cols-2 gap-2">
-                    <p className="font-medium text-muted-foreground">SD Number</p>
-                    <p>{customer.sdNumber}</p>
+                <div className="grid grid-cols-1 gap-2">
+                    <p className="font-medium text-muted-foreground">SD Numbers</p>
+                    <div className="flex flex-wrap gap-2">
+                        {customer.sdNumbers?.map(sd => (
+                            <Badge key={sd} variant="secondary">{sd}</Badge>
+                        ))}
+                    </div>
                 </div>
             </div>
         </CardContent>

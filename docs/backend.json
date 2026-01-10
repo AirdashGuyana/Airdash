@@ -140,6 +140,13 @@
           "type": "string",
           "description": "The customer's ID number."
         },
+        "sdNumbers": {
+          "type": "array",
+          "description": "A list of the customer's SD numbers for their dredges.",
+          "items": {
+            "type": "string"
+          }
+        },
         "idImageUrl": {
           "type": "string",
           "description": "URL for the customer's ID image.",

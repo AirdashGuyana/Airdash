@@ -25,7 +25,7 @@ export interface Customer {
   idType: 'ID' | 'PASSPORT' | 'DRIVERS';
   idNumber: string;
   tin: string;
-  sdNumber: string;
+  sdNumbers: string[];
   idImageUrl?: string;
   createdAt?: {
     seconds: number;

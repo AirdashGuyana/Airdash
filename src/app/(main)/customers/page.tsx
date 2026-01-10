@@ -81,6 +81,7 @@ export default function CustomersPage() {
       idNumber: '',
       tin: '',
       sdNumber: '',
+      idImageUrl: '',
     },
   });
 
@@ -187,8 +188,11 @@ export default function CustomersPage() {
       }
     }
 
+    const { sdNumber, ...rest } = sanitizedValues;
+
     const customerData = {
-      ...sanitizedValues,
+      ...rest,
+      sdNumbers: sdNumber ? [sdNumber] : [],
       createdAt: serverTimestamp(),
       id: '', // This will be replaced by Firestore
     };
@@ -417,5 +421,3 @@ export default function CustomersPage() {
     </div>
   );
 }
-
-    

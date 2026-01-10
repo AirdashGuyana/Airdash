@@ -117,8 +117,12 @@ export const columns: ColumnDef<Customer>[] = [
     header: 'TIN',
   },
     {
-    accessorKey: 'sdNumber',
+    accessorKey: 'sdNumbers',
     header: 'SD#',
+    cell: ({ row }) => {
+        const sdNumbers = row.original.sdNumbers || [];
+        return <div className="truncate max-w-xs">{sdNumbers.join(', ')}</div>;
+    },
   },
   {
     id: 'actions',

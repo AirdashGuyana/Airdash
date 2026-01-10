@@ -28,10 +28,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Loader2 } from 'lucide-react';
+import { Camera, Loader2, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -47,6 +47,7 @@ import {
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { format } from 'date-fns';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
@@ -60,12 +61,12 @@ const transactionFormSchema = z.object({
   r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
   receiptUrl: z.string().optional(),
+  sdNumber: z.string().min(1, { message: 'An SD number is required.' }),
   // New customer fields
   address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
   tin: z.string().optional(),
-  sdNumber: z.string().optional(),
   idImageUrl: z.string().optional(),
 });
 
@@ -77,6 +78,8 @@ export default function TransactionsPage() {
   const firestore = useFirestore();
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
+  const [newSdNumber, setNewSdNumber] = useState('');
+  const [isAddingSd, setIsAddingSd] = useState(false);
   
   const [isReceiptCameraOpen, setIsReceiptCameraOpen] = useState(false);
   const [isIdCameraOpen, setIsIdCameraOpen] = useState(false);
@@ -128,7 +131,9 @@ export default function TransactionsPage() {
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('tin', foundCustomer.tin);
-        form.setValue('sdNumber', foundCustomer.sdNumber);
+        if (foundCustomer.sdNumbers?.length > 0) {
+            form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
+        }
         if (foundCustomer.idImageUrl) {
           form.setValue('idImageUrl', foundCustomer.idImageUrl);
           setCapturedIdImage(foundCustomer.idImageUrl);
@@ -253,6 +258,30 @@ export default function TransactionsPage() {
             }
         }
     };
+    
+    const handleAddNewSdNumber = async () => {
+        if (!newSdNumber.trim() || !existingCustomer || !firestore) return;
+        
+        setIsAddingSd(true);
+        try {
+            const customerRef = doc(firestore, 'customers', existingCustomer.id);
+            await updateDoc(customerRef, {
+                sdNumbers: arrayUnion(newSdNumber.trim())
+            });
+            
+            // This is a local update to avoid a full re-fetch
+            setExistingCustomer(prev => prev ? { ...prev, sdNumbers: [...(prev.sdNumbers || []), newSdNumber.trim()] } : null);
+
+            form.setValue('sdNumber', newSdNumber.trim());
+            setNewSdNumber('');
+            toast({ title: "SD Number Added", description: `Added ${newSdNumber.trim()} to ${existingCustomer.name}` });
+        } catch (error) {
+            console.error("Error adding SD number", error);
+            toast({ variant: 'destructive', title: "Error", description: "Failed to add SD number." });
+        } finally {
+            setIsAddingSd(false);
+        }
+    }
 
 
   async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
@@ -275,7 +304,7 @@ export default function TransactionsPage() {
             idType: values.idType,
             idNumber: values.idNumber,
             tin: values.tin,
-            sdNumber: values.sdNumber,
+            sdNumbers: values.sdNumber ? [values.sdNumber] : [],
             createdAt: serverTimestamp(),
             idImageUrl: values.idImageUrl,
         };
@@ -323,7 +352,7 @@ export default function TransactionsPage() {
       idType: existingCustomer?.idType || values.idType,
       idNumber: existingCustomer?.idNumber || values.idNumber,
       tin: existingCustomer?.tin || values.tin,
-      sdNumber: existingCustomer?.sdNumber || values.sdNumber,
+      sdNumber: values.sdNumber,
       date: values.date,
       district: values.district,
       amountDwt: values.amountDwt,
@@ -525,14 +554,14 @@ export default function TransactionsPage() {
                                 </FormItem>
                             )}
                         />
-                        <FormField
+                         <FormField
                             control={form.control}
                             name="sdNumber"
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>SD Number</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="SD#" {...field} />
+                                    <Input placeholder="Initial SD#" {...field} />
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
@@ -576,23 +605,9 @@ export default function TransactionsPage() {
                     </div>
                 </div>
              )}
-             
-            {existingCustomer && (
-              <div className="space-y-4 p-4 border rounded-md bg-muted/50">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                      <p><strong className="font-medium">Address:</strong> {existingCustomer.address}</p>
-                      <div>
-                        <p><strong className="font-medium">ID Type:</strong> {existingCustomer.idType}</p>
-                        <p><strong className="font-medium">ID Number:</strong> {existingCustomer.idNumber}</p>
-                      </div>
-                      <p><strong className="font-medium">TIN:</strong> {existingCustomer.tin}</p>
-                      <p><strong className="font-medium">SD#:</strong> {existingCustomer.sdNumber}</p>
-                  </div>
-              </div>
-             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                 <FormField
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
                   control={form.control}
                   name="district"
                   render={({ field }) => (
@@ -605,6 +620,56 @@ export default function TransactionsPage() {
                     </FormItem>
                   )}
                 />
+                 {existingCustomer ? (
+                     <FormField
+                        control={form.control}
+                        name="sdNumber"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>SD Number</FormLabel>
+                                <div className="flex items-center gap-2">
+                                     <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select an SD Number" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {existingCustomer.sdNumbers?.map(sd => (
+                                                <SelectItem key={sd} value={sd}>{sd}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Popover>
+                                        <PopoverTrigger asChild>
+                                             <Button type="button" variant="outline" size="icon" className="shrink-0">
+                                                <Plus className="h-4 w-4" />
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-2">
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    placeholder="New SD#"
+                                                    value={newSdNumber}
+                                                    onChange={(e) => setNewSdNumber(e.target.value)}
+                                                />
+                                                <Button onClick={handleAddNewSdNumber} disabled={isAddingSd || !newSdNumber.trim()}>
+                                                    {isAddingSd ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}
+                                                </Button>
+                                            </div>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                 ) : (
+                    !isNewCustomer && <Skeleton className="h-10 w-full"/>
+                 )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                  <FormField
                   control={form.control}
                   name="amountDwt"
@@ -631,9 +696,6 @@ export default function TransactionsPage() {
                     </FormItem>
                   )}
                 />
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                  <FormField
                   control={form.control}
                   name="total"
@@ -648,7 +710,7 @@ export default function TransactionsPage() {
                   )}
                 />
             </div>
-
+            
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                <FormField
                   control={form.control}
@@ -755,5 +817,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
