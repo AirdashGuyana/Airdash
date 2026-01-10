@@ -38,6 +38,7 @@ import { Customer } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -48,18 +49,18 @@ const customerFormSchema = z.object({
 });
 
 export default function CustomersPage() {
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
 
   const customersQuery = useMemoFirebase(() => {
-    // Only create the query if we have a firestore instance AND the user is an admin
-    if (!firestore || user?.role !== 'ADMIN') return null;
+    // Only create the query if we have a firestore instance AND the user is confirmed as an admin
+    if (!firestore || !user || user.role !== 'ADMIN') return null;
     return collection(firestore, 'customers');
   }, [firestore, user]);
   
-  const { data: customers } = useCollection<Customer>(customersQuery);
+  const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
   const form = useForm<z.infer<typeof customerFormSchema>>({
     resolver: zodResolver(customerFormSchema),
@@ -81,7 +82,7 @@ export default function CustomersPage() {
         });
         return;
     }
-    setIsLoading(true);
+    setIsSubmitting(true);
     const customerData = { 
         ...values, 
         createdAt: serverTimestamp(),
@@ -95,9 +96,45 @@ export default function CustomersPage() {
       description: `Successfully added ${values.name}.`,
     });
     form.reset();
-    setIsLoading(false);
+    setIsSubmitting(false);
   }
 
+  // Show a loading state while auth is being checked
+  if (isAuthLoading) {
+    return (
+        <div className="space-y-8">
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-48" />
+                    <Skeleton className="h-4 w-64" />
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-20 w-full" />
+                        <div className="grid grid-cols-3 gap-4">
+                           <Skeleton className="h-10 w-full" />
+                           <Skeleton className="h-10 w-full" />
+                           <Skeleton className="h-10 w-full" />
+                        </div>
+                        <Skeleton className="h-10 w-32" />
+                    </div>
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-32" />
+                    <Skeleton className="h-4 w-48" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-48 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    )
+  }
+
+  // After auth check, if user is not an admin, show access denied
   if (user?.role !== 'ADMIN') {
     return (
       <Card>
@@ -208,8 +245,8 @@ export default function CustomersPage() {
                   )}
                 />
               </div>
-              <Button type="submit" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Add Customer
               </Button>
             </form>
@@ -222,12 +259,18 @@ export default function CustomersPage() {
             <CardDescription>A list of all customers in the system.</CardDescription>
         </CardHeader>
         <CardContent>
-            <DataTable 
-                columns={columns} 
-                data={customers || []} 
-                filterColumn='name'
-                filterPlaceholder='Filter by name...'
-            />
+            {areCustomersLoading ? (
+                 <div className="flex items-center justify-center p-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                 </div>
+            ) : (
+                <DataTable 
+                    columns={columns} 
+                    data={customers || []} 
+                    filterColumn='name'
+                    filterPlaceholder='Filter by name...'
+                />
+            )}
         </CardContent>
       </Card>
     </div>
