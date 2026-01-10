@@ -88,7 +88,7 @@ export default function TransactionsPage() {
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       customerName: '',
-      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      date: new Date().toLocaleDateString('en-US'),
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
@@ -292,7 +292,7 @@ export default function TransactionsPage() {
                   <FormItem>
                     <FormLabel>Date</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. January 1, 2024" {...field} />
+                      <Input placeholder="e.g. 10/28/2024" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -521,3 +521,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
