@@ -8,6 +8,7 @@ import {
   PanelLeft,
   UserPlus,
   Receipt,
+  BarChart,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -29,9 +30,10 @@ import { Icons } from './icons';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
-  { href: '/users', icon: Users, label: 'Users' },
   { href: '/customers', icon: UserPlus, label: 'Customers' },
   { href: '/transactions', icon: Receipt, label: 'Transactions' },
+  { href: '/reports', icon: BarChart, label: 'Reports' },
+  { href: '/users', icon: Users, label: 'Users' },
   { href: '/logs', icon: BookText, label: 'Activity Logs' },
 ];
 
