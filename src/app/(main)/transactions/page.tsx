@@ -46,6 +46,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import Image from 'next/image';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(2, { message: 'Customer name must be at least 2 characters.' }),
@@ -117,16 +118,26 @@ export default function TransactionsPage() {
     },
   });
 
-  const customerNameValue = form.watch('customerName');
+  const amountDwtValue = form.watch('amountDwt');
+  const priceDwtValue = form.watch('priceDwt');
   const totalValue = form.watch('total');
+
+  useEffect(() => {
+    if (typeof amountDwtValue === 'number' && typeof priceDwtValue === 'number') {
+      const total = amountDwtValue * priceDwtValue;
+      if (total !== totalValue) {
+        form.setValue('total', parseFloat(total.toFixed(2)));
+      }
+    }
+  }, [amountDwtValue, priceDwtValue, form, totalValue]);
 
  useEffect(() => {
     if (typeof totalValue === 'number' && !isNaN(totalValue)) {
       const g = totalValue * 1.075;
-      const t = (g - totalValue) / 3;
-      const r = t * 2;
+      const tax = (g - totalValue) / 3;
+      const r = tax * 2;
       form.setValue('g', parseFloat(g.toFixed(2)));
-      form.setValue('t', parseFloat(t.toFixed(2)));
+      form.setValue('t', parseFloat(tax.toFixed(2)));
       form.setValue('r', parseFloat(r.toFixed(2)));
     }
   }, [totalValue, form]);
@@ -208,23 +219,25 @@ export default function TransactionsPage() {
             try {
                 // 1. Get pre-signed URL from our API route
                 const response = await fetch('/api/upload-url', {
-                method: 'POST',
-                body: JSON.stringify({ contentType: blob.type }),
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ contentType: blob.type }),
                 });
 
                 if (!response.ok) {
-                    throw new Error('Failed to get pre-signed URL.');
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Failed to get pre-signed URL.');
                 }
 
                 const { uploadUrl, publicUrl } = await response.json();
 
                 // 2. Upload the file to Backblaze B2
                 const uploadResponse = await fetch(uploadUrl, {
-                method: 'PUT',
-                body: blob,
-                headers: {
-                    'Content-Type': blob.type,
-                },
+                  method: 'PUT',
+                  body: blob,
+                  headers: {
+                      'Content-Type': blob.type,
+                  },
                 });
 
                 if (!uploadResponse.ok) {
@@ -355,6 +368,8 @@ export default function TransactionsPage() {
     setIsSubmitting(false);
   }
   
+  const customerNameValue = form.watch('customerName');
+
   if (isUserLoading) {
      return (
        <div className="space-y-8">
@@ -652,6 +667,14 @@ export default function TransactionsPage() {
                   <div>
                     <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
                     <canvas ref={canvasRef} className="hidden" />
+                     {hasCameraPermission === false && (
+                        <Alert variant="destructive" className="mt-4">
+                            <AlertTitle>Camera Access Denied</AlertTitle>
+                            <AlertDescription>
+                                Please enable camera permissions in your browser settings to use this feature.
+                            </AlertDescription>
+                        </Alert>
+                    )}
                   </div>
                   <DialogFooter>
                     <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting}>
@@ -680,3 +703,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
