@@ -67,7 +67,7 @@ const transactionFormSchema = z.object({
   address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
-tin: z.string().optional(),
+  tin: z.string().optional(),
   idImageUrl: z.string().optional(),
 });
 
@@ -329,16 +329,23 @@ export default function TransactionsPage() {
     const formattedName = capitalizeWords(values.customerName);
 
     if (isNewCustomer) {
-        const newCustomerData = {
+        const newCustomerData: { [key: string]: any } = {
             name: formattedName,
-            address: values.address || '',
-            idType: values.idType || 'ID',
-            idNumber: values.idNumber || '',
-            tin: values.tin || '',
+            address: values.address,
+            idType: values.idType,
+            idNumber: values.idNumber,
+            tin: values.tin,
             sdNumbers: values.sdNumber ? [values.sdNumber] : [],
             createdAt: serverTimestamp(),
-            idImageUrl: values.idImageUrl || '',
+            idImageUrl: values.idImageUrl,
         };
+
+        // Sanitize data to prevent Firestore errors with `undefined`
+        for (const key in newCustomerData) {
+            if (newCustomerData[key] === undefined) {
+                newCustomerData[key] = '';
+            }
+        }
         
         try {
             const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
@@ -369,13 +376,13 @@ export default function TransactionsPage() {
         return;
     }
 
-    const transactionData = {
+    const transactionData: { [key: string]: any } = {
       customerId: customerId,
       customerName: formattedName,
-      address: existingCustomer?.address || values.address || '',
-      idType: existingCustomer?.idType || values.idType || 'ID',
-      idNumber: existingCustomer?.idNumber || values.idNumber || '',
-      tin: existingCustomer?.tin || values.tin || '',
+      address: existingCustomer?.address || values.address,
+      idType: existingCustomer?.idType || values.idType,
+      idNumber: existingCustomer?.idNumber || values.idNumber,
+      tin: existingCustomer?.tin || values.tin,
       sdNumber: values.sdNumber,
       date: values.date,
       district: values.district,
@@ -387,8 +394,15 @@ export default function TransactionsPage() {
       r: values.r,
       t: values.t,
       createdAt: serverTimestamp(),
-      receiptUrl: values.receiptUrl || '',
+      receiptUrl: values.receiptUrl,
     };
+    
+    // Sanitize data to prevent Firestore errors with `undefined`
+    for (const key in transactionData) {
+        if (transactionData[key] === undefined) {
+            transactionData[key] = '';
+        }
+    }
 
     try {
         await addDoc(collection(firestore, 'transactions'), transactionData);
