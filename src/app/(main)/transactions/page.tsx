@@ -103,7 +103,7 @@ export default function TransactionsPage() {
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       customerName: '',
-      date: format(new Date(), 'PPP'),
+      date: format(new Date(), 'dd.MM.yyyy'),
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
@@ -368,10 +368,10 @@ export default function TransactionsPage() {
         const transactionData: { [key: string]: any } = {
             customerId: customerId,
             customerName: formattedName,
-            address: isNewCustomer ? (values.address || '') : (existingCustomer?.address || ''),
-            idType: isNewCustomer ? (values.idType || 'ID') : (existingCustomer?.idType || 'ID'),
-            idNumber: isNewCustomer ? (values.idNumber || '') : (existingCustomer?.idNumber || ''),
-            tin: isNewCustomer ? (values.tin || '') : (existingCustomer?.tin || ''),
+            address: existingCustomer?.address || values.address || '',
+            idType: existingCustomer?.idType || values.idType || 'ID',
+            idNumber: existingCustomer?.idNumber || values.idNumber || '',
+            tin: existingCustomer?.tin || values.tin || '',
             sdNumber: values.sdNumber,
             date: values.date,
             district: values.district,
@@ -485,7 +485,7 @@ export default function TransactionsPage() {
                   <FormItem>
                     <FormLabel>Date</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. May 5, 2024" {...field} />
+                      <Input placeholder="e.g. 27.12.2025" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -823,5 +823,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    

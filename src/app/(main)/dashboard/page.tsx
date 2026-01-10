@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -9,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Loader2, User, UserCheck } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
-import { startOfMonth, endOfMonth } from 'date-fns';
+import { startOfMonth, endOfMonth, parse } from 'date-fns';
 
 const SALES_THRESHOLD = 2000000;
 
@@ -20,18 +21,9 @@ export default function DashboardPage() {
     useMemoFirebase(() => firestore ? collection(firestore, 'customers') : null, [firestore])
   );
 
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    const startDate = startOfMonth(new Date());
-    const endDate = endOfMonth(new Date());
-    // Firebase `where` clause on string dates works if they are in ISO format (YYYY-MM-DD)
-    // but the current format is 'PPP' (e.g. May 28, 2024).
-    // We will fetch all transactions and filter on the client.
-    // This is not ideal for very large datasets but is necessary with the current date format.
-    return collection(firestore, 'transactions');
-  }, [firestore]);
-
-  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(
+    useMemoFirebase(() => firestore ? collection(firestore, 'transactions') : null, [firestore])
+  );
 
   const topCustomers = useMemo(() => {
     if (!transactions || !customers) return [];
@@ -41,15 +33,24 @@ export default function DashboardPage() {
     const currentYear = new Date().getFullYear();
 
     transactions.forEach(transaction => {
-      // This is a weak check because of the date format.
-      // A more robust solution would store timestamps or ISO strings.
-      const transactionDate = new Date(transaction.date);
-      if (transactionDate.getMonth() === currentMonth && transactionDate.getFullYear() === currentYear) {
-        if (customerTotals[transaction.customerId]) {
-          customerTotals[transaction.customerId] += transaction.total;
+      try {
+        // Handle both 'dd.MM.yyyy' and older 'Month d, yyyy' formats
+        let transactionDate: Date;
+        if (transaction.date.includes('.')) {
+          transactionDate = parse(transaction.date, 'dd.MM.yyyy', new Date());
         } else {
-          customerTotals[transaction.customerId] = transaction.total;
+          transactionDate = new Date(transaction.date);
         }
+
+        if (transactionDate.getMonth() === currentMonth && transactionDate.getFullYear() === currentYear) {
+          if (customerTotals[transaction.customerId]) {
+            customerTotals[transaction.customerId] += transaction.total;
+          } else {
+            customerTotals[transaction.customerId] = transaction.total;
+          }
+        }
+      } catch (e) {
+        console.error("Could not parse date:", transaction.date, e);
       }
     });
 
@@ -68,9 +69,19 @@ export default function DashboardPage() {
     const currentMonth = new Date().getMonth();
     const currentYear = new Date().getFullYear();
     return transactions.reduce((acc, t) => {
-        const transactionDate = new Date(t.date);
-        if (transactionDate.getMonth() === currentMonth && transactionDate.getFullYear() === currentYear) {
-            return acc + t.total;
+        try {
+            let transactionDate: Date;
+            if (t.date.includes('.')) {
+              transactionDate = parse(t.date, 'dd.MM.yyyy', new Date());
+            } else {
+              transactionDate = new Date(t.date);
+            }
+
+            if (transactionDate.getMonth() === currentMonth && transactionDate.getFullYear() === currentYear) {
+                return acc + t.total;
+            }
+        } catch (e) {
+            console.error("Could not parse date for total sales:", t.date, e);
         }
         return acc;
     }, 0)

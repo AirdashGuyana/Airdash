@@ -102,11 +102,13 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
     cell: ({ row }) => {
         const dateStr = row.getValue('date') as string;
         try {
+            // Dates saved as 'May 28, 2024' can be parsed by new Date()
             const date = new Date(dateStr);
             if(isNaN(date.getTime())) {
+                // If parsing fails, it might already be in 'dd.MM.yyyy' or another format
                  return <span>{dateStr}</span>;
             }
-            return <span>{format(date, 'PPP')}</span>;
+            return <span>{format(date, 'dd.MM.yyyy')}</span>;
         } catch {
             return <span>{dateStr}</span>;
         }
@@ -218,5 +220,3 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
     },
   },
 ];
-
-    
