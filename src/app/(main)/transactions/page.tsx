@@ -122,17 +122,6 @@ export default function TransactionsPage() {
   const customerNameValue = form.watch('customerName');
 
   useEffect(() => {
-    if (typeof totalValue === 'number' && !isNaN(totalValue)) {
-        const g = totalValue + (totalValue * 0.075);
-        const t = (g - totalValue) / 3;
-        const r = t * 2;
-        form.setValue('g', parseFloat(g.toFixed(2)));
-        form.setValue('t', parseFloat(t.toFixed(2)));
-        form.setValue('r', parseFloat(r.toFixed(2)));
-    }
-  }, [totalValue, form]);
-
-  useEffect(() => {
     if (customerNameValue && customers) {
       const foundCustomer = customers.find(c => c.name.toLowerCase() === customerNameValue.toLowerCase());
       if (foundCustomer) {
@@ -154,6 +143,17 @@ export default function TransactionsPage() {
       }
     }
   }, [customerNameValue, customers, form]);
+
+  useEffect(() => {
+    const value = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
+    const g = value + (value * 0.075);
+    const t = (g - value) / 3;
+    const r = t * 2;
+    form.setValue('g', parseFloat(g.toFixed(2)));
+    form.setValue('t', parseFloat(t.toFixed(2)));
+    form.setValue('r', parseFloat(r.toFixed(2)));
+  }, [totalValue, form]);
+
 
   useEffect(() => {
     if (isCameraOpen) {
@@ -548,7 +548,11 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Amount DWT</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
+                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => {
+                            const amount = parseFloat(e.target.value) || 0;
+                            const price = form.getValues('priceDwt') || 0;
+                            field.onChange(amount);
+                        }} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -561,7 +565,11 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Price DWT</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
+                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => {
+                            const price = parseFloat(e.target.value) || 0;
+                             const amount = form.getValues('amountDwt') || 0;
+                            field.onChange(price);
+                        }}/>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -691,3 +699,5 @@ export default function TransactionsPage() {
     </Card>
   );
 }
+
+    
