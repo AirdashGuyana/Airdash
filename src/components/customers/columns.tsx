@@ -13,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
-import { Badge } from '../ui/badge';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -97,7 +96,7 @@ export const columns: ColumnDef<Customer>[] = [
     cell: ({ row }) => {
       const customer = row.original;
       return (
-        <Link href={`/customers/${customer.id}`} className="hover:underline">
+        <Link href={`/customers/${customer.id}`} className="hover:underline font-medium">
           {customer.name}
         </Link>
       )
@@ -106,14 +105,6 @@ export const columns: ColumnDef<Customer>[] = [
   {
     accessorKey: 'address',
     header: 'Address',
-  },
-  {
-    accessorKey: 'idType',
-    header: 'ID Type',
-    cell: ({ row }) => {
-        const idType = row.getValue("idType") as string;
-        return <Badge variant="secondary">{idType}</Badge>
-    }
   },
   {
     accessorKey: 'idNumber',
@@ -133,28 +124,30 @@ export const columns: ColumnDef<Customer>[] = [
       const customer = row.original;
 
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem
-              onClick={() => navigator.clipboard.writeText(customer.id)}
-            >
-              Copy customer ID
-            </DropdownMenuItem>
-             <DropdownMenuItem asChild>
-              <Link href={`/customers/${customer.id}`}>View details</Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>Edit customer</DropdownMenuItem>
-             <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex justify-end">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuItem
+                onClick={() => navigator.clipboard.writeText(customer.id)}
+                >
+                Copy customer ID
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                <Link href={`/customers/${customer.id}`}>View details</Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled>Edit customer</DropdownMenuItem>
+                <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       );
     },
   },

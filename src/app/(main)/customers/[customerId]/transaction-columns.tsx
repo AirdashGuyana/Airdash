@@ -95,28 +95,28 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
       const receiptUrl = row.getValue('receiptUrl') as string | undefined;
 
       if (!receiptUrl) {
-        return <span className="text-muted-foreground">N/A</span>;
+        return <span className="text-muted-foreground text-center block w-full">N/A</span>;
       }
 
       return (
-         <Dialog>
-            <DialogTrigger asChild>
-                <Button variant="ghost" size="icon">
-                    <ImageIcon className="h-4 w-4" />
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>Receipt</DialogTitle>
-                </DialogHeader>
-                <div className="relative w-full aspect-[9/16] overflow-hidden rounded-md">
-                   <Image src={receiptUrl} alt="Transaction Receipt" layout="fill" objectFit="contain" />
-                </div>
-            </DialogContent>
-         </Dialog>
+        <div className="flex justify-center">
+            <Dialog>
+                <DialogTrigger asChild>
+                    <Button variant="ghost" size="icon">
+                        <ImageIcon className="h-4 w-4" />
+                    </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-xl">
+                    <DialogHeader>
+                        <DialogTitle>Receipt</DialogTitle>
+                    </DialogHeader>
+                    <div className="relative w-full aspect-[16/9] overflow-hidden rounded-md">
+                    <Image src={receiptUrl} alt="Transaction Receipt" layout="fill" objectFit="contain" />
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </div>
       );
     },
   },
 ];
-
-    

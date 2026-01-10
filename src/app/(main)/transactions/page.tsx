@@ -28,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Loader2, Paperclip } from 'lucide-react';
+import { Camera, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc } from 'firebase/firestore';
@@ -130,12 +130,7 @@ export default function TransactionsPage() {
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
-        form.setValue('address', '');
-        form.setValue('idType', 'ID');
-        form.setValue('idNumber', '');
-        form.setValue('tin', '');
-        form.setValue('sdNumber', '');
-        form.setValue('idImageUrl', undefined);
+        // Do not reset fields, allow manual entry
       }
     }
   }, [customerNameValue, customers, form]);
@@ -319,7 +314,7 @@ export default function TransactionsPage() {
         return;
     }
 
-    const transactionData: Omit<Transaction, 'id' | 'date'> & { date: string, createdAt: any, receiptUrl?: string } = {
+    const transactionData: Omit<Transaction, 'id' | 'date'> & { date: string, createdAt: any } = {
       customerId: customerId,
       customerName: customerDataForTx.name,
       address: customerDataForTx.address || '',
@@ -340,7 +335,7 @@ export default function TransactionsPage() {
     };
 
     if (values.receiptUrl) {
-        transactionData.receiptUrl = values.receiptUrl;
+        (transactionData as Transaction).receiptUrl = values.receiptUrl;
     }
 
     addDocumentNonBlocking(collection(firestore, 'transactions'), transactionData);
@@ -360,6 +355,13 @@ export default function TransactionsPage() {
         g: 0,
         r: 0,
         t: 0,
+        address: '',
+        idType: 'ID',
+        idNumber: '',
+        tin: '',
+        sdNumber: '',
+        idImageUrl: undefined,
+        receiptUrl: undefined,
     });
     setCapturedReceiptImage(null);
     setCapturedIdImage(null);
@@ -369,7 +371,7 @@ export default function TransactionsPage() {
   }
   
 
-  if (isUserLoading) {
+  if (isUserLoading || areCustomersLoading) {
      return (
        <div className="space-y-8">
          <Card>
@@ -411,9 +413,7 @@ export default function TransactionsPage() {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {form.formState.errors.root && (
-                <FormMessage>{form.formState.errors.root.message}</FormMessage>
-            )}
+            
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
                 control={form.control}
@@ -445,7 +445,7 @@ export default function TransactionsPage() {
              
              {isNewCustomer && customerNameValue && (
                 <div className="space-y-4 p-4 border rounded-md bg-muted/50">
-                     <p className="text-sm font-medium text-foreground">New Customer Details</p>
+                     <p className="text-sm font-medium text-foreground">New Customer Details (Optional)</p>
                     <FormField
                         control={form.control}
                         name="address"
@@ -528,11 +528,11 @@ export default function TransactionsPage() {
                         <Dialog open={isIdCameraOpen} onOpenChange={setIsIdCameraOpen}>
                             <DialogTrigger asChild>
                             <Button type="button" variant="outline" size="sm">
-                                <Paperclip className="mr-2 h-4 w-4" />
+                                <Camera className="mr-2 h-4 w-4" />
                                 Attach ID
                             </Button>
                             </DialogTrigger>
-                            <DialogContent className="max-w-sm">
+                            <DialogContent className="max-w-md">
                             <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
                             <div>
                                 <video ref={videoRef} className="w-full aspect-[9/16] rounded-md bg-muted" autoPlay muted playsInline />
@@ -693,7 +693,7 @@ export default function TransactionsPage() {
               <Dialog open={isReceiptCameraOpen} onOpenChange={setIsReceiptCameraOpen}>
                 <DialogTrigger asChild>
                   <Button type="button" variant="outline">
-                    <Paperclip className="mr-2 h-4 w-4" />
+                    <Camera className="mr-2 h-4 w-4" />
                     Attach Receipt
                   </Button>
                 </DialogTrigger>
@@ -702,7 +702,7 @@ export default function TransactionsPage() {
                     <DialogTitle>Capture Receipt</DialogTitle>
                   </DialogHeader>
                   <div>
-                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                    <video ref={videoRef} className="w-full aspect-[16/9] rounded-md bg-muted" autoPlay muted playsInline />
                     <canvas ref={canvasRef} className="hidden" />
                      {hasCameraPermission === false && (
                         <Alert variant="destructive" className="mt-4">
@@ -730,7 +730,7 @@ export default function TransactionsPage() {
               )}
             </div>
 
-            <Button type="submit" disabled={isSubmitting || (!existingCustomer && !isNewCustomer)}>
+            <Button type="submit" disabled={isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer)}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Add Transaction
             </Button>
@@ -740,5 +740,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    

@@ -28,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRef, useState, useEffect } from 'react';
-import { Camera, Loader2, Paperclip } from 'lucide-react';
+import { Camera, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection } from '@/firebase/firestore/use-collection';
@@ -195,7 +195,7 @@ export default function CustomersPage() {
     setIsSubmitting(false);
   }
 
-  if (isUserLoading) {
+  if (isUserLoading || areCustomersLoading) {
     return (
       <div className="space-y-8">
         <Card>
@@ -207,7 +207,7 @@ export default function CustomersPage() {
             <div className="space-y-4">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-20 w-full" />
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
@@ -337,11 +337,11 @@ export default function CustomersPage() {
                  <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
                    <DialogTrigger asChild>
                      <Button type="button" variant="outline">
-                       <Paperclip className="mr-2 h-4 w-4" />
+                       <Camera className="mr-2 h-4 w-4" />
                        Attach ID
                      </Button>
                    </DialogTrigger>
-                   <DialogContent className="max-w-sm">
+                   <DialogContent className="max-w-md">
                      <DialogHeader>
                        <DialogTitle>Capture ID Image</DialogTitle>
                      </DialogHeader>
@@ -388,24 +388,14 @@ export default function CustomersPage() {
           <CardDescription>A list of all customers in the system.</CardDescription>
         </CardHeader>
         <CardContent>
-          {areCustomersLoading ? (
-            <div className="flex items-center justify-center p-8">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <DataTable
-              columns={columns}
-              data={customers || []}
-              filterColumn="name"
-              filterPlaceholder="Filter by name..."
-            />
-          )}
+          <DataTable
+            columns={columns}
+            data={customers || []}
+            filterColumn="name"
+            filterPlaceholder="Filter by name..."
+          />
         </CardContent>
       </Card>
     </div>
   );
 }
-
-    
-
-    
