@@ -120,8 +120,8 @@ export default function TransactionsPage() {
   const customerNameValue = form.watch('customerName');
   const totalValue = form.watch('total');
 
-  useEffect(() => {
-    if (typeof totalValue === 'number') {
+ useEffect(() => {
+    if (typeof totalValue === 'number' && !isNaN(totalValue)) {
       const g = totalValue * 1.075;
       const t = (g - totalValue) / 3;
       const r = t * 2;
@@ -190,22 +190,63 @@ export default function TransactionsPage() {
     }
   }, [isCameraOpen, toast]);
 
-  const handleCapture = () => {
-    if (videoRef.current && canvasRef.current) {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const context = canvas.getContext('2d');
-      if (context) {
-        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-        const dataUrl = canvas.toDataURL('image/png');
-        setCapturedImage(dataUrl);
-        form.setValue('receiptUrl', dataUrl);
-        setIsCameraOpen(false);
-      }
-    }
-  };
+    const handleCapture = () => {
+        if (videoRef.current && canvasRef.current) {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        if (context) {
+            context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+            canvas.toBlob(async (blob) => {
+            if (!blob) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Failed to capture image.' });
+                return;
+            }
+            setIsSubmitting(true); // Show loader
+            try {
+                // 1. Get pre-signed URL from our API route
+                const response = await fetch('/api/upload-url', {
+                method: 'POST',
+                body: JSON.stringify({ contentType: blob.type }),
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to get pre-signed URL.');
+                }
+
+                const { uploadUrl, publicUrl } = await response.json();
+
+                // 2. Upload the file to Backblaze B2
+                const uploadResponse = await fetch(uploadUrl, {
+                method: 'PUT',
+                body: blob,
+                headers: {
+                    'Content-Type': blob.type,
+                },
+                });
+
+                if (!uploadResponse.ok) {
+                    throw new Error('Failed to upload image to Backblaze.');
+                }
+                
+                // 3. Set the form value and preview
+                setCapturedImage(publicUrl);
+                form.setValue('receiptUrl', publicUrl);
+                toast({ title: 'Success', description: 'Receipt uploaded successfully.' });
+
+            } catch (error) {
+                console.error('Upload failed:', error);
+                toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+            } finally {
+                setIsSubmitting(false); // Hide loader
+                setIsCameraOpen(false); // Close camera dialog
+            }
+            }, 'image/jpeg', 0.9); // Use JPEG for smaller file size
+        }
+        }
+    };
 
 
   async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
@@ -504,7 +545,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Amount DWT</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
+                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -517,7 +558,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Price DWT</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
+                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -533,7 +574,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Total</FormLabel>
                       <FormControl>
-                        <Input type="number" {...field} />
+                        <Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -599,7 +640,7 @@ export default function TransactionsPage() {
             <div className="flex items-center gap-4">
               <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="outline">
+                  <Button type="button" variant="outline">
                     <Paperclip className="mr-2 h-4 w-4" />
                     Attach Receipt
                   </Button>
@@ -613,9 +654,9 @@ export default function TransactionsPage() {
                     <canvas ref={canvasRef} className="hidden" />
                   </div>
                   <DialogFooter>
-                    <Button onClick={handleCapture} disabled={!hasCameraPermission}>
-                      <Camera className="mr-2 h-4 w-4" />
-                      Capture
+                    <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting}>
+                      {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                      Capture & Upload
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -623,7 +664,7 @@ export default function TransactionsPage() {
 
               {capturedImage && (
                 <div className="flex items-center gap-2">
-                  <Image src={capturedImage} alt="Receipt preview" width={40} height={40} className="rounded-md" />
+                  <Image src={capturedImage} alt="Receipt preview" width={40} height={40} className="rounded-md object-cover" />
                   <span className="text-sm text-muted-foreground">Receipt attached.</span>
                 </div>
               )}
