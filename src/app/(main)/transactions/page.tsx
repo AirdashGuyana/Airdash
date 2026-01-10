@@ -142,10 +142,9 @@ export default function TransactionsPage() {
 
 
   useEffect(() => {
-    const total = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
-    if (total > 0) {
-      const g = total + (total * 0.075);
-      const t = (g - total) / 3;
+    if (totalValue > 0) {
+      const g = totalValue + (totalValue * 0.075);
+      const t = (g - totalValue) / 3;
       const r = t * 2;
       form.setValue('g', parseFloat(g.toFixed(2)));
       form.setValue('t', parseFloat(t.toFixed(2)));
@@ -211,11 +210,10 @@ export default function TransactionsPage() {
                     setIsSubmitting(true);
                     
                     const apiUrl = uploadType === 'receipt' ? '/api/upload-receipt' : '/api/upload-id';
-                    const fileName = uploadType === 'receipt' ? 'receipt.jpg' : 'id.jpg';
-
+                    
                     try {
                         const formData = new FormData();
-                        formData.append('file', blob, fileName);
+                        formData.append('file', blob, 'upload.jpg');
 
                         const response = await fetch(apiUrl, {
                             method: 'POST',
@@ -281,14 +279,16 @@ export default function TransactionsPage() {
     if (isNewCustomer) {
         const newCustomerData: Partial<Customer> = {
             name: values.customerName,
+            address: values.address,
+            idType: values.idType,
+            idNumber: values.idNumber,
+            tin: values.tin,
+            sdNumber: values.sdNumber,
             createdAt: serverTimestamp(),
         };
-        if (values.address) newCustomerData.address = values.address;
-        if (values.idType) newCustomerData.idType = values.idType;
-        if (values.idNumber) newCustomerData.idNumber = values.idNumber;
-        if (values.tin) newCustomerData.tin = values.tin;
-        if (values.sdNumber) newCustomerData.sdNumber = values.sdNumber;
-        if (values.idImageUrl) newCustomerData.idImageUrl = values.idImageUrl;
+        if (values.idImageUrl) {
+            newCustomerData.idImageUrl = values.idImageUrl;
+        }
 
         try {
             const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
@@ -319,8 +319,7 @@ export default function TransactionsPage() {
         return;
     }
 
-    const transactionData: Omit<Transaction, 'id' | 'date'> & { date: string } = {
-      ...values,
+    const transactionData: Omit<Transaction, 'id' | 'date'> & { date: string, createdAt: any, receiptUrl?: string } = {
       customerId: customerId,
       customerName: customerDataForTx.name,
       address: customerDataForTx.address || '',
@@ -328,8 +327,21 @@ export default function TransactionsPage() {
       idNumber: customerDataForTx.idNumber || '',
       tin: customerDataForTx.tin || '',
       sdNumber: customerDataForTx.sdNumber || '',
+      date: values.date,
+      district: values.district,
+      amountDwt: values.amountDwt,
+      priceDwt: values.priceDwt,
+      total: values.total,
+      er: values.er,
+      g: values.g,
+      r: values.r,
+      t: values.t,
       createdAt: serverTimestamp(),
     };
+
+    if (values.receiptUrl) {
+        transactionData.receiptUrl = values.receiptUrl;
+    }
 
     addDocumentNonBlocking(collection(firestore, 'transactions'), transactionData);
 
@@ -690,7 +702,7 @@ export default function TransactionsPage() {
                     <DialogTitle>Capture Receipt</DialogTitle>
                   </DialogHeader>
                   <div>
-                    <video ref={videoRef} className="w-full aspect-[16/9] rounded-md bg-muted" autoPlay muted playsInline />
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
                     <canvas ref={canvasRef} className="hidden" />
                      {hasCameraPermission === false && (
                         <Alert variant="destructive" className="mt-4">
