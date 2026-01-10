@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -121,14 +122,21 @@ export default function TransactionsPage() {
   const totalValue = form.watch('total');
   
   useEffect(() => {
-    const value = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
-    const g = value + (value * 0.075);
-    const t = (g - value) / 3;
-    const r = t * 2;
-    form.setValue('g', parseFloat(g.toFixed(2)));
-    form.setValue('t', parseFloat(t.toFixed(2)));
-    form.setValue('r', parseFloat(r.toFixed(2)));
+    const total = typeof totalValue === 'number' && !isNaN(totalValue) ? totalValue : 0;
+    if (total > 0) {
+      const g = total + (total * 0.075);
+      const t = (g - total) / 3;
+      const r = t * 2;
+      form.setValue('g', parseFloat(g.toFixed(2)));
+      form.setValue('t', parseFloat(t.toFixed(2)));
+      form.setValue('r', parseFloat(r.toFixed(2)));
+    } else {
+        form.setValue('g', 0);
+        form.setValue('t', 0);
+        form.setValue('r', 0);
+    }
   }, [totalValue, form]);
+
 
   useEffect(() => {
     if (customerNameValue && customers) {
@@ -229,6 +237,8 @@ export default function TransactionsPage() {
                 });
 
                 if (!uploadResponse.ok) {
+                    const errorText = await uploadResponse.text();
+                    console.error("Backblaze upload error:", errorText);
                     throw new Error('Failed to upload image to Backblaze.');
                 }
                 
@@ -547,11 +557,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Amount DWT</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => {
-                            const amount = parseFloat(e.target.value) || 0;
-                            const price = form.getValues('priceDwt') || 0;
-                            field.onChange(amount);
-                        }} />
+                        <Input type="number" placeholder="0.00" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -564,11 +570,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>Price DWT</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} onChange={(e) => {
-                            const price = parseFloat(e.target.value) || 0;
-                             const amount = form.getValues('amountDwt') || 0;
-                            field.onChange(price);
-                        }}/>
+                        <Input type="number" placeholder="0.00" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

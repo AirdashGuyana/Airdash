@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
       Bucket: B2_BUCKET_NAME,
       Key: key,
       ContentType: contentType,
+      ACL: 'public-read', // Ensure the uploaded object is publicly readable
     });
     
     const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
