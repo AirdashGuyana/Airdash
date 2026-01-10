@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -104,6 +105,10 @@ export const columns: ColumnDef<Customer>[] = [
         const idType = row.getValue("idType") as string;
         return <Badge variant="secondary">{idType}</Badge>
     }
+  },
+  {
+    accessorKey: 'idNumber',
+    header: 'ID Number',
   },
   {
     accessorKey: 'tin',

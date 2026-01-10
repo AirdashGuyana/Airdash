@@ -1,3 +1,4 @@
+
 export interface User {
   id: string;
   name: string;
@@ -22,6 +23,7 @@ export interface Customer {
   name: string;
   address: string;
   idType: 'ID' | 'PASSPORT' | 'DRIVERS';
+  idNumber: string;
   tin: string;
   sdNumber: string;
   createdAt?: {
@@ -37,11 +39,13 @@ export interface Transaction {
     date: Date;
     address: string;
     idType: 'ID' | 'PASSPORT' | 'DRIVERS';
+    idNumber: string;
     tin: string;
     sdNumber: string;
     district: string;
     amountDwt: number;
     priceDwt: number;
+    total: number;
     er: number;
     g: number;
     r: number;

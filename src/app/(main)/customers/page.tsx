@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -43,6 +44,7 @@ const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   address: z.string().min(5, { message: 'Address is required.' }),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
+  idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
   sdNumber: z.string().min(1, { message: 'SD# is required.' }),
 });
@@ -66,6 +68,7 @@ export default function CustomersPage() {
       name: '',
       address: '',
       idType: 'ID',
+      idNumber: '',
       tin: '',
       sdNumber: '',
     },
@@ -169,7 +172,7 @@ export default function CustomersPage() {
                   </FormItem>
                 )}
               />
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField
                   control={form.control}
                   name="idType"
@@ -192,6 +195,21 @@ export default function CustomersPage() {
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={form.control}
+                  name="idNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>ID Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter ID number" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField
                   control={form.control}
                   name="tin"

@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -134,13 +135,18 @@
         "address": {
           "type": "string",
           "description": "The address of the customer."
+        },
+        "idNumber": {
+          "type": "string",
+          "description": "The customer's ID number."
         }
       },
       "required": [
         "id",
         "firstName",
         "lastName",
-        "email"
+        "email",
+        "idNumber"
       ]
     },
     "Transaction": {
@@ -175,6 +181,10 @@
           "enum": ["ID", "PASSPORT", "DRIVERS"],
           "description": "The type of ID provided by the customer."
         },
+        "idNumber": {
+          "type": "string",
+          "description": "The customer's ID number."
+        },
         "tin": {
           "type": "string",
           "description": "The customer's Taxpayer Identification Number."
@@ -194,6 +204,10 @@
         "priceDwt": {
           "type": "number",
           "description": "The price per DWT."
+        },
+        "total": {
+          "type": "number",
+          "description": "The total transaction amount."
         },
         "er": {
           "type": "number",
@@ -218,7 +232,8 @@
         "date",
         "district",
         "amountDwt",
-        "priceDwt"
+        "priceDwt",
+        "total"
       ]
     }
   },

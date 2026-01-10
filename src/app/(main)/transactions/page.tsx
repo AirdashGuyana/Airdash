@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -49,6 +50,7 @@ const transactionFormSchema = z.object({
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
   priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
+  total: z.coerce.number(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
   r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
@@ -56,12 +58,14 @@ const transactionFormSchema = z.object({
   // New customer fields
   address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
+  idNumber: z.string().optional(),
   tin: z.string().optional(),
   sdNumber: z.string().optional(),
 }).refine(data => {
     // If the customer is new, these fields are required
     if (data.customerName && !data.address) return false;
     if (data.customerName && !data.idType) return false;
+    if (data.customerName && !data.idNumber) return false;
     if (data.customerName && !data.tin) return false;
     if (data.customerName && !data.sdNumber) return false;
     return true;
@@ -94,6 +98,7 @@ export default function TransactionsPage() {
       district: '',
       amountDwt: 0,
       priceDwt: 0,
+      total: 0,
       er: 0,
       g: 0,
       r: 0,
@@ -102,6 +107,13 @@ export default function TransactionsPage() {
   });
 
   const customerNameValue = form.watch('customerName');
+  const amountDwtValue = form.watch('amountDwt');
+  const priceDwtValue = form.watch('priceDwt');
+
+  useEffect(() => {
+    const total = amountDwtValue * priceDwtValue;
+    form.setValue('total', total);
+  }, [amountDwtValue, priceDwtValue, form]);
 
   useEffect(() => {
     if (customerNameValue && customers) {
@@ -112,6 +124,7 @@ export default function TransactionsPage() {
         // Clear new customer fields
         form.setValue('address', foundCustomer.address);
         form.setValue('idType', foundCustomer.idType);
+        form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('tin', foundCustomer.tin);
         form.setValue('sdNumber', foundCustomer.sdNumber);
       } else {
@@ -120,6 +133,7 @@ export default function TransactionsPage() {
         // Reset fields for new entry
         form.setValue('address', '');
         form.setValue('idType', 'ID');
+        form.setValue('idNumber', '');
         form.setValue('tin', '');
         form.setValue('sdNumber', '');
       }
@@ -143,13 +157,14 @@ export default function TransactionsPage() {
         name: values.customerName,
         address: existingCustomer?.address || values.address!,
         idType: existingCustomer?.idType || values.idType!,
+        idNumber: existingCustomer?.idNumber || values.idNumber!,
         tin: existingCustomer?.tin || values.tin!,
         sdNumber: existingCustomer?.sdNumber || values.sdNumber!,
     };
 
 
     if (isNewCustomer) {
-        if (!values.address || !values.idType || !values.tin || !values.sdNumber) {
+        if (!values.address || !values.idType || !values.idNumber || !values.tin || !values.sdNumber) {
              toast({
                 variant: 'destructive',
                 title: 'Missing Information',
@@ -162,6 +177,7 @@ export default function TransactionsPage() {
             name: values.customerName,
             address: values.address,
             idType: values.idType,
+            idNumber: values.idNumber,
             tin: values.tin,
             sdNumber: values.sdNumber,
             createdAt: serverTimestamp(),
@@ -201,6 +217,7 @@ export default function TransactionsPage() {
       customerName: customerDataForTx.name,
       address: customerDataForTx.address,
       idType: customerDataForTx.idType,
+      idNumber: customerDataForTx.idNumber,
       tin: customerDataForTx.tin,
       sdNumber: customerDataForTx.sdNumber,
       createdAt: serverTimestamp(),
@@ -333,8 +350,8 @@ export default function TransactionsPage() {
                         </FormItem>
                         )}
                     />
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <FormField
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                         <FormField
                             control={form.control}
                             name="idType"
                             render={({ field }) => (
@@ -356,6 +373,21 @@ export default function TransactionsPage() {
                                 </FormItem>
                             )}
                         />
+                        <FormField
+                            control={form.control}
+                            name="idNumber"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>ID Number</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Enter ID number" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                          <FormField
                             control={form.control}
                             name="tin"
@@ -390,14 +422,17 @@ export default function TransactionsPage() {
               <div className="space-y-4 p-4 border rounded-md bg-muted/50">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                       <p><strong className="font-medium">Address:</strong> {existingCustomer.address}</p>
-                      <p><strong className="font-medium">ID Type:</strong> {existingCustomer.idType}</p>
+                      <div>
+                        <p><strong className="font-medium">ID Type:</strong> {existingCustomer.idType}</p>
+                        <p><strong className="font-medium">ID Number:</strong> {existingCustomer.idNumber}</p>
+                      </div>
                       <p><strong className="font-medium">TIN:</strong> {existingCustomer.tin}</p>
                       <p><strong className="font-medium">SD#:</strong> {existingCustomer.sdNumber}</p>
                   </div>
               </div>
              )}
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField
                   control={form.control}
                   name="district"
@@ -411,6 +446,9 @@ export default function TransactionsPage() {
                     </FormItem>
                   )}
                 />
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                  <FormField
                   control={form.control}
                   name="amountDwt"
@@ -432,6 +470,19 @@ export default function TransactionsPage() {
                       <FormLabel>Price DWT</FormLabel>
                       <FormControl>
                         <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="total"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total</FormLabel>
+                      <FormControl>
+                        <Input type="number" {...field} readOnly className="bg-muted" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
