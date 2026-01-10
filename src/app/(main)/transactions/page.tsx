@@ -88,7 +88,7 @@ export default function TransactionsPage() {
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       customerName: '',
-      date: new Date().toLocaleDateString('en-US'),
+      date: new Date().toLocaleDateString('en-CA'),
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
@@ -103,11 +103,22 @@ export default function TransactionsPage() {
   const customerNameValue = form.watch('customerName');
   const amountDwtValue = form.watch('amountDwt');
   const priceDwtValue = form.watch('priceDwt');
+  const totalValue = form.watch('total');
 
   useEffect(() => {
     const total = amountDwtValue * priceDwtValue;
     form.setValue('total', total);
   }, [amountDwtValue, priceDwtValue, form]);
+
+  useEffect(() => {
+      const g = totalValue + 7.5;
+      const t = 2.5; // (g - totalValue) / 3 = 7.5 / 3
+      const r = t * 2; // 2.5 * 2 = 5
+      form.setValue('g', g);
+      form.setValue('t', t);
+      form.setValue('r', r);
+  }, [totalValue, form]);
+
 
   useEffect(() => {
     if (customerNameValue && customers) {
@@ -292,7 +303,7 @@ export default function TransactionsPage() {
                   <FormItem>
                     <FormLabel>Date</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. 10/28/2024" {...field} />
+                      <Input placeholder="YYYY-MM-DD" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -477,7 +488,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>G$</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
+                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -490,7 +501,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>R$</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
+                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -503,7 +514,7 @@ export default function TransactionsPage() {
                     <FormItem>
                       <FormLabel>T$</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
+                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -521,5 +532,3 @@ export default function TransactionsPage() {
     </Card>
   );
 }
-
-    
