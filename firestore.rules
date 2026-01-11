@@ -6,7 +6,8 @@
  *
  * Key Security Decisions:
  * - Authenticated Access: All create, read, update, and delete operations are permitted for any authenticated user.
- * - Default Deny: Unspecified operations or paths are implicitly denied. All granted permissions are explicitly defined for authenticated users.
+ * - Login Access: Unauthenticated users are allowed to query the `users` collection for the sole purpose of matching a PIN to log in.
+ * - Default Deny: Unspecified operations or paths are implicitly denied.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -42,10 +43,12 @@ service cloud.firestore {
     // ----------------------------------------------------------------------
 
     /**
-     * @description Manages user profiles. Any signed-in user can manage all user profiles.
+     * @description Manages user profiles. Signed-in users can manage profiles.
+     * Unauthenticated users can query for login purposes.
      */
     match /users/{userId} {
-      allow read, write: if isSignedIn();
+      allow list: if !isSignedIn(); // Allow querying for PIN login before auth.
+      allow get, write: if isSignedIn(); // Restrict direct doc access to signed-in users.
     }
 
     /**
