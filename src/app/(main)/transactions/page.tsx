@@ -448,6 +448,8 @@ export default function TransactionsPage() {
   }
 
   const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameValue);
+  const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
+
 
   return (
     <Card>
@@ -641,7 +643,7 @@ export default function TransactionsPage() {
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            {existingCustomer.sdNumbers?.map(sd => (
+                                            {uniqueSdNumbers.map(sd => (
                                                 <SelectItem key={sd} value={sd}>{sd}</SelectItem>
                                             ))}
                                         </SelectContent>
