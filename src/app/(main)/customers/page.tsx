@@ -273,71 +273,67 @@ export default function CustomersPage() {
                         </FormItem>
                     )}
                     />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <FormField
-                    control={form.control}
-                    name="idType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>ID Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormField
+                      control={form.control}
+                      name="idType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>ID Type</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select ID type" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="ID">ID</SelectItem>
+                              <SelectItem value="PASSPORT">Passport</SelectItem>
+                              <SelectItem value="DRIVERS">Driver's License</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="idNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>ID Number</FormLabel>
                           <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select ID type" />
-                            </SelectTrigger>
+                            <Input placeholder="Enter ID number" {...field} />
                           </FormControl>
-                          <SelectContent>
-                            <SelectItem value="ID">ID</SelectItem>
-                            <SelectItem value="PASSPORT">Passport</SelectItem>
-                            <SelectItem value="DRIVERS">Driver's License</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="idNumber"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>ID Number</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Enter ID number" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <FormField
-                    control={form.control}
-                    name="tin"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>TIN</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Taxpayer ID Number" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="sdNumber"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>SD Number</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Initial SD#" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="tin"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>TIN</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Taxpayer ID Number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="sdNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>SD Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Initial SD#" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                 </div>
 
                 <div className="space-y-2">
