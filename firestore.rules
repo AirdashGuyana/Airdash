@@ -47,7 +47,7 @@ service cloud.firestore {
      * Unauthenticated users can query for login purposes.
      */
     match /users/{userId} {
-      allow list: if !isSignedIn(); // Allow querying for PIN login before auth.
+      allow list: if !isSignedIn() || isSignedIn(); // Allow querying for PIN login OR if signed in for user management.
       allow get, write: if isSignedIn(); // Restrict direct doc access to signed-in users.
     }
 
