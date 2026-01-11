@@ -1,4 +1,3 @@
-
 'use client';
 import {
   Card,
@@ -49,6 +48,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounce } from 'use-debounce';
+import { DataTable } from '@/components/data-table';
+import { allTransactionColumns } from './all-transaction-columns';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -98,6 +99,14 @@ export default function TransactionsPage() {
   }, [firestore, isUserLoading]);
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
+
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'transactions');
+  }, [firestore]);
+
+  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+
 
   const form = useForm<z.infer<typeof transactionFormSchema>>({
     resolver: zodResolver(transactionFormSchema),
@@ -452,6 +461,7 @@ export default function TransactionsPage() {
 
 
   return (
+    <div className="space-y-8">
     <Card>
       <CardHeader>
         <CardTitle>Add New Transaction</CardTitle>
@@ -823,5 +833,27 @@ export default function TransactionsPage() {
         </Form>
       </CardContent>
     </Card>
+
+    <Card>
+        <CardHeader>
+          <CardTitle>All Transactions</CardTitle>
+          <CardDescription>A list of all transactions in the system.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            {areTransactionsLoading ? (
+                 <div className="flex items-center justify-center p-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+            ) : (
+                <DataTable
+                    columns={allTransactionColumns}
+                    data={transactions || []}
+                    filterColumn="customerName"
+                    filterPlaceholder="Filter by customer name..."
+                />
+            )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
