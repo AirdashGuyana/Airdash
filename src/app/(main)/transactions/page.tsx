@@ -48,7 +48,6 @@ import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useDebounce } from 'use-debounce';
 import { DataTable } from '@/components/data-table';
 import { allTransactionColumns } from './all-transaction-columns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -90,6 +89,7 @@ export default function TransactionsPage() {
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
   const [capturedReceiptImage, setCapturedReceiptImage] = useState<string | null>(null);
   const [capturedIdImage, setCapturedIdImage] = useState<string | null>(null);
+  const [customerNameInput, setCustomerNameInput] = useState('');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -133,24 +133,23 @@ export default function TransactionsPage() {
     },
   });
   
-  const customerNameValue = form.watch('customerName');
-  const [debouncedCustomerName] = useDebounce(customerNameValue, 300);
   const totalValue = form.watch('total');
 
-  useEffect(() => {
-    if (debouncedCustomerName && customers) {
-      const foundCustomer = customers.find(c => c.name.toLowerCase() === debouncedCustomerName.toLowerCase());
+  const handleCustomerSearch = (name: string) => {
+    if (name && customers) {
+      const foundCustomer = customers.find(c => c.name.toLowerCase() === name.toLowerCase());
       if (foundCustomer) {
         setIsNewCustomer(false);
         setExistingCustomer(foundCustomer);
+        form.setValue('customerName', foundCustomer.name);
         form.setValue('address', foundCustomer.address);
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('tin', foundCustomer.tin);
         if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
-            form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
+          form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
         } else {
-            form.setValue('sdNumber', '');
+          form.setValue('sdNumber', '');
         }
         if (foundCustomer.idImageUrl) {
           form.setValue('idImageUrl', foundCustomer.idImageUrl);
@@ -162,6 +161,7 @@ export default function TransactionsPage() {
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
+        form.setValue('customerName', name);
         form.setValue('address', '');
         form.setValue('idType', 'ID');
         form.setValue('idNumber', '');
@@ -170,12 +170,11 @@ export default function TransactionsPage() {
         form.setValue('idImageUrl', '');
         setCapturedIdImage(null);
       }
-    } else if (!debouncedCustomerName) {
-        setExistingCustomer(null);
-        setIsNewCustomer(false);
+    } else if (!name) {
+      setExistingCustomer(null);
+      setIsNewCustomer(false);
     }
-  }, [debouncedCustomerName, customers, form]);
-
+  };
 
   useEffect(() => {
     if (totalValue > 0) {
@@ -419,6 +418,7 @@ export default function TransactionsPage() {
           description: `Successfully added transaction for ${formattedName}.`,
         });
         form.reset();
+        setCustomerNameInput('');
         setCapturedReceiptImage(null);
         setCapturedIdImage(null);
         setIsNewCustomer(false);
@@ -436,6 +436,7 @@ export default function TransactionsPage() {
   }
   
   const isLoading = isUserLoading || areCustomersLoading;
+  const customerNameValue = form.getValues('customerName');
 
   if (isLoading) {
      return (
@@ -486,22 +487,22 @@ export default function TransactionsPage() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FormField
-                control={form.control}
-                name="customerName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Customer Name</FormLabel>
-                    <FormControl>
-                        <Input placeholder="Start typing to search or create..." {...field} list="customer-suggestions" />
-                    </FormControl>
-                    <datalist id="customer-suggestions">
-                        {customers?.map(c => <option key={c.id} value={c.name} />)}
-                    </datalist>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormItem>
+                <FormLabel>Customer Name</FormLabel>
+                <FormControl>
+                    <Input 
+                      placeholder="Start typing to search or create..." 
+                      list="customer-suggestions"
+                      value={customerNameInput}
+                      onChange={(e) => setCustomerNameInput(e.target.value)}
+                      onBlur={(e) => handleCustomerSearch(e.target.value)}
+                    />
+                </FormControl>
+                <datalist id="customer-suggestions">
+                    {customers?.map(c => <option key={c.id} value={c.name} />)}
+                </datalist>
+                <FormMessage />
+              </FormItem>
                <FormField
                 control={form.control}
                 name="date"
@@ -517,7 +518,7 @@ export default function TransactionsPage() {
               />
             </div>
              
-             {isNewCustomer && customerNameValue && (
+             {isNewCustomer && customerNameInput && (
                  <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
                     <AccordionItem value="item-1">
                         <AccordionTrigger>
@@ -706,7 +707,7 @@ export default function TransactionsPage() {
                         )}
                         />
                  ) : (
-                    !isNewCustomer && debouncedCustomerName ? <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem> : null
+                    !isNewCustomer && customerNameInput ? <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem> : null
                  )}
             </div>
 
@@ -892,5 +893,7 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
+    
 
     
