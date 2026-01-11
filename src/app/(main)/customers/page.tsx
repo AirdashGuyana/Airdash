@@ -220,39 +220,7 @@ export default function CustomersPage() {
     }
   }
 
-  if (isUserLoading || areCustomersLoading) {
-    return (
-      <div className="space-y-8">
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-20 w-full" />
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-              <Skeleton className="h-10 w-32" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-8 w-32" />
-            <Skeleton className="h-4 w-48" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-48 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const isLoading = isUserLoading || areCustomersLoading;
 
   return (
     <div className="space-y-8">
@@ -260,151 +228,170 @@ export default function CustomersPage() {
         <CardHeader>
           <CardTitle>Add New Customer</CardTitle>
           <CardDescription>
-            Fill out the form below to add a new customer.
+            Fill out the form below to add a new customer to the system.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="John Doe" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Address</FormLabel>
-                    <FormControl>
-                      <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {isLoading ? (
+             <div className="space-y-4">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-20 w-full" />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                 <Skeleton className="h-10 w-full" />
+              </div>
+              <Skeleton className="h-10 w-32" />
+            </div>
+          ) : (
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <FormField
                   control={form.control}
-                  name="idType"
+                  name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>ID Type</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormLabel>Full Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. John Doe" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="address"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Address</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField
+                    control={form.control}
+                    name="idType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>ID Type</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select ID type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="ID">ID</SelectItem>
+                            <SelectItem value="PASSPORT">Passport</SelectItem>
+                            <SelectItem value="DRIVERS">Driver's License</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="idNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>ID Number</FormLabel>
                         <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select ID type" />
-                          </SelectTrigger>
+                          <Input placeholder="Enter ID number" {...field} />
                         </FormControl>
-                        <SelectContent>
-                          <SelectItem value="ID">ID</SelectItem>
-                          <SelectItem value="PASSPORT">Passport</SelectItem>
-                          <SelectItem value="DRIVERS">Driver's License</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="idNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ID Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter ID number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
-                  control={form.control}
-                  name="tin"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>TIN</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Taxpayer ID Number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="sdNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>SD Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="SD#" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField
+                    control={form.control}
+                    name="tin"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>TIN</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Taxpayer ID Number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="sdNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>SD Number</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Initial SD#" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
-               <div className="flex items-center gap-4">
-                 <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
-                   <DialogTrigger asChild>
-                     <Button type="button" variant="outline">
-                       <Camera className="mr-2 h-4 w-4" />
-                       Attach ID
-                     </Button>
-                   </DialogTrigger>
-                   <DialogContent className="max-w-md">
-                     <DialogHeader>
-                       <DialogTitle>Capture ID Image</DialogTitle>
-                     </DialogHeader>
-                     <div>
-                       <video ref={videoRef} className="w-full aspect-[3/4] rounded-md bg-muted" autoPlay muted playsInline />
-                       <canvas ref={canvasRef} className="hidden" />
-                        {hasCameraPermission === false && (
-                           <Alert variant="destructive" className="mt-4">
-                               <AlertTitle>Camera Access Denied</AlertTitle>
-                               <AlertDescription>
-                                   Please enable camera permissions in your browser settings to use this feature.
-                               </AlertDescription>
-                           </Alert>
-                       )}
-                     </div>
-                     <DialogFooter>
-                       <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting}>
-                         {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                         Capture & Upload
-                       </Button>
-                     </DialogFooter>
-                   </DialogContent>
-                 </Dialog>
+                <div className="space-y-2">
+                    <FormLabel>Attach ID Image</FormLabel>
+                    <div className="flex items-center gap-4">
+                        <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+                        <DialogTrigger asChild>
+                            <Button type="button" variant="outline">
+                            <Camera className="mr-2 h-4 w-4" />
+                            {capturedImage ? "Retake ID" : "Attach ID"}
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="max-w-md w-full">
+                            <DialogHeader>
+                            <DialogTitle>Capture ID Image</DialogTitle>
+                            </DialogHeader>
+                            <div>
+                            <video ref={videoRef} className="w-full aspect-[3/4] rounded-md bg-muted" autoPlay muted playsInline />
+                            <canvas ref={canvasRef} className="hidden" />
+                                {hasCameraPermission === false && (
+                                <Alert variant="destructive" className="mt-4">
+                                    <AlertTitle>Camera Access Denied</AlertTitle>
+                                    <AlertDescription>
+                                        Please enable camera permissions in your browser settings to use this feature.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+                            </div>
+                            <DialogFooter>
+                            <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting}>
+                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                                Capture & Upload
+                            </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                        </Dialog>
 
-                 {capturedImage && (
-                   <div className="flex items-center gap-2">
-                     <Image src={capturedImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
-                     <span className="text-sm text-muted-foreground">ID attached.</span>
-                   </div>
-                 )}
-               </div>
+                        {capturedImage && (
+                        <div className="flex items-center gap-2">
+                            <Image src={capturedImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
+                            <span className="text-sm text-muted-foreground">ID image attached.</span>
+                        </div>
+                        )}
+                    </div>
+                </div>
 
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Add Customer
-              </Button>
-            </form>
-          </Form>
+
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={isSubmitting}>
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Add Customer
+                    </Button>
+                </div>
+              </form>
+            </Form>
+          )}
         </CardContent>
       </Card>
       <Card>
@@ -424,5 +411,3 @@ export default function CustomersPage() {
     </div>
   );
 }
-
-    

@@ -41,6 +41,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -236,7 +237,7 @@ export default function EditCustomerPage() {
 
   if (isCustomerLoading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 p-4 md:p-6">
         <div className="flex items-center gap-4">
             <Skeleton className="h-10 w-10" />
             <Skeleton className="h-8 w-48" />
@@ -262,183 +263,203 @@ export default function EditCustomerPage() {
 
   if (!customer) {
     return (
-      <Card>
-        <CardHeader><CardTitle>Customer Not Found</CardTitle></CardHeader>
-        <CardContent><p>The customer you are looking for does not exist.</p></CardContent>
-      </Card>
+      <div className="p-4 md:p-6">
+        <Card>
+            <CardHeader><CardTitle>Customer Not Found</CardTitle></CardHeader>
+            <CardContent><p>The customer you are looking for does not exist.</p></CardContent>
+        </Card>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-       <div className="flex items-center gap-4">
-         <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9">
-            <ArrowLeft className="h-5 w-5" />
-            <span className="sr-only">Back</span>
-        </Button>
-        <div>
-            <h1 className="text-2xl font-semibold md:text-3xl">Edit Customer</h1>
-            <p className="text-muted-foreground">{customer.name}</p>
-        </div>
-      </div>
-      <Card>
-        <CardContent className="pt-6">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="John Doe" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Address</FormLabel>
-                    <FormControl>
-                      <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
-                  control={form.control}
-                  name="idType"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ID Type</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl><SelectTrigger><SelectValue placeholder="Select ID type" /></SelectTrigger></FormControl>
-                        <SelectContent>
-                          <SelectItem value="ID">ID</SelectItem>
-                          <SelectItem value="PASSPORT">Passport</SelectItem>
-                          <SelectItem value="DRIVERS">Driver's License</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="idNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ID Number</FormLabel>
-                      <FormControl><Input placeholder="Enter ID number" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <div className="space-y-6">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9 shrink-0">
+                  <ArrowLeft className="h-5 w-5" />
+                  <span className="sr-only">Back</span>
+              </Button>
+              <div>
+                  <h1 className="text-2xl font-semibold md:text-3xl">Edit Customer</h1>
+                  <p className="text-muted-foreground">{customer.name}</p>
               </div>
-              <FormField
-                control={form.control}
-                name="tin"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>TIN</FormLabel>
-                    <FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <div className="space-y-2">
-                <FormLabel>SD Numbers</FormLabel>
-                <div className="flex flex-wrap gap-2">
-                  {customer.sdNumbers?.map(sd => (
-                    <Badge key={sd} variant="secondary" className="flex items-center gap-1">
-                      {sd}
-                      <Button 
-                        size="icon" 
-                        variant="ghost" 
-                        className="h-4 w-4 rounded-full"
-                        onClick={() => handleRemoveSdNumber(sd)}
-                        disabled={isSubmitting}
-                      >
-                        <X className="h-3 w-3" />
-                      </Button>
-                    </Badge>
-                  ))}
-                   {(!customer.sdNumbers || customer.sdNumbers.length === 0) && (
-                      <p className="text-sm text-muted-foreground">No SD numbers assigned.</p>
-                   )}
-                </div>
-                 <div className="flex gap-2 pt-2">
-                    <Input 
-                      placeholder="Add new SD Number" 
-                      value={newSdNumber}
-                      onChange={(e) => setNewSdNumber(e.target.value)}
-                      className="max-w-xs"
+            </div>
+            <div className="flex w-full md:w-auto justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  Save Changes
+              </Button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-6">
+                <Card>
+                    <CardHeader><CardTitle>Personal Details</CardTitle></CardHeader>
+                    <CardContent className="space-y-6">
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Name</FormLabel>
+                            <FormControl>
+                            <Input placeholder="John Doe" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
                     />
-                    <Button type="button" size="icon" onClick={handleAddSdNumber} disabled={isSubmitting || !newSdNumber.trim()}>
-                      <PlusCircle className="h-4 w-4" />
-                    </Button>
-                </div>
-              </div>
-
-
-               <div className="flex items-center gap-4">
-                 <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
-                   <DialogTrigger asChild>
-                     <Button type="button" variant="outline">
-                       <Camera className="mr-2 h-4 w-4" />
-                       {capturedImage ? 'Retake ID Image' : 'Attach ID Image'}
-                     </Button>
-                   </DialogTrigger>
-                   <DialogContent className="max-w-md">
-                     <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
-                     <div className="relative w-full aspect-[3/4] overflow-hidden rounded-md bg-muted">
-                       <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-                       <canvas ref={canvasRef} className="hidden" />
-                        {hasCameraPermission === false && (
-                           <div className="absolute inset-0 flex items-center justify-center">
-                            <Alert variant="destructive" className="m-4">
-                                <AlertTitle>Camera Access Denied</AlertTitle>
-                                <AlertDescription>Please enable camera permissions.</AlertDescription>
-                            </Alert>
-                           </div>
-                       )}
-                     </div>
-                     <DialogFooter>
-                       <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting}>
-                         {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                         Capture & Upload
-                       </Button>
-                     </DialogFooter>
-                   </DialogContent>
-                 </Dialog>
-
-                 {capturedImage && (
-                   <div className="flex items-center gap-2">
-                     <Image src={capturedImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
-                     <span className="text-sm text-muted-foreground">ID image attached.</span>
-                   </div>
-                 )}
-               </div>
-
-              <div className="flex justify-end gap-2">
-                 <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
-                <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                    Save Changes
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    </div>
+                    <FormField
+                        control={form.control}
+                        name="address"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Address</FormLabel>
+                            <FormControl>
+                            <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader><CardTitle>Identification</CardTitle></CardHeader>
+                    <CardContent className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                            control={form.control}
+                            name="idType"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>ID Type</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select ID type" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                    <SelectItem value="ID">ID</SelectItem>
+                                    <SelectItem value="PASSPORT">Passport</SelectItem>
+                                    <SelectItem value="DRIVERS">Driver's License</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <FormField
+                            control={form.control}
+                            name="idNumber"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>ID Number</FormLabel>
+                                <FormControl><Input placeholder="Enter ID number" {...field} /></FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                        </div>
+                        <FormField
+                            control={form.control}
+                            name="tin"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>TIN</FormLabel>
+                                <FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader><CardTitle>SD Numbers</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="flex flex-wrap gap-2">
+                        {customer.sdNumbers?.map(sd => (
+                            <Badge key={sd} variant="secondary" className="flex items-center gap-1 text-sm py-1">
+                            {sd}
+                            <Button 
+                                type="button"
+                                size="icon" 
+                                variant="ghost" 
+                                className="h-4 w-4 rounded-full"
+                                onClick={() => handleRemoveSdNumber(sd)}
+                                disabled={isSubmitting}
+                            >
+                                <X className="h-3 w-3" />
+                                <span className="sr-only">Remove {sd}</span>
+                            </Button>
+                            </Badge>
+                        ))}
+                        {(!customer.sdNumbers || customer.sdNumbers.length === 0) && (
+                            <p className="text-sm text-muted-foreground">No SD numbers assigned.</p>
+                        )}
+                        </div>
+                        <div className="flex gap-2 pt-2">
+                            <Input 
+                            placeholder="Add new SD Number" 
+                            value={newSdNumber}
+                            onChange={(e) => setNewSdNumber(e.target.value)}
+                            className="max-w-xs"
+                            />
+                            <Button type="button" size="icon" onClick={handleAddSdNumber} disabled={isSubmitting || !newSdNumber.trim()}>
+                            <PlusCircle className="h-4 w-4" />
+                            <span className="sr-only">Add SD Number</span>
+                            </Button>
+                        </div>
+                    </CardContent>
+                 </Card>
+            </div>
+            <div className="lg:col-span-1 space-y-6">
+                <Card>
+                    <CardHeader><CardTitle>ID Image</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="relative aspect-[3/4] w-full max-w-xs mx-auto rounded-lg border bg-muted flex items-center justify-center">
+                            {capturedImage ? (
+                                <Image src={capturedImage} alt="ID preview" fill className="rounded-md object-cover" />
+                            ) : (
+                                <span className="text-sm text-muted-foreground">No Image</span>
+                            )}
+                        </div>
+                        <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+                           <DialogTrigger asChild>
+                             <Button type="button" variant="outline" className="w-full">
+                               <Camera className="mr-2 h-4 w-4" />
+                               {capturedImage ? 'Retake ID Image' : 'Attach ID Image'}
+                             </Button>
+                           </DialogTrigger>
+                           <DialogContent className="max-w-md w-full">
+                             <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
+                             <div className="relative w-full aspect-[3/4] overflow-hidden rounded-md bg-muted">
+                               <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                               <canvas ref={canvasRef} className="hidden" />
+                                {hasCameraPermission === false && (
+                                   <div className="absolute inset-0 flex items-center justify-center p-4">
+                                    <Alert variant="destructive">
+                                        <AlertTitle>Camera Access Denied</AlertTitle>
+                                        <AlertDescription>Please enable camera permissions in your browser settings.</AlertDescription>
+                                    </Alert>
+                                   </div>
+                               )}
+                             </div>
+                             <DialogFooter>
+                               <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting} className="w-full">
+                                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                                 Capture & Upload
+                               </Button>
+                             </DialogFooter>
+                           </DialogContent>
+                         </Dialog>
+                    </CardContent>
+                </Card>
+            </div>
+          </div>
+        </div>
+      </form>
+    </Form>
   );
 }

@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -27,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Loader2, Plus } from 'lucide-react';
+import { Camera, Loader2, Plus, PlusCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion } from 'firebase/firestore';
@@ -50,6 +51,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useDebounce } from 'use-debounce';
 import { DataTable } from '@/components/data-table';
 import { allTransactionColumns } from './all-transaction-columns';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -64,7 +66,6 @@ const transactionFormSchema = z.object({
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
   receiptUrl: z.string().optional(),
   sdNumber: z.string().min(1, { message: 'An SD number is required.' }),
-  // New customer fields - all optional
   address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
@@ -160,7 +161,6 @@ export default function TransactionsPage() {
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
-        // Reset fields for new customer entry
         form.setValue('address', '');
         form.setValue('idType', 'ID');
         form.setValue('idNumber', '');
@@ -197,7 +197,6 @@ export default function TransactionsPage() {
     if (isCameraOpen) {
       const getCameraPermission = async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          console.error('Camera API is not available.');
           setHasCameraPermission(false);
           toast({ variant: 'destructive', title: 'Error', description: 'Camera not supported on this device.' });
           return;
@@ -209,7 +208,6 @@ export default function TransactionsPage() {
             videoRef.current.srcObject = stream;
           }
         } catch (error) {
-          console.error('Error accessing camera:', error);
           setHasCameraPermission(false);
           toast({
             variant: 'destructive',
@@ -273,7 +271,6 @@ export default function TransactionsPage() {
                         }
 
                     } catch (error) {
-                        console.error('Upload failed:', error);
                         toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
                     } finally {
                         setIsSubmitting(false);
@@ -299,7 +296,6 @@ export default function TransactionsPage() {
                 sdNumbers: arrayUnion(newSdNumberTrimmed)
             });
             
-            // This is a local update to avoid a full re-fetch and prevent glitches
             setExistingCustomer(prev => {
                 if (!prev) return null;
                 const newSdNumbers = [...(prev.sdNumbers || []), newSdNumberTrimmed];
@@ -310,7 +306,6 @@ export default function TransactionsPage() {
             setNewSdNumber('');
             toast({ title: "SD Number Added", description: `Added ${newSdNumberTrimmed} to ${existingCustomer.name}` });
         } catch (error) {
-            console.error("Error adding SD number", error);
             toast({ variant: 'destructive', title: "Error", description: "Failed to add SD number." });
         } finally {
             setIsAddingSd(false);
@@ -325,11 +320,7 @@ export default function TransactionsPage() {
 
   async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
     if (!firestore) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Firestore is unavailable.',
-      });
+      toast({ variant: 'destructive', title: 'Error', description: 'Firestore is unavailable.' });
       return;
     }
     setIsSubmitting(true);
@@ -413,7 +404,6 @@ export default function TransactionsPage() {
         setExistingCustomer(null);
 
     } catch(error) {
-         console.error("Error creating transaction:", error);
          toast({
             variant: 'destructive',
             title: 'Error',
@@ -424,8 +414,9 @@ export default function TransactionsPage() {
     }
   }
   
+  const isLoading = isUserLoading || areCustomersLoading;
 
-  if (isUserLoading || areCustomersLoading) {
+  if (isLoading) {
      return (
        <div className="space-y-8">
          <Card>
@@ -438,11 +429,11 @@ export default function TransactionsPage() {
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
                 </div>
-                <div className="grid grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
@@ -466,7 +457,7 @@ export default function TransactionsPage() {
       <CardHeader>
         <CardTitle>Add New Transaction</CardTitle>
         <CardDescription>
-          Create a new transaction record. Enter a name to find an existing customer or create a new one.
+          Create a new transaction. Enter a name to find an existing customer or create a new one.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -481,7 +472,7 @@ export default function TransactionsPage() {
                   <FormItem>
                     <FormLabel>Customer Name</FormLabel>
                     <FormControl>
-                        <Input placeholder="Enter customer name..." {...field} list="customer-suggestions" />
+                        <Input placeholder="Start typing to search or create..." {...field} list="customer-suggestions" />
                     </FormControl>
                     <datalist id="customer-suggestions">
                         {customers?.map(c => <option key={c.id} value={c.name} />)}
@@ -506,122 +497,133 @@ export default function TransactionsPage() {
             </div>
              
              {isNewCustomer && customerNameValue && (
-                <div className="space-y-4 p-4 border rounded-md bg-muted/50">
-                     <p className="text-sm font-medium text-foreground">New Customer Details</p>
-                    <FormField
-                        control={form.control}
-                        name="address"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Address</FormLabel>
-                            <FormControl>
-                            <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                         <FormField
-                            control={form.control}
-                            name="idType"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>ID Type</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select ID type" />
-                                    </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                    <SelectItem value="ID">ID</SelectItem>
-                                    <SelectItem value="PASSPORT">Passport</SelectItem>
-                                    <SelectItem value="DRIVERS">Driver's License</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="idNumber"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>ID Number</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="Enter ID number" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                         <FormField
-                            control={form.control}
-                            name="tin"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>TIN</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="Taxpayer ID Number" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="sdNumber"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>SD Number</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="Initial SD#" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </div>
-                     <div className="flex items-center gap-4">
-                        <Dialog open={isIdCameraOpen} onOpenChange={setIsIdCameraOpen}>
-                            <DialogTrigger asChild>
-                            <Button type="button" variant="outline" size="sm">
-                                <Camera className="mr-2 h-4 w-4" />
-                                Attach ID
-                            </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-md">
-                            <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
-                            <div>
-                                <video ref={videoRef} className="w-full aspect-[3/4] rounded-md bg-muted" autoPlay muted playsInline />
-                                <canvas ref={canvasRef} className="hidden" />
-                                {hasCameraPermission === false && (
-                                <Alert variant="destructive" className="mt-4">
-                                    <AlertTitle>Camera Access Denied</AlertTitle>
-                                    <AlertDescription>Please enable camera permissions.</AlertDescription>
-                                </Alert>
-                                )}
+                 <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
+                    <AccordionItem value="item-1">
+                        <AccordionTrigger>
+                            <p className="text-sm font-medium text-foreground">New Customer Details</p>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                            <div className="space-y-4 pt-4">
+                                <FormField
+                                    control={form.control}
+                                    name="address"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Address</FormLabel>
+                                        <FormControl>
+                                        <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <FormField
+                                        control={form.control}
+                                        name="idType"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                            <FormLabel>ID Type</FormLabel>
+                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select ID type" />
+                                                </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                <SelectItem value="ID">ID</SelectItem>
+                                                <SelectItem value="PASSPORT">Passport</SelectItem>
+                                                <SelectItem value="DRIVERS">Driver's License</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="idNumber"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                            <FormLabel>ID Number</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="Enter ID number" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <FormField
+                                        control={form.control}
+                                        name="tin"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                            <FormLabel>TIN</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="Taxpayer ID Number" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="sdNumber"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                            <FormLabel>SD Number</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="Initial SD#" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <FormLabel>Attach ID Image</FormLabel>
+                                    <div className="flex items-center gap-4">
+                                        <Dialog open={isIdCameraOpen} onOpenChange={setIsIdCameraOpen}>
+                                            <DialogTrigger asChild>
+                                            <Button type="button" variant="outline" size="sm">
+                                                <Camera className="mr-2 h-4 w-4" />
+                                                {capturedIdImage ? 'Retake ID' : 'Attach ID'}
+                                            </Button>
+                                            </DialogTrigger>
+                                            <DialogContent className="max-w-md w-full">
+                                            <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
+                                            <div>
+                                                <video ref={videoRef} className="w-full aspect-[3/4] rounded-md bg-muted" autoPlay muted playsInline />
+                                                <canvas ref={canvasRef} className="hidden" />
+                                                {hasCameraPermission === false && (
+                                                <Alert variant="destructive" className="mt-4">
+                                                    <AlertTitle>Camera Access Denied</AlertTitle>
+                                                    <AlertDescription>Please enable camera permissions.</AlertDescription>
+                                                </Alert>
+                                                )}
+                                            </div>
+                                            <DialogFooter>
+                                                <Button onClick={() => handleCapture('id')} disabled={!hasCameraPermission || isSubmitting}>
+                                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                                                Capture & Upload
+                                                </Button>
+                                            </DialogFooter>
+                                            </DialogContent>
+                                        </Dialog>
+                                        {capturedIdImage && (
+                                            <div className="flex items-center gap-2">
+                                            <Image src={capturedIdImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
+                                            <span className="text-sm text-muted-foreground">ID attached.</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
-                            <DialogFooter>
-                                <Button onClick={() => handleCapture('id')} disabled={!hasCameraPermission || isSubmitting}>
-                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                                Capture & Upload
-                                </Button>
-                            </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
-                        {capturedIdImage && (
-                            <div className="flex items-center gap-2">
-                            <Image src={capturedIdImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
-                            <span className="text-sm text-muted-foreground">ID attached.</span>
-                            </div>
-                        )}
-                    </div>
-                </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
              )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -661,7 +663,7 @@ export default function TransactionsPage() {
                                     <Popover>
                                         <PopoverTrigger asChild>
                                              <Button type="button" variant="outline" size="icon" className="shrink-0">
-                                                <Plus className="h-4 w-4" />
+                                                <PlusCircle className="h-4 w-4" />
                                             </Button>
                                         </PopoverTrigger>
                                         <PopoverContent className="w-auto p-2">
@@ -729,106 +731,118 @@ export default function TransactionsPage() {
                 />
             </div>
             
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-               <FormField
-                  control={form.control}
-                  name="er"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ER$</FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="g"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>G$</FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="r"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>R$</FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="t"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>T$</FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-            </div>
+            <Accordion type="single" collapsible className="w-full">
+                <AccordionItem value="item-1">
+                    <AccordionTrigger>Tax Calculation</AccordionTrigger>
+                    <AccordionContent>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-4">
+                            <FormField
+                                control={form.control}
+                                name="er"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>ER$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                                <FormField
+                                control={form.control}
+                                name="g"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>G$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                                <FormField
+                                control={form.control}
+                                name="r"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>R$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                                <FormField
+                                control={form.control}
+                                name="t"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>T$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                        </div>
+                    </AccordionContent>
+                </AccordionItem>
+            </Accordion>
             
-            <div className="flex items-center gap-4">
-              <Dialog open={isReceiptCameraOpen} onOpenChange={setIsReceiptCameraOpen}>
-                <DialogTrigger asChild>
-                  <Button type="button" variant="outline">
-                    <Camera className="mr-2 h-4 w-4" />
-                    Attach Receipt
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-xl">
-                  <DialogHeader>
-                    <DialogTitle>Capture Receipt</DialogTitle>
-                  </DialogHeader>
-                  <div>
-                    <video ref={videoRef} className="w-full aspect-[16/9] rounded-md bg-muted" autoPlay muted playsInline />
-                    <canvas ref={canvasRef} className="hidden" />
-                     {hasCameraPermission === false && (
-                        <Alert variant="destructive" className="mt-4">
-                            <AlertTitle>Camera Access Denied</AlertTitle>
-                            <AlertDescription>
-                                Please enable camera permissions in your browser settings to use this feature.
-                            </AlertDescription>
-                        </Alert>
-                    )}
-                  </div>
-                  <DialogFooter>
-                    <Button onClick={() => handleCapture('receipt')} disabled={!hasCameraPermission || isSubmitting}>
-                      {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                      Capture & Upload
+            <div className="space-y-2">
+                <FormLabel>Attach Receipt</FormLabel>
+                <div className="flex items-center gap-4">
+                <Dialog open={isReceiptCameraOpen} onOpenChange={setIsReceiptCameraOpen}>
+                    <DialogTrigger asChild>
+                    <Button type="button" variant="outline">
+                        <Camera className="mr-2 h-4 w-4" />
+                        {capturedReceiptImage ? 'Retake Receipt' : 'Attach Receipt'}
                     </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-xl w-full">
+                    <DialogHeader>
+                        <DialogTitle>Capture Receipt</DialogTitle>
+                    </DialogHeader>
+                    <div>
+                        <video ref={videoRef} className="w-full aspect-[16/9] rounded-md bg-muted" autoPlay muted playsInline />
+                        <canvas ref={canvasRef} className="hidden" />
+                        {hasCameraPermission === false && (
+                            <Alert variant="destructive" className="mt-4">
+                                <AlertTitle>Camera Access Denied</AlertTitle>
+                                <AlertDescription>
+                                    Please enable camera permissions in your browser settings to use this feature.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                    </div>
+                    <DialogFooter>
+                        <Button onClick={() => handleCapture('receipt')} disabled={!hasCameraPermission || isSubmitting}>
+                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                        Capture & Upload
+                        </Button>
+                    </DialogFooter>
+                    </DialogContent>
+                </Dialog>
 
-              {capturedReceiptImage && (
-                <div className="flex items-center gap-2">
-                  <Image src={capturedReceiptImage} alt="Receipt preview" width={80} height={45} className="rounded-md object-cover" />
-                  <span className="text-sm text-muted-foreground">Receipt attached.</span>
+                {capturedReceiptImage && (
+                    <div className="flex items-center gap-2">
+                    <Image src={capturedReceiptImage} alt="Receipt preview" width={80} height={45} className="rounded-md object-cover" />
+                    <span className="text-sm text-muted-foreground">Receipt attached.</span>
+                    </div>
+                )}
                 </div>
-              )}
             </div>
 
-            <Button type="submit" disabled={isButtonDisabled}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Add Transaction
-            </Button>
+            <div className="flex justify-end">
+                <Button type="submit" disabled={isButtonDisabled}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Add Transaction
+                </Button>
+            </div>
           </form>
         </Form>
       </CardContent>
@@ -837,7 +851,7 @@ export default function TransactionsPage() {
     <Card>
         <CardHeader>
           <CardTitle>All Transactions</CardTitle>
-          <CardDescription>A list of all transactions in the system.</CardDescription>
+          <CardDescription>A complete list of all transactions recorded in the system.</CardDescription>
         </CardHeader>
         <CardContent>
             {areTransactionsLoading ? (

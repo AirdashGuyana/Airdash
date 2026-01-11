@@ -4,6 +4,7 @@
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -29,6 +30,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const transactionFormSchema = z.object({
   date: z.string().min(1, { message: 'A date is required.'}),
@@ -164,141 +166,157 @@ export default function EditTransactionPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9">
-          <ArrowLeft className="h-5 w-5" />
-          <span className="sr-only">Back</span>
-        </Button>
-        <div>
-          <h1 className="text-2xl font-semibold md:text-3xl">Edit Transaction</h1>
-          <p className="text-muted-foreground">For {transaction.customerName}</p>
-        </div>
-      </div>
-      <Card>
-        <CardContent className="pt-6">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
-                  control={form.control}
-                  name="date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Date</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="district"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>District</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                 <FormField
-                  control={form.control}
-                  name="amountDwt"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Amount DWT</FormLabel>
-                      <FormControl><Input type="number" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="priceDwt"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Price DWT</FormLabel>
-                      <FormControl><Input type="number" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="total"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Total</FormLabel>
-                      <FormControl><Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+                <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9 shrink-0">
+                <ArrowLeft className="h-5 w-5" />
+                <span className="sr-only">Back</span>
+                </Button>
+                <div>
+                <h1 className="text-2xl font-semibold md:text-3xl">Edit Transaction</h1>
+                <p className="text-muted-foreground">For {transaction.customerName} on {transaction.date}</p>
+                </div>
             </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-               <FormField
-                  control={form.control}
-                  name="er"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ER$</FormLabel>
-                      <FormControl><Input type="number" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="g"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>G$</FormLabel>
-                      <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="r"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>R$</FormLabel>
-                      <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="t"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>T$</FormLabel>
-                      <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-            </div>
-
-              <div className="flex justify-end gap-2">
+            <div className="flex w-full md:w-auto justify-end gap-2">
                  <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
-                <Button type="submit" disabled={isSubmitting}>
+                <Button form="transaction-edit-form" type="submit" disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Save Changes
                 </Button>
-              </div>
+            </div>
+        </div>
+
+          <Form {...form}>
+            <form id="transaction-edit-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Transaction Details</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                            control={form.control}
+                            name="date"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Date</FormLabel>
+                                <FormControl><Input {...field} /></FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <FormField
+                            control={form.control}
+                            name="district"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>District</FormLabel>
+                                <FormControl><Input {...field} /></FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField
+                            control={form.control}
+                            name="amountDwt"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Amount DWT</FormLabel>
+                                <FormControl><Input type="number" {...field} /></FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <FormField
+                            control={form.control}
+                            name="priceDwt"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Price DWT</FormLabel>
+                                <FormControl><Input type="number" {...field} /></FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <FormField
+                            control={form.control}
+                            name="total"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Total</FormLabel>
+                                <FormControl><Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} /></FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Accordion type="single" collapsible className="w-full">
+                    <AccordionItem value="item-1">
+                        <AccordionTrigger>
+                            <h3 className="text-lg font-medium">Tax Calculation</h3>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                           <Card>
+                                <CardContent className="pt-6">
+                                     <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                                        <FormField
+                                            control={form.control}
+                                            name="er"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel>ER$</FormLabel>
+                                                <FormControl><Input type="number" {...field} /></FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                            />
+                                            <FormField
+                                            control={form.control}
+                                            name="g"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel>G$</FormLabel>
+                                                <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                            />
+                                            <FormField
+                                            control={form.control}
+                                            name="r"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel>R$</FormLabel>
+                                                <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                            />
+                                            <FormField
+                                            control={form.control}
+                                            name="t"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel>T$</FormLabel>
+                                                <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                            />
+                                    </div>
+                                </CardContent>
+                           </Card>
+                        </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
             </form>
           </Form>
-        </CardContent>
-      </Card>
     </div>
   );
 }
-
-    

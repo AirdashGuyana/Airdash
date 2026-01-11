@@ -1,13 +1,6 @@
+
 'use client';
 
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,59 +12,50 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
-import { Home, LogOut, User as UserIcon } from 'lucide-react';
+import { LogOut, User as UserIcon, Menu } from 'lucide-react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { AppSidebarNav } from './app-sidebar-nav';
+import { Icons } from './icons';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import React from 'react';
 
 export function AppHeader() {
   const auth = useAuth();
   const { user } = useUser();
   const router = useRouter();
-  const pathname = usePathname();
   
   const handleLogout = async () => {
     await signOut(auth);
     router.push('/login');
   };
 
-  const pathSegments = pathname.split('/').filter(Boolean);
-
-  const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 pt-4 sm:pt-0">
-       <Breadcrumb className="hidden md:flex">
-            <BreadcrumbList>
-                <BreadcrumbItem>
-                    <BreadcrumbLink asChild>
-                        <Link href="/dashboard"><Home className="h-4 w-4" /></Link>
-                    </BreadcrumbLink>
-                </BreadcrumbItem>
-                {pathSegments.map((segment, index) => (
-                    <React.Fragment key={segment}>
-                        <BreadcrumbSeparator />
-                        <BreadcrumbItem>
-                            {index === pathSegments.length - 1 ? (
-                                <BreadcrumbPage>{capitalize(segment)}</BreadcrumbPage>
-                            ) : (
-                                <BreadcrumbLink asChild>
-                                    <Link href={`/${pathSegments.slice(0, index + 1).join('/')}`}>
-                                        {capitalize(segment)}
-                                    </Link>
-                                </BreadcrumbLink>
-                            )}
-                        </BreadcrumbItem>
-                    </React.Fragment>
-                ))}
-            </BreadcrumbList>
-        </Breadcrumb>
-      <div className="relative ml-auto flex-1 md:grow-0" />
+    <header className="flex h-14 items-center gap-4 border-b bg-background px-4 lg:h-[60px] lg:px-6 sticky top-0 z-30">
+        <Sheet>
+            <SheetTrigger asChild>
+                <Button variant="outline" size="icon" className="shrink-0 md:hidden">
+                <Menu className="h-5 w-5" />
+                <span className="sr-only">Toggle navigation menu</span>
+                </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="flex flex-col p-0">
+                <div className="p-4 border-b">
+                    <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+                        <Icons.logo className="h-6 w-6" />
+                        <span className="">Adroit Admin</span>
+                    </Link>
+                </div>
+                <AppSidebarNav isMobile={true} />
+            </SheetContent>
+        </Sheet>
+      
+      <div className="w-full flex-1" />
+
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="outline"
+            variant="secondary"
             size="icon"
             className="overflow-hidden rounded-full"
           >
