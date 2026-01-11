@@ -4,7 +4,7 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { Transaction } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ArrowUpDown, MoreHorizontal, Image as ImageIcon } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Image as ImageIcon, Check, X, Loader2 } from 'lucide-react';
 import { format, parse } from 'date-fns';
 import Image from 'next/image';
 import {
@@ -34,11 +34,110 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { useFirestore } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+
+const EditableDateCell = ({ row }: { row: any }) => {
+    const transaction = row.original as Transaction;
+    const [isEditing, setIsEditing] = useState(false);
+    const [dateValue, setDateValue] = useState(transaction.date);
+    const [isUpdating, setIsUpdating] = useState(false);
+    const firestore = useFirestore();
+    const { toast } = useToast();
+
+    const handleDoubleClick = () => {
+        setIsEditing(true);
+    };
+
+    const handleUpdate = async () => {
+        if (dateValue === transaction.date) {
+            setIsEditing(false);
+            return;
+        }
+
+        if (!firestore) {
+            toast({ variant: "destructive", title: "Error", description: "Firestore not available." });
+            return;
+        }
+        
+        setIsUpdating(true);
+        const transactionRef = doc(firestore, 'transactions', transaction.id);
+        try {
+            await updateDoc(transactionRef, {
+                date: dateValue,
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Date Updated", description: "Transaction date has been successfully updated." });
+            setIsEditing(false);
+        } catch (error) {
+            console.error("Error updating date:", error);
+            toast({ variant: "destructive", title: "Update Failed", description: "Could not update the date." });
+            setDateValue(transaction.date); // Revert on failure
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+    
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+            handleUpdate();
+        } else if (e.key === 'Escape') {
+            setDateValue(transaction.date);
+            setIsEditing(false);
+        }
+    };
+
+    if (isEditing) {
+        return (
+            <div className="flex items-center gap-2">
+                <Input
+                    type="text"
+                    value={dateValue}
+                    onChange={(e) => setDateValue(e.target.value)}
+                    onBlur={handleUpdate}
+                    onKeyDown={handleKeyDown}
+                    autoFocus
+                    className="h-8"
+                    disabled={isUpdating}
+                />
+                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : (
+                    <>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleUpdate}><Check className="h-4 w-4"/></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setDateValue(transaction.date); setIsEditing(false);}}><X className="h-4 w-4" /></Button>
+                    </>
+                )}
+            </div>
+        );
+    }
+    
+    const dateStr = transaction.date;
+    let formattedDate = dateStr;
+     try {
+        let date: Date;
+        if (dateStr.includes('.')) {
+            date = parse(dateStr, 'dd.MM.yyyy', new Date());
+        } else {
+            date = new Date(dateStr);
+        }
+        if(!isNaN(date.getTime())) {
+             formattedDate = format(date, 'd MMMM yyyy');
+        }
+    } catch {
+       // Keep original string if parsing fails
+    }
+
+    return (
+        <div onDoubleClick={handleDoubleClick} className="cursor-pointer py-2 px-1 rounded-md hover:bg-muted/50 transition-colors">
+            {formattedDate}
+        </div>
+    );
+};
+
 
 const DeleteTransactionMenuItem = ({ transactionId }: { transactionId: string }) => {
   const firestore = useFirestore();
@@ -122,23 +221,7 @@ export const allTransactionColumns: ColumnDef<Transaction>[] = [
         </Button>
       );
     },
-    cell: ({ row }) => {
-        const dateStr = row.getValue('date') as string;
-        try {
-            let date: Date;
-            if (dateStr.includes('.')) {
-                date = parse(dateStr, 'dd.MM.yyyy', new Date());
-            } else {
-                date = new Date(dateStr);
-            }
-            if(isNaN(date.getTime())) {
-                 return <span>{dateStr}</span>;
-            }
-            return <span>{format(date, 'd MMMM yyyy')}</span>;
-        } catch {
-            return <span>{dateStr}</span>;
-        }
-    }
+    cell: EditableDateCell
   },
   {
     accessorKey: 'total',
