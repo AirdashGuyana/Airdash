@@ -7,7 +7,7 @@ export interface User {
   status: 'ACTIVE' | 'DISABLED';
   avatar?: string;
   isEnabled?: boolean;
-  username?: string;
+  username: string;
 }
 
 export interface ActivityLog {
