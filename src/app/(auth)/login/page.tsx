@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -27,9 +28,10 @@ import { Icons } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
-import { signInAnonymously, updateProfile } from 'firebase/auth';
-import { collection, query, where, getDocs, limit, addDoc, serverTimestamp } from 'firebase/firestore';
+import { signInAnonymously, updateProfile, User as FirebaseUser } from 'firebase/auth';
+import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { User as AppUser } from '@/lib/types';
+import { logActivity } from '@/lib/activity-log';
 
 
 const formSchema = z.object({
@@ -85,19 +87,16 @@ export default function LoginPage() {
             await updateProfile(userCredential.user, {
                 displayName: userData.username,
             });
-
-            // Log the login activity
-            const logData = {
-              adminId: userCredential.user.uid,
-              adminName: userData.username,
+            
+            // Pass the user object directly since the hook's user might not be updated yet
+            logActivity({
+              firestore,
+              user: userCredential.user,
               action: 'login',
               entityType: 'User',
               entityId: userData.id,
-              details: `User ${userData.username} logged in.`,
-              timestamp: serverTimestamp(),
-            };
-            // Non-blocking call to log activity
-            addDoc(collection(firestore, 'activity_logs'), logData).catch(err => console.error("Failed to log login activity:", err));
+              details: `User ${userData.username} logged in.`
+            });
         }
         
         toast({ title: 'Login Successful', description: `Welcome back, ${userData.username}!` });

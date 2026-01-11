@@ -6,7 +6,7 @@ import { Firestore } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 
 interface LogActivityProps {
-  firestore: Firestore;
+  firestore: Firestore | null;
   user: User | null;
   action: 'create' | 'update' | 'delete' | 'toggle status' | 'login';
   entityType: 'User' | 'Customer' | 'Transaction';
