@@ -13,20 +13,19 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Badge } from '../ui/badge';
-import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 
 
 export const columns: ColumnDef<User>[] = [
   {
-    accessorKey: 'name',
+    accessorKey: 'username',
     header: ({ column }) => {
         return (
           <Button
             variant="ghost"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
           >
-            Name
+            Username
             <ArrowUpDown className="ml-2 h-4 w-4" />
           </Button>
         )
@@ -36,11 +35,11 @@ export const columns: ColumnDef<User>[] = [
         return (
             <div className="flex items-center gap-3">
                 <Avatar>
-                    <AvatarImage src={user.avatar} alt={user.name} />
+                    <AvatarImage src={user.avatar} alt={user.username} />
                     <AvatarFallback><UserIcon /></AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col">
-                    <span className="font-medium">{user.name}</span>
+                    <span className="font-medium">{user.username}</span>
                     <span className="text-sm text-muted-foreground">{user.email}</span>
                 </div>
             </div>
@@ -48,12 +47,13 @@ export const columns: ColumnDef<User>[] = [
     }
   },
   {
-    accessorKey: 'status',
+    accessorKey: 'isEnabled',
     header: 'Status',
     cell: ({ row }) => {
-        const status = row.getValue("status") as string;
-        const variant = status === 'ACTIVE' ? 'secondary' : 'destructive';
-        return <Badge variant={variant} className={status === 'ACTIVE' ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300'}>{status}</Badge>
+        const isEnabled = row.getValue("isEnabled") as boolean;
+        const status = isEnabled ? 'ACTIVE' : 'DISABLED';
+        const variant = isEnabled ? 'secondary' : 'destructive';
+        return <Badge variant={variant} className={isEnabled ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300'}>{status}</Badge>
     }
   },
   {
