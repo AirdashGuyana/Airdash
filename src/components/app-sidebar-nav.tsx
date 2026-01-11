@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge } from './ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 
 const navItems = [
@@ -25,7 +24,7 @@ export function AppSidebarNav({ isMobile = false }: { isMobile?: boolean }) {
 
   const renderLink = (item: { href: string; icon: React.ElementType; label: string }) => {
     const Icon = item.icon;
-    const isActive = pathname === item.href;
+    const isActive = pathname.startsWith(item.href) && (item.href !== '/' || pathname === '/');
     return (
       <Link
         key={item.href}
@@ -42,11 +41,11 @@ export function AppSidebarNav({ isMobile = false }: { isMobile?: boolean }) {
   };
   
   return (
-    <div className="flex-1">
-        <nav className={cn("grid items-start gap-1 px-2 text-sm font-medium lg:px-4", isMobile && "px-4")}>
+     <div className="flex h-full flex-col">
+        <nav className={cn("grid items-start gap-1 p-2 text-sm font-medium lg:p-4", isMobile && "p-4")}>
           {navItems.map(renderLink)}
         </nav>
-        <nav className={cn("mt-auto grid items-start gap-1 px-2 text-sm font-medium lg:px-4", isMobile && "px-4")}>
+        <nav className={cn("mt-auto grid items-start gap-1 p-2 text-sm font-medium lg:p-4", isMobile && "p-4")}>
           {bottomItems.map(renderLink)}
         </nav>
     </div>

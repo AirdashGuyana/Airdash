@@ -47,7 +47,9 @@ export function AppHeader() {
                         </Link>
                     </SheetTitle>
                 </SheetHeader>
-                <AppSidebarNav isMobile={true} />
+                <div className="flex-1 overflow-y-auto">
+                    <AppSidebarNav isMobile={true} />
+                </div>
             </SheetContent>
         </Sheet>
       
