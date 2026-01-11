@@ -24,17 +24,53 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { useFirestore } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useFirestore, useUser } from '@/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '../ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { logActivity } from '@/lib/activity-log';
+import { Switch } from '../ui/switch';
 
+
+const ToggleStatusMenuItem = ({ userProfile }: { userProfile: User }) => {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const { user } = useUser();
+
+  const handleToggle = async () => {
+    if (!firestore) return;
+    const userDocRef = doc(firestore, 'users', userProfile.id);
+    const newStatus = !userProfile.isEnabled;
+    try {
+        await updateDoc(userDocRef, { isEnabled: newStatus });
+        logActivity({
+          firestore,
+          user,
+          action: 'toggle status',
+          entityType: 'User',
+          entityId: userProfile.id,
+          details: `Set status for ${userProfile.username} to ${newStatus ? 'enabled' : 'disabled'}`
+        });
+        toast({ title: 'Status Updated', description: `${userProfile.username}'s status is now ${newStatus ? 'enabled' : 'disabled'}.` });
+    } catch(e) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Failed to update user status.'})
+    }
+  };
+
+  return (
+    <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50" onClick={handleToggle}>
+      <Switch checked={userProfile.isEnabled} className="mr-2 h-4 w-7" />
+      <span>{userProfile.isEnabled ? 'Disable' : 'Enable'} User</span>
+    </div>
+  )
+}
 
 const DeleteUserMenuItem = ({ userId, userName }: { userId: string, userName: string }) => {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { user } = useUser();
 
   const handleDelete = () => {
     if (!firestore) {
@@ -47,6 +83,16 @@ const DeleteUserMenuItem = ({ userId, userName }: { userId: string, userName: st
     }
     const userDocRef = doc(firestore, 'users', userId);
     deleteDocumentNonBlocking(userDocRef);
+
+    logActivity({
+      firestore,
+      user,
+      action: 'delete',
+      entityType: 'User',
+      entityId: userId,
+      details: `Deleted user: ${userName}`
+    });
+
     toast({
         title: 'User Deleted',
         description: `Successfully deleted user profile for ${userName}.`,
@@ -65,7 +111,7 @@ const DeleteUserMenuItem = ({ userId, userName }: { userId: string, userName: st
           <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
           <AlertDialogDescription>
             This action cannot be undone. This will permanently delete the user profile
-            for &quot;{userName}&quot; and remove their data from our servers. This does not delete their Firebase Auth account.
+            for &quot;{userName}&quot; and remove their data from our servers.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -136,6 +182,7 @@ export const columns: ColumnDef<User>[] = [
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <ToggleStatusMenuItem userProfile={user} />
                 <DropdownMenuItem
                 onClick={() => navigator.clipboard.writeText(user.id)}
                 >

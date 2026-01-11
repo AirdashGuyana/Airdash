@@ -24,13 +24,14 @@ import { z } from 'zod';
 import { useEffect, useState } from 'react';
 import { Loader2, Save, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Transaction } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { logActivity } from '@/lib/activity-log';
 
 const transactionFormSchema = z.object({
   date: z.string().min(1, { message: 'A date is required.'}),
@@ -51,6 +52,7 @@ export default function EditTransactionPage() {
   const router = useRouter();
   const { toast } = useToast();
   const firestore = useFirestore();
+  const { user } = useUser();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -87,7 +89,7 @@ export default function EditTransactionPage() {
         priceDwt: transaction.priceDwt,
         total: transaction.total,
         er: transaction.er,
-        g: transaction.g,
+g: transaction.g,
         r: transaction.r,
         t: transaction.t,
       });
@@ -121,6 +123,16 @@ export default function EditTransactionPage() {
         updatedAt: serverTimestamp(),
       };
       await updateDoc(transactionRef, updatedData);
+
+      logActivity({
+        firestore,
+        user,
+        action: 'update',
+        entityType: 'Transaction',
+        entityId: transactionId as string,
+        details: `Updated transaction for ${transaction?.customerName}`
+      });
+
       toast({ title: 'Transaction Updated', description: 'Successfully updated transaction.' });
       router.push(`/customers/${transaction?.customerId}`);
     } catch (error) {

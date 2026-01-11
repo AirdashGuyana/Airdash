@@ -33,7 +33,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -41,6 +41,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
+import { logActivity } from '@/lib/activity-log';
 
 const EditableDateCell = ({ row }: { row: any }) => {
     const transaction = row.original as Transaction;
@@ -49,6 +50,7 @@ const EditableDateCell = ({ row }: { row: any }) => {
     const [isUpdating, setIsUpdating] = useState(false);
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { user } = useUser();
 
     const handleDoubleClick = () => {
         setIsEditing(true);
@@ -72,6 +74,16 @@ const EditableDateCell = ({ row }: { row: any }) => {
                 date: dateValue,
                 updatedAt: serverTimestamp()
             });
+
+            logActivity({
+              firestore,
+              user,
+              action: 'update',
+              entityType: 'Transaction',
+              entityId: transaction.id,
+              details: `Changed date from ${transaction.date} to ${dateValue} for customer ${transaction.customerName}`
+            });
+
             toast({ title: "Date Updated", description: "Transaction date has been successfully updated." });
             setIsEditing(false);
         } catch (error) {
@@ -139,9 +151,10 @@ const EditableDateCell = ({ row }: { row: any }) => {
 };
 
 
-const DeleteTransactionMenuItem = ({ transactionId }: { transactionId: string }) => {
+const DeleteTransactionMenuItem = ({ transactionId, customerName }: { transactionId: string, customerName: string }) => {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { user } = useUser();
 
   const handleDelete = () => {
     if (!firestore) {
@@ -154,6 +167,16 @@ const DeleteTransactionMenuItem = ({ transactionId }: { transactionId: string })
     }
     const transactionDocRef = doc(firestore, 'transactions', transactionId);
     deleteDocumentNonBlocking(transactionDocRef);
+
+    logActivity({
+      firestore,
+      user,
+      action: 'delete',
+      entityType: 'Transaction',
+      entityId: transactionId,
+      details: `Deleted transaction for ${customerName}`
+    });
+
     toast({
         title: 'Transaction Deleted',
         description: `Successfully deleted transaction.`,
@@ -308,7 +331,7 @@ export const allTransactionColumns: ColumnDef<Transaction>[] = [
                   Edit
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DeleteTransactionMenuItem transactionId={transaction.id} />
+                <DeleteTransactionMenuItem transactionId={transaction.id} customerName={transaction.customerName} />
             </DropdownMenuContent>
             </DropdownMenu>
         </div>

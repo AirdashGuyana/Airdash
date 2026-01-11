@@ -24,17 +24,19 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { logActivity } from '@/lib/activity-log';
 
 
 const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: string, customerName: string }) => {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { user } = useUser();
 
   const handleDelete = () => {
     if (!firestore) {
@@ -47,6 +49,16 @@ const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: stri
     }
     const customerDocRef = doc(firestore, 'customers', customerId);
     deleteDocumentNonBlocking(customerDocRef);
+    
+    logActivity({
+      firestore,
+      user,
+      action: 'delete',
+      entityType: 'Customer',
+      entityId: customerId,
+      details: `Deleted customer: ${customerName}`
+    });
+
     toast({
         title: 'Customer Deleted',
         description: `Successfully deleted ${customerName}.`,

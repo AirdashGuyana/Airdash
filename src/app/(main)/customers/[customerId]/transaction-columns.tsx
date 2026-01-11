@@ -33,15 +33,17 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { logActivity } from '@/lib/activity-log';
 
-const DeleteTransactionMenuItem = ({ transactionId }: { transactionId: string }) => {
+const DeleteTransactionMenuItem = ({ transaction }: { transaction: Transaction }) => {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { user } = useUser();
 
   const handleDelete = () => {
     if (!firestore) {
@@ -52,8 +54,18 @@ const DeleteTransactionMenuItem = ({ transactionId }: { transactionId: string })
         });
         return;
     }
-    const transactionDocRef = doc(firestore, 'transactions', transactionId);
+    const transactionDocRef = doc(firestore, 'transactions', transaction.id);
     deleteDocumentNonBlocking(transactionDocRef);
+
+    logActivity({
+      firestore,
+      user,
+      action: 'delete',
+      entityType: 'Transaction',
+      entityId: transaction.id,
+      details: `Deleted transaction for ${transaction.customerName}`
+    });
+
     toast({
         title: 'Transaction Deleted',
         description: `Successfully deleted transaction.`,
@@ -215,7 +227,7 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
                   Edit
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DeleteTransactionMenuItem transactionId={transaction.id} />
+                <DeleteTransactionMenuItem transaction={transaction} />
             </DropdownMenuContent>
             </DropdownMenu>
         </div>

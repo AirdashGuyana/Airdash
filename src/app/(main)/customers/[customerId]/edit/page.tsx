@@ -31,7 +31,7 @@ import { useRef, useState, useEffect } from 'react';
 import { Camera, Loader2, Save, ArrowLeft, PlusCircle, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -42,6 +42,7 @@ import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { logActivity } from '@/lib/activity-log';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -59,6 +60,7 @@ export default function EditCustomerPage() {
   const router = useRouter();
   const { toast } = useToast();
   const firestore = useFirestore();
+  const { user } = useUser();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
@@ -176,6 +178,16 @@ export default function EditCustomerPage() {
       await updateDoc(customerRef, {
         sdNumbers: arrayUnion(newSdNumber.trim())
       });
+
+      logActivity({
+        firestore,
+        user,
+        action: 'update',
+        entityType: 'Customer',
+        entityId: customerId as string,
+        details: `Added SD number ${newSdNumber.trim()} to ${customer?.name}`
+      });
+      
       toast({ title: 'SD Number Added', description: `Successfully added ${newSdNumber}.` });
       setNewSdNumber('');
     } catch (error) {
@@ -193,6 +205,16 @@ export default function EditCustomerPage() {
       await updateDoc(customerRef, {
         sdNumbers: arrayRemove(sdToRemove)
       });
+      
+      logActivity({
+        firestore,
+        user,
+        action: 'update',
+        entityType: 'Customer',
+        entityId: customerId as string,
+        details: `Removed SD number ${sdToRemove} from ${customer?.name}`
+      });
+
       toast({ title: 'SD Number Removed', description: `Successfully removed ${sdToRemove}.` });
     } catch (error) {
       console.error("Failed to remove SD number:", error);
@@ -221,10 +243,19 @@ export default function EditCustomerPage() {
             updatedAt: serverTimestamp(),
         };
         
-        // Ensure optional fields are not undefined
         updatedData.idImageUrl = values.idImageUrl || '';
 
         await updateDoc(customerRef, updatedData);
+
+        logActivity({
+          firestore,
+          user,
+          action: 'update',
+          entityType: 'Customer',
+          entityId: customerId as string,
+          details: `Updated details for customer: ${formattedName}`
+        });
+
         toast({ title: 'Customer Updated', description: `Successfully updated ${formattedName}.` });
         router.push(`/customers/${customerId}`);
     } catch (error) {

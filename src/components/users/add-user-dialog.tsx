@@ -25,10 +25,11 @@ import { z } from 'zod';
 import { useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { addDoc, collection, serverTimestamp, setDoc, doc } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { setDoc, doc } from 'firebase/firestore';
+import { useFirestore, useUser } from '@/firebase';
 import { Switch } from '../ui/switch';
 import { v4 as uuidv4 } from 'uuid';
+import { logActivity } from '@/lib/activity-log';
 
 
 const userFormSchema = z.object({
@@ -42,6 +43,7 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
+  const { user } = useUser();
 
   const form = useForm<z.infer<typeof userFormSchema>>({
     resolver: zodResolver(userFormSchema),
@@ -60,8 +62,6 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
     }
     setIsSubmitting(true);
     
-    // We create a user PROFILE here, including the PIN.
-    // The actual Firebase Auth user is created anonymously on login.
     const userId = uuidv4();
     const userData = {
       id: userId,
@@ -71,6 +71,16 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
 
     try {
         await setDoc(doc(firestore, 'users', userId), userData);
+        
+        logActivity({
+          firestore,
+          user,
+          action: 'create',
+          entityType: 'User',
+          entityId: userId,
+          details: `Created new user: ${values.username} (${values.email})`
+        });
+
         toast({
             title: 'User Profile Added',
             description: `Successfully added ${values.username} with their PIN.`,

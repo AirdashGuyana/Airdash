@@ -34,9 +34,10 @@ import { Camera, Loader2, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Image from 'next/image';
+import { logActivity } from '@/lib/activity-log';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -52,6 +53,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
+  const { user } = useUser();
 
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
@@ -165,6 +167,16 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
 
     try {
         const docRef = await addDoc(collection(firestore, 'customers'), customerData);
+        
+        logActivity({
+          firestore,
+          user,
+          action: 'create',
+          entityType: 'Customer',
+          entityId: docRef.id,
+          details: `Created new customer: ${formattedName}`
+        });
+
         toast({
             title: 'Customer Added',
             description: `Successfully added ${formattedName}.`,

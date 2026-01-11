@@ -52,6 +52,7 @@ import { useDebounce } from 'use-debounce';
 import { DataTable } from '@/components/data-table';
 import { allTransactionColumns } from './all-transaction-columns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { logActivity } from '@/lib/activity-log';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -75,7 +76,7 @@ const transactionFormSchema = z.object({
 
 
 export default function TransactionsPage() {
-  const { isUserLoading } = useUser();
+  const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
@@ -349,6 +350,16 @@ export default function TransactionsPage() {
             
             const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
             customerId = docRef.id;
+
+            logActivity({
+              firestore,
+              user,
+              action: 'create',
+              entityType: 'Customer',
+              entityId: customerId,
+              details: `Created new customer via transaction form: ${formattedName}`
+            });
+
             toast({
                 title: 'Customer Added',
                 description: `Successfully added new customer ${formattedName}.`,
@@ -392,7 +403,17 @@ export default function TransactionsPage() {
             }
         }
 
-        await addDoc(collection(firestore, 'transactions'), transactionData);
+        const transactionDocRef = await addDoc(collection(firestore, 'transactions'), transactionData);
+        
+        logActivity({
+          firestore,
+          user,
+          action: 'create',
+          entityType: 'Transaction',
+          entityId: transactionDocRef.id,
+          details: `Created transaction for ${formattedName} totaling $${values.total}`
+        });
+
         toast({
           title: 'Transaction Added',
           description: `Successfully added transaction for ${formattedName}.`,
