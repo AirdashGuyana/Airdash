@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -5,6 +6,7 @@ import { ActivityLog } from '@/lib/types';
 import { Button } from '../ui/button';
 import { ArrowUpDown } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { Timestamp } from 'firebase/firestore';
 
 export const columns: ColumnDef<ActivityLog>[] = [
   {
@@ -46,7 +48,21 @@ export const columns: ColumnDef<ActivityLog>[] = [
         )
     },
     cell: ({ row }) => {
-        const date = new Date(row.getValue("timestamp"));
+        const timestamp = row.getValue("timestamp") as Timestamp | string;
+        let date: Date;
+
+        if (timestamp instanceof Timestamp) {
+            date = timestamp.toDate();
+        } else if (typeof timestamp === 'string') {
+            date = new Date(timestamp);
+        } else {
+            return <div>Invalid date</div>;
+        }
+
+        if (isNaN(date.getTime())) {
+            return <div>Invalid date</div>;
+        }
+
         return <div>{formatDistanceToNow(date, { addSuffix: true })}</div>
     }
   },
