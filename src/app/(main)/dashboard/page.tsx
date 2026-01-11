@@ -7,12 +7,20 @@ import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, User, UserCheck, DollarSign, ArrowRight } from 'lucide-react';
+import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
-import { format, parse } from 'date-fns';
+import { format, parse, startOfMonth, getMonth, getYear } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { Bar, BarChart, Line, LineChart, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+} from '@/components/ui/chart';
 
 const SALES_THRESHOLD = 2000000;
 
@@ -31,37 +39,52 @@ export default function DashboardPage() {
   const { data: recentTransactions, isLoading: areRecentTransactionsLoading } = useCollection<Transaction>(recentTransactionsQuery);
 
 
-  const { topCustomers, totalMonthlySales } = useMemo(() => {
-    if (!transactions || !customers) return { topCustomers: [], totalMonthlySales: 0 };
+  const { topCustomers, totalMonthlySales, monthlyChartData } = useMemo(() => {
+    if (!transactions || !customers) return { topCustomers: [], totalMonthlySales: 0, monthlyChartData: [] };
     
     const customerTotals: { [customerId: string]: number } = {};
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
+    const monthlyData: { [month: string]: { sales: number; transactions: number } } = {};
 
-    let monthlySales = 0;
+    const currentMonthKey = format(new Date(), 'yyyy-MM');
 
     transactions.forEach(transaction => {
       try {
         let transactionDate: Date;
-        // Handle dd.MM.yyyy and other formats
         if (transaction.date.includes('.')) {
           transactionDate = parse(transaction.date, 'dd.MM.yyyy', new Date());
         } else {
           transactionDate = new Date(transaction.date);
         }
 
-        if (!isNaN(transactionDate.getTime()) && transactionDate.getMonth() === currentMonth && transactionDate.getFullYear() === currentYear) {
-          monthlySales += transaction.total;
-          if (customerTotals[transaction.customerId]) {
-            customerTotals[transaction.customerId] += transaction.total;
-          } else {
-            customerTotals[transaction.customerId] = transaction.total;
-          }
+        if (isNaN(transactionDate.getTime())) return;
+
+        const monthKey = format(transactionDate, 'yyyy-MM');
+        
+        // Initialize if first time seeing this month
+        if (!monthlyData[monthKey]) {
+          monthlyData[monthKey] = { sales: 0, transactions: 0 };
         }
+
+        // Aggregate data
+        monthlyData[monthKey].sales += transaction.total;
+        monthlyData[monthKey].transactions += 1;
+
+        // For top customers of the current month
+        if (monthKey === currentMonthKey) {
+          customerTotals[transaction.customerId] = (customerTotals[transaction.customerId] || 0) + transaction.total;
+        }
+
       } catch (e) {
         console.error("Could not parse date:", transaction.date, e);
       }
     });
+
+    const sortedMonths = Object.keys(monthlyData).sort();
+    const formattedChartData = sortedMonths.map(month => ({
+      month: format(parse(month, 'yyyy-MM', new Date()), 'MMM yy'),
+      totalSales: monthlyData[month].sales,
+      transactions: monthlyData[month].transactions,
+    })).slice(-6); // Get last 6 months
 
     const filteredTopCustomers = customers
       .map(customer => ({
@@ -71,7 +94,11 @@ export default function DashboardPage() {
       .filter(customer => (customerTotals[customer.id] || 0) > SALES_THRESHOLD)
       .sort((a, b) => (customerTotals[b.id] || 0) - (customerTotals[a.id] || 0));
 
-    return { topCustomers: filteredTopCustomers, totalMonthlySales: monthlySales };
+    return { 
+        topCustomers: filteredTopCustomers, 
+        totalMonthlySales: monthlyData[currentMonthKey]?.sales || 0,
+        monthlyChartData: formattedChartData,
+    };
 
   }, [transactions, customers]);
   
@@ -85,7 +112,6 @@ export default function DashboardPage() {
           return format(parsedDate, 'd MMMM yyyy');
         }
       }
-      // Fallback for other formats or invalid dates
       const parsedDate = new Date(dateStr);
        if (!isNaN(parsedDate.getTime())) {
           return format(parsedDate, 'd MMMM yyyy');
@@ -103,6 +129,17 @@ export default function DashboardPage() {
       </div>
     );
   }
+  
+    const chartConfig = {
+      totalSales: {
+        label: "Sales",
+        color: "hsl(var(--chart-1))",
+      },
+       transactions: {
+        label: "Transactions",
+        color: "hsl(var(--chart-2))",
+      },
+    };
 
   return (
     <div className="space-y-6">
@@ -140,6 +177,43 @@ export default function DashboardPage() {
                      <p className="text-xs text-muted-foreground">Customers exceeding sales threshold</p>
                 </CardContent>
             </Card>
+        </div>
+
+       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Monthly Sales</CardTitle>
+              <CardDescription>Total sales over the last 6 months.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                <BarChart data={monthlyChartData} accessibilityLayer>
+                   <CartesianGrid vertical={false} />
+                   <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
+                   <YAxis tickFormatter={(value) => `$${value / 1000}k`} />
+                  <ChartTooltip content={<ChartTooltipContent hideIndicator />} />
+                  <Bar dataKey="totalSales" fill="var(--color-totalSales)" radius={4} />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Transaction Volume</CardTitle>
+              <CardDescription>Number of transactions over the last 6 months.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                <LineChart data={monthlyChartData} accessibilityLayer>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
+                  <YAxis />
+                  <ChartTooltip content={<ChartTooltipContent hideIndicator />} />
+                  <Line type="monotone" dataKey="transactions" stroke="var(--color-transactions)" strokeWidth={2} dot={true} />
+                </LineChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -188,3 +262,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
