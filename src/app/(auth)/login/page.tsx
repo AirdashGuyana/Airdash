@@ -28,7 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInAnonymously, updateProfile } from 'firebase/auth';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { collection, query, where, getDocs, limit, addDoc, serverTimestamp } from 'firebase/firestore';
 import { User as AppUser } from '@/lib/types';
 
 
@@ -79,21 +79,28 @@ export default function LoginPage() {
         const userDoc = querySnapshot.docs[0];
         const userData = userDoc.data() as AppUser;
 
-        // Sign in anonymously. This creates a temporary, secure session.
         const userCredential = await signInAnonymously(auth);
         
-        // Update the anonymous user's profile to match the real user's data
         if (userCredential.user) {
             await updateProfile(userCredential.user, {
                 displayName: userData.username,
             });
-             // We can't directly add custom claims like email or the userDoc id on the client.
-             // But the app can now proceed, and useUser() will reflect the displayName.
-             // Subsequent Firestore queries can be made using this user's identity if rules allow.
+
+            // Log the login activity
+            const logData = {
+              adminId: userCredential.user.uid,
+              adminName: userData.username,
+              action: 'login',
+              entityType: 'User',
+              entityId: userData.id,
+              details: `User ${userData.username} logged in.`,
+              timestamp: serverTimestamp(),
+            };
+            // Non-blocking call to log activity
+            addDoc(collection(firestore, 'activity_logs'), logData).catch(err => console.error("Failed to log login activity:", err));
         }
         
         toast({ title: 'Login Successful', description: `Welcome back, ${userData.username}!` });
-        // The onAuthStateChanged listener in the layout will handle the redirect.
 
     } catch (error) {
         console.error("Login failed:", error);

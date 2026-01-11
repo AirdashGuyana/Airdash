@@ -8,7 +8,7 @@ import { User } from 'firebase/auth';
 interface LogActivityProps {
   firestore: Firestore;
   user: User | null;
-  action: 'create' | 'update' | 'delete' | 'toggle status';
+  action: 'create' | 'update' | 'delete' | 'toggle status' | 'login';
   entityType: 'User' | 'Customer' | 'Transaction';
   entityId: string;
   details?: string;
