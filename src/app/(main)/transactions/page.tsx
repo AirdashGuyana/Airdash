@@ -706,7 +706,7 @@ export default function TransactionsPage() {
                         )}
                         />
                  ) : (
-                    !isNewCustomer && customerNameValue ? <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem> : null
+                    !isNewCustomer && debouncedCustomerName ? <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem> : null
                  )}
             </div>
 
@@ -892,3 +892,5 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
+    
