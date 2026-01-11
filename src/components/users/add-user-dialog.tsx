@@ -34,6 +34,7 @@ import { v4 as uuidv4 } from 'uuid';
 const userFormSchema = z.object({
   username: z.string().min(2, { message: 'Username must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email.' }),
+  pin: z.string().length(4, { message: 'PIN must be exactly 4 digits.' }).regex(/^\d{4}$/, { message: 'PIN must be a 4-digit number.' }),
   isEnabled: z.boolean().default(true),
 });
 
@@ -47,6 +48,7 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
     defaultValues: {
       username: '',
       email: '',
+      pin: '',
       isEnabled: true,
     },
   });
@@ -58,8 +60,8 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
     }
     setIsSubmitting(true);
     
-    // Note: We create a user PROFILE here. The actual Firebase Auth user
-    // is created on their first login attempt on the login page for security.
+    // We create a user PROFILE here, including the PIN.
+    // The actual Firebase Auth user is created anonymously on login.
     const userId = uuidv4();
     const userData = {
       id: userId,
@@ -71,7 +73,7 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
         await setDoc(doc(firestore, 'users', userId), userData);
         toast({
             title: 'User Profile Added',
-            description: `Successfully added ${values.username}. They can now log in to create their password.`,
+            description: `Successfully added ${values.username} with their PIN.`,
         });
         onFinished();
     } catch (error) {
@@ -110,6 +112,19 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
               <FormLabel>Email</FormLabel>
               <FormControl>
                 <Input type="email" placeholder="e.g. jane.doe@example.com" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="pin"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>4-Digit PIN</FormLabel>
+              <FormControl>
+                <Input type="text" maxLength={4} placeholder="e.g. 1234" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -161,7 +176,7 @@ export function AddUserDialog() {
         <DialogHeader>
           <DialogTitle>Add New User Profile</DialogTitle>
           <DialogDescription>
-            Create a new user profile. The user will set their own password on their first login.
+            Create a new user profile with a 4-digit PIN for login.
           </DialogDescription>
         </DialogHeader>
         <div className="py-4">

@@ -8,6 +8,7 @@ export interface User {
   avatar?: string;
   isEnabled?: boolean;
   username: string;
+  pin: string;
 }
 
 export interface ActivityLog {

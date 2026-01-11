@@ -2,7 +2,7 @@
 
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore'
 
 // IMPORTANT: DO NOT MODIFY THIS FUNCTION
@@ -35,18 +35,6 @@ export function initializeFirebase() {
 export function getSdks(firebaseApp: FirebaseApp) {
   const auth = getAuth(firebaseApp);
   const db = getFirestore(firebaseApp);
-
-  // Auto-create the initial user if they don't exist, but don't auto-login.
-  // This helps with first-time setup without causing quota issues on every reload.
-  signInWithEmailAndPassword(auth, 'vgt@admin.com', 'Aquagend5683').catch((error) => {
-    if (error.code === 'auth/user-not-found') {
-      console.log("Creating initial admin user...");
-      createUserWithEmailAndPassword(auth, 'vgt@admin.com', 'Aquagend5683').catch((creationError) => {
-        console.error("Failed to create initial admin user:", creationError);
-      });
-    }
-  });
-
 
   return {
     firebaseApp,

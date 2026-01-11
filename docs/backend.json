@@ -23,13 +23,19 @@
         "isEnabled": {
           "type": "boolean",
           "description": "Indicates whether the user account is enabled."
+        },
+        "pin": {
+          "type": "string",
+          "description": "The user's 4-digit PIN for login.",
+          "pattern": "^[0-9]{4}$"
         }
       },
       "required": [
         "id",
         "username",
         "email",
-        "isEnabled"
+        "isEnabled",
+        "pin"
       ]
     },
     "Role": {

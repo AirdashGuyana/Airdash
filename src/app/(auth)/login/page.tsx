@@ -26,17 +26,20 @@ import { z } from 'zod';
 import { Icons } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { useAuth, useUser } from '@/firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, AuthError } from 'firebase/auth';
+import { useAuth, useUser, useFirestore } from '@/firebase';
+import { signInAnonymously, updateProfile } from 'firebase/auth';
+import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { User as AppUser } from '@/lib/types';
+
 
 const formSchema = z.object({
-  email: z.string().email({ message: 'Please enter a valid email.' }),
-  password: z.string().min(1, { message: 'Password is required.' }),
+  pin: z.string().length(4, { message: 'PIN must be exactly 4 digits.' }).regex(/^\d+$/, { message: 'PIN must contain only numbers.' }),
 });
 
 export default function LoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
@@ -44,8 +47,7 @@ export default function LoginPage() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: '',
-      password: '',
+      pin: '',
     },
   });
 
@@ -57,36 +59,49 @@ export default function LoginPage() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
+    if (!firestore || !auth) {
+        toast({ variant: 'destructive', title: 'Error', description: 'System not ready. Please try again.' });
+        setIsLoading(false);
+        return;
+    }
+    
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      // onAuthStateChanged in the provider will handle the redirect
-    } catch (error) {
-        const authError = error as AuthError;
-        if (authError.code === 'auth/user-not-found') {
-            // If the user does not exist, try creating a new user account.
-            try {
-                await createUserWithEmailAndPassword(auth, values.email, values.password);
-                toast({
-                    title: 'Account Created',
-                    description: "Your account has been successfully created. You're now logged in.",
-                });
-            } catch (creationError) {
-                const creationAuthError = creationError as AuthError;
-                console.error("User creation failed:", creationAuthError);
-                toast({
-                    variant: 'destructive',
-                    title: 'Sign-up Failed',
-                    description: `Could not create account: ${creationAuthError.message}`,
-                });
-            }
-        } else {
-            console.error("Login failed:", authError);
-            toast({
-                variant: 'destructive',
-                title: 'Login Failed',
-                description: authError.message || 'An unexpected error occurred.',
-            });
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where('pin', '==', values.pin), where('isEnabled', '==', true), limit(1));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid PIN or user is disabled.' });
+            setIsLoading(false);
+            return;
         }
+
+        const userDoc = querySnapshot.docs[0];
+        const userData = userDoc.data() as AppUser;
+
+        // Sign in anonymously. This creates a temporary, secure session.
+        const userCredential = await signInAnonymously(auth);
+        
+        // Update the anonymous user's profile to match the real user's data
+        if (userCredential.user) {
+            await updateProfile(userCredential.user, {
+                displayName: userData.username,
+            });
+             // We can't directly add custom claims like email or the userDoc id on the client.
+             // But the app can now proceed, and useUser() will reflect the displayName.
+             // Subsequent Firestore queries can be made using this user's identity if rules allow.
+        }
+        
+        toast({ title: 'Login Successful', description: `Welcome back, ${userData.username}!` });
+        // The onAuthStateChanged listener in the layout will handle the redirect.
+
+    } catch (error) {
+        console.error("Login failed:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Login Failed',
+            description: (error as Error).message || 'An unexpected error occurred.',
+        });
     } finally {
         setIsLoading(false);
     }
@@ -107,32 +122,25 @@ export default function LoginPage() {
           <Icons.logo className="h-8 w-8 text-primary" />
         </div>
         <CardTitle className="text-2xl">Adroit Admin</CardTitle>
-        <CardDescription>Enter your credentials to access the dashboard.</CardDescription>
+        <CardDescription>Enter your 4-digit PIN to access the dashboard.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
-              name="email"
+              name="pin"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>PIN</FormLabel>
                   <FormControl>
-                    <Input placeholder="admin@adroit.com" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="password" {...field} />
+                    <Input 
+                        type="password" 
+                        inputMode="numeric"
+                        maxLength={4}
+                        placeholder="••••" {...field} 
+                        className="text-center text-2xl tracking-[1.5rem]"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -140,14 +148,14 @@ export default function LoginPage() {
             />
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Sign In or Sign Up
+              Sign In
             </Button>
           </form>
         </Form>
       </CardContent>
-      <CardFooter>
+       <CardFooter>
         <p className="text-xs text-center text-muted-foreground w-full">
-          Use vgt@admin.com with password: 'Aquagend5683'
+          Use your assigned 4-digit PIN to log in.
         </p>
       </CardFooter>
     </Card>
