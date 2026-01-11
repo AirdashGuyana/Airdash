@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -99,36 +98,42 @@ export default function ReportsPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Monthly Top Customer Reports</CardTitle>
-        <CardDescription>
-          Historical list of customers with total sales over {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(SALES_THRESHOLD)} per month.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {Object.keys(monthlyReports).length > 0 ? (
-          <Accordion type="single" collapsible className="w-full">
-            {Object.entries(monthlyReports).map(([month, reportData]) => (
-                reportData.length > 0 && (
-                 <AccordionItem value={month} key={month}>
-                    <AccordionTrigger className="text-lg font-medium">{month}</AccordionTrigger>
-                    <AccordionContent>
-                      <DataTable
-                        columns={customerColumns}
-                        data={reportData.map(r => ({...r.customer, monthlyTotal: r.monthlyTotal}))}
-                        filterColumn="name"
-                        filterPlaceholder="Filter by name..."
-                      />
-                    </AccordionContent>
-                 </AccordionItem>
-                )
-            ))}
-          </Accordion>
-        ) : (
-          <p className="text-muted-foreground">No reports available. No customers have exceeded the sales threshold in any month.</p>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-6">
+      <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Monthly Reports</h1>
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Customer Reports</CardTitle>
+          <CardDescription>
+            Historical list of customers with total sales over {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(SALES_THRESHOLD)} per month.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {Object.keys(monthlyReports).length > 0 ? (
+            <Accordion type="single" collapsible className="w-full">
+              {Object.entries(monthlyReports).map(([month, reportData]) => (
+                  reportData.length > 0 && (
+                  <AccordionItem value={month} key={month}>
+                      <AccordionTrigger className="text-lg font-medium">{month}</AccordionTrigger>
+                      <AccordionContent>
+                        <DataTable
+                          columns={customerColumns}
+                          data={reportData.map(r => ({...r.customer, monthlyTotal: r.monthlyTotal}))}
+                          filterColumn="name"
+                          filterPlaceholder="Filter by name..."
+                        />
+                      </AccordionContent>
+                  </AccordionItem>
+                  )
+              ))}
+            </Accordion>
+          ) : (
+            <div className="text-center py-10">
+              <p className="text-muted-foreground">No reports available.</p>
+              <p className="text-sm text-muted-foreground">No customers have exceeded the sales threshold in any month.</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

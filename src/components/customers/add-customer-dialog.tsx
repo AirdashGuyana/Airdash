@@ -33,7 +33,7 @@ import { useRef, useState, useEffect } from 'react';
 import { Camera, Loader2, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
-import { addDoc, collection, serverTimestamp, doc } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Image from 'next/image';
@@ -141,6 +141,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     };
   
   const capitalizeWords = (str: string) => {
+    if (!str) return '';
     return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
   };
 
@@ -153,12 +154,8 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     
     const formattedName = capitalizeWords(values.name);
 
-    const customersCollection = collection(firestore, 'customers');
-    const newDocRef = doc(customersCollection); 
-
     const customerData = {
       ...values,
-      id: newDocRef.id,
       name: formattedName,
       sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
@@ -167,7 +164,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     delete (customerData as any).sdNumber;
 
     try {
-        await addDoc(collection(firestore, 'customers'), customerData);
+        const docRef = await addDoc(collection(firestore, 'customers'), customerData);
         toast({
             title: 'Customer Added',
             description: `Successfully added ${formattedName}.`,
@@ -187,7 +184,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-4">
             <FormField
             control={form.control}
@@ -288,7 +285,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                     {capturedImage ? "Retake ID" : "Attach ID"}
                     </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent className="w-full max-w-md">
                     <DialogHeader>
                     <DialogTitle>Capture ID Image</DialogTitle>
                     </DialogHeader>
@@ -338,12 +335,12 @@ export function AddCustomerDialog() {
   return (
     <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button className="w-full md:w-auto">
           <Plus className="mr-2 h-4 w-4" />
           Add Customer
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="max-w-md w-full">
         <DialogHeader>
           <DialogTitle>Add New Customer</DialogTitle>
           <DialogDescription>

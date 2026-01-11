@@ -1,4 +1,3 @@
-
 'use client';
 import {
   Card,
@@ -39,13 +38,15 @@ export default function CustomersPage() {
   const isLoading = isUserLoading || areCustomersLoading;
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Customers</h1>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Customers</h1>
           <p className="text-muted-foreground">View, manage, and add customers.</p>
         </div>
-        <AddCustomerDialog />
+        <div className="w-full md:w-auto">
+         <AddCustomerDialog />
+        </div>
       </div>
 
       <Card>

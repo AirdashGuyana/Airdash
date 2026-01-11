@@ -1,16 +1,15 @@
-
 'use client';
 
 import { useMemo } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, User, UserCheck, DollarSign, ArrowRight } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
-import { parse, startOfMonth, endOfMonth } from 'date-fns';
+import { parse } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
@@ -43,13 +42,14 @@ export default function DashboardPage() {
     transactions.forEach(transaction => {
       try {
         let transactionDate: Date;
+        // Handle dd.MM.yyyy and other formats
         if (transaction.date.includes('.')) {
           transactionDate = parse(transaction.date, 'dd.MM.yyyy', new Date());
         } else {
           transactionDate = new Date(transaction.date);
         }
 
-        if (transactionDate.getMonth() === currentMonth && transactionDate.getFullYear() === currentYear) {
+        if (!isNaN(transactionDate.getTime()) && transactionDate.getMonth() === currentMonth && transactionDate.getFullYear() === currentYear) {
           monthlySales += transaction.total;
           if (customerTotals[transaction.customerId]) {
             customerTotals[transaction.customerId] += transaction.total;
@@ -85,9 +85,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-8">
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className="space-y-6">
+        <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Dashboard</h1>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
              <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Total Monthly Sales</CardTitle>
@@ -122,37 +122,33 @@ export default function DashboardPage() {
             </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <Card className="lg:col-span-1">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <Card>
                 <CardHeader>
                     <CardTitle>Recent Transactions</CardTitle>
-                    <CardDescription>The last 5 transactions recorded in the system.</CardDescription>
+                    <CardDescription>The last 5 transactions recorded.</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div className="space-y-4">
-                        {recentTransactions?.map(tx => (
-                            <div key={tx.id} className="flex items-center justify-between">
-                                <div>
-                                    <p className="font-medium">{tx.customerName}</p>
-                                    <p className="text-sm text-muted-foreground">{tx.date}</p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="font-semibold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(tx.total)}</p>
-                                    <Link href={`/customers/${tx.customerId}`} className="text-sm text-muted-foreground hover:underline">View Customer</Link>
-                                </div>
+                <CardContent className="space-y-4">
+                    {recentTransactions?.map(tx => (
+                        <div key={tx.id} className="flex items-center justify-between">
+                            <div>
+                                <p className="font-medium">{tx.customerName}</p>
+                                <p className="text-sm text-muted-foreground">{tx.date}</p>
                             </div>
-                        ))}
-                    </div>
-                </CardContent>
-                 <CardContent>
-                    <Button asChild variant="outline" className="w-full">
+                            <div className="text-right">
+                                <p className="font-semibold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(tx.total)}</p>
+                                <Link href={`/customers/${tx.customerId}`} className="text-sm text-muted-foreground hover:underline">View Customer</Link>
+                            </div>
+                        </div>
+                    ))}
+                     <Button asChild variant="outline" className="w-full mt-4">
                         <Link href="/transactions">
                             View All Transactions <ArrowRight className="ml-2 h-4 w-4" />
                         </Link>
                     </Button>
                 </CardContent>
             </Card>
-            <Card className="lg:col-span-1">
+            <Card>
                 <CardHeader>
                     <CardTitle>Top Customers This Month</CardTitle>
                     <CardDescription>

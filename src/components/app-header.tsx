@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -40,9 +39,9 @@ export function AppHeader() {
                 </Button>
             </SheetTrigger>
             <SheetContent side="left" className="flex flex-col p-0">
-                <SheetHeader className="p-4 border-b text-left">
+                 <SheetHeader className="p-4 border-b">
                     <SheetTitle>
-                        <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+                        <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-left">
                             <Icons.logo className="h-6 w-6" />
                             <span className="">Adroit Admin</span>
                         </Link>
