@@ -685,7 +685,7 @@ export default function TransactionsPage() {
                         )}
                         />
                  ) : (
-                    !isNewCustomer && <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem>
+                    !isNewCustomer && customerNameValue ? <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem> : null
                  )}
             </div>
 
@@ -735,7 +735,7 @@ export default function TransactionsPage() {
                 <AccordionItem value="item-1">
                     <AccordionTrigger>Tax Calculation</AccordionTrigger>
                     <AccordionContent>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4">
                             <FormField
                                 control={form.control}
                                 name="er"

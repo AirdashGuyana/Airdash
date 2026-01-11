@@ -59,7 +59,7 @@ export function DataTable<TData, TValue>({
   });
 
   return (
-    <div className="w-full">
+    <div>
         <div className="flex flex-col md:flex-row items-center py-4 gap-4">
             {filterColumn && (
                 <Input
