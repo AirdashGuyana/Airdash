@@ -15,7 +15,7 @@ import { signOut } from 'firebase/auth';
 import { LogOut, User as UserIcon, Menu } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
 import { AppSidebarNav } from './app-sidebar-nav';
 import { Icons } from './icons';
 import Link from 'next/link';
@@ -40,12 +40,14 @@ export function AppHeader() {
                 </Button>
             </SheetTrigger>
             <SheetContent side="left" className="flex flex-col p-0">
-                <div className="p-4 border-b">
-                    <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-                        <Icons.logo className="h-6 w-6" />
-                        <span className="">Adroit Admin</span>
-                    </Link>
-                </div>
+                <SheetHeader className="p-4 border-b text-left">
+                    <SheetTitle>
+                        <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+                            <Icons.logo className="h-6 w-6" />
+                            <span className="">Adroit Admin</span>
+                        </Link>
+                    </SheetTitle>
+                </SheetHeader>
                 <AppSidebarNav isMobile={true} />
             </SheetContent>
         </Sheet>
