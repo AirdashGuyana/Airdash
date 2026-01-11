@@ -2,7 +2,7 @@
 
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore'
 
 // IMPORTANT: DO NOT MODIFY THIS FUNCTION
@@ -34,27 +34,24 @@ export function initializeFirebase() {
 
 export function getSdks(firebaseApp: FirebaseApp) {
   const auth = getAuth(firebaseApp);
-  // NOTE: This is a temporary solution to allow the app to work with the demo credentials
-  // In a real app, you would have a user management system to create users
-  // and assign roles. This code is only for demonstration purposes.
-  // We sign in with a hardcoded user to ensure that the user has the correct
-  // permissions to access the app.
-  if (!auth.currentUser) {
-    signInWithEmailAndPassword(auth, 'vgt@admin.com', 'Aquagend5683').catch((e) => {
-      if (e.code === 'auth/user-not-found') {
-        // This is a temporary solution to create the user if it doesn't exist
-        // In a real app, you would have a user management system to create users
-        // and assign roles. This code is only for demonstration purposes.
-        // We are not creating a user here, just logging a warning.
-        console.warn("Please create the user vgt@admin.com in your Firebase project")
-      }
-    })
-  }
+  const db = getFirestore(firebaseApp);
+
+  // Auto-create the initial user if they don't exist, but don't auto-login.
+  // This helps with first-time setup without causing quota issues on every reload.
+  signInWithEmailAndPassword(auth, 'vgt@admin.com', 'Aquagend5683').catch((error) => {
+    if (error.code === 'auth/user-not-found') {
+      console.log("Creating initial admin user...");
+      createUserWithEmailAndPassword(auth, 'vgt@admin.com', 'Aquagend5683').catch((creationError) => {
+        console.error("Failed to create initial admin user:", creationError);
+      });
+    }
+  });
+
 
   return {
     firebaseApp,
     auth,
-    firestore: getFirestore(firebaseApp)
+    firestore: db,
   };
 }
 

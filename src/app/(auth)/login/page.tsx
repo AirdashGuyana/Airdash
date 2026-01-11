@@ -62,19 +62,22 @@ export default function LoginPage() {
       // onAuthStateChanged in the provider will handle the redirect
     } catch (error) {
         const authError = error as AuthError;
-        // If the user does not exist, create a new user account.
-        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
+        if (authError.code === 'auth/user-not-found') {
+            // If the user does not exist, try creating a new user account.
             try {
                 await createUserWithEmailAndPassword(auth, values.email, values.password);
+                toast({
+                    title: 'Account Created',
+                    description: "Your account has been successfully created. You're now logged in.",
+                });
             } catch (creationError) {
                 const creationAuthError = creationError as AuthError;
                 console.error("User creation failed:", creationAuthError);
                 toast({
                     variant: 'destructive',
-                    title: 'Login Failed',
+                    title: 'Sign-up Failed',
                     description: `Could not create account: ${creationAuthError.message}`,
                 });
-                setIsLoading(false);
             }
         } else {
             console.error("Login failed:", authError);
@@ -83,8 +86,9 @@ export default function LoginPage() {
                 title: 'Login Failed',
                 description: authError.message || 'An unexpected error occurred.',
             });
-            setIsLoading(false);
         }
+    } finally {
+        setIsLoading(false);
     }
   }
 
@@ -136,7 +140,7 @@ export default function LoginPage() {
             />
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Sign In
+              Sign In or Sign Up
             </Button>
           </form>
         </Form>
