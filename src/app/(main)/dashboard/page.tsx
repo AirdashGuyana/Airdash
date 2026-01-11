@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -9,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Loader2, User, UserCheck, DollarSign, ArrowRight } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
-import { parse } from 'date-fns';
+import { format, parse } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
@@ -75,6 +76,25 @@ export default function DashboardPage() {
   }, [transactions, customers]);
   
   const isLoading = areCustomersLoading || areTransactionsLoading || areRecentTransactionsLoading;
+  
+  const formatDate = (dateStr: string) => {
+    try {
+      if (dateStr.includes('.')) {
+        const parsedDate = parse(dateStr, 'dd.MM.yyyy', new Date());
+        if (!isNaN(parsedDate.getTime())) {
+          return format(parsedDate, 'd MMMM yyyy');
+        }
+      }
+      // Fallback for other formats or invalid dates
+      const parsedDate = new Date(dateStr);
+       if (!isNaN(parsedDate.getTime())) {
+          return format(parsedDate, 'd MMMM yyyy');
+       }
+       return dateStr;
+    } catch {
+      return dateStr;
+    }
+  };
 
   if (isLoading) {
     return (
@@ -133,7 +153,7 @@ export default function DashboardPage() {
                         <div key={tx.id} className="flex items-center justify-between">
                             <div>
                                 <p className="font-medium">{tx.customerName}</p>
-                                <p className="text-sm text-muted-foreground">{tx.date}</p>
+                                <p className="text-sm text-muted-foreground">{formatDate(tx.date)}</p>
                             </div>
                             <div className="text-right">
                                 <p className="font-semibold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(tx.total)}</p>

@@ -5,7 +5,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Transaction } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { ArrowUpDown, MoreHorizontal, Image as ImageIcon } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, parse } from 'date-fns';
 import Image from 'next/image';
 import {
     Dialog,
@@ -102,13 +102,16 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
     cell: ({ row }) => {
         const dateStr = row.getValue('date') as string;
         try {
-            // Dates saved as 'May 28, 2024' can be parsed by new Date()
-            const date = new Date(dateStr);
+            let date: Date;
+            if (dateStr.includes('.')) {
+                date = parse(dateStr, 'dd.MM.yyyy', new Date());
+            } else {
+                date = new Date(dateStr);
+            }
             if(isNaN(date.getTime())) {
-                // If parsing fails, it might already be in 'dd.MM.yyyy' or another format
                  return <span>{dateStr}</span>;
             }
-            return <span>{format(date, 'dd.MM.yyyy')}</span>;
+            return <span>{format(date, 'd MMMM yyyy')}</span>;
         } catch {
             return <span>{dateStr}</span>;
         }
