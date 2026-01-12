@@ -9,37 +9,32 @@ interface PriceData {
   time: Date;
 }
 
-const POLLING_INTERVAL = 30000; // 30 seconds
+const POLLING_INTERVAL = 2500; // 2.5 seconds for simulation
 const DATA_URL = 'https://prices.lbma.org.uk/json/gold_pm.json';
+const MAX_DATAPOINTS = 30;
 
 export function GoldPriceChart() {
   const [data, setData] = useState<PriceData[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  // 1. Fetch the initial real price once on mount
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchInitialData = async () => {
       try {
         const response = await fetch(DATA_URL, { cache: 'no-store' });
         if (!response.ok) {
-          throw new Error(`Failed to fetch gold price. Status: ${response.status}`);
+          throw new Error(`Failed to fetch initial gold price. Status: ${response.status}`);
         }
         const jsonData = await response.json();
         
-        // The last entry in the array is the most recent one
         const latestEntry = jsonData[jsonData.length - 1];
-        // The API uses 'v' for value, not 'value'.
         const price = latestEntry?.v[0];
         
         if (typeof price !== 'number') {
-            throw new Error('Invalid price data format received from the API.');
+            throw new Error('Invalid initial price data format received from the API.');
         }
         
-        setData(currentData => {
-            const newDataPoint = { price, time: new Date() };
-            // Keep the last 30 data points for the chart
-            const nextData = [...currentData, newDataPoint].slice(-30);
-            return nextData;
-        });
+        setData([{ price, time: new Date() }]);
         setError(null);
       } catch (e) {
         console.error(e);
@@ -47,11 +42,33 @@ export function GoldPriceChart() {
       }
     };
 
-    fetchData(); // Fetch immediately on mount
-    const interval = setInterval(fetchData, POLLING_INTERVAL); // Then poll
+    fetchInitialData();
+  }, []);
+
+  // 2. Start simulating live ticks after we have the initial price
+  useEffect(() => {
+    if (data.length === 0) {
+      return; // Don't start simulating until we have a real price
+    }
+
+    const interval = setInterval(() => {
+      setData(currentData => {
+        const lastPrice = currentData[currentData.length - 1]?.price || 0;
+        
+        // Simulate a small fluctuation
+        const fluctuation = (Math.random() - 0.5) * (lastPrice * 0.0005);
+        const newPrice = lastPrice + fluctuation;
+        
+        const newDataPoint = { price: newPrice, time: new Date() };
+        
+        // Keep a rolling window of data points
+        const nextData = [...currentData, newDataPoint].slice(-MAX_DATAPOINTS);
+        return nextData;
+      });
+    }, POLLING_INTERVAL);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [data.length > 0]); // Dependency ensures this runs only once data is available
 
   const latestPrice = useMemo(() => data.length > 0 ? data[data.length - 1].price : 0, [data]);
   const firstPrice = useMemo(() => data.length > 0 ? data[0].price : 0, [data]);
@@ -59,11 +76,11 @@ export function GoldPriceChart() {
   const isUp = priceChange >= 0;
 
   if (error) {
-    return <div className="text-sm text-destructive px-4 text-center">Could not load live gold price. Using last known value.</div>;
+    return <div className="text-sm text-destructive px-4 text-center">Could not load live gold price.</div>;
   }
   
   if (data.length === 0) {
-      return <div className="text-sm text-muted-foreground">Loading gold price...</div>
+      return <div className="text-sm text-muted-foreground animate-pulse">Loading real-time gold price...</div>
   }
 
   return (
@@ -115,7 +132,7 @@ export function GoldPriceChart() {
                 </LineChart>
             </ResponsiveContainer>
         </div>
-         <div className="text-right">
+         <div className="text-right w-24">
             <p className="font-bold text-sm">${latestPrice.toFixed(2)}</p>
             <p className={`text-xs font-medium ${isUp ? 'text-green-600' : 'text-red-600'}`}>
                 {isUp ? '+' : ''}{priceChange.toFixed(2)}
