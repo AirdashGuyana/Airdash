@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Icons } from '@/components/icons';
 import { Separator } from '@/components/ui/separator';
+import { format, parseISO, isValid } from 'date-fns';
 
 export default function PrintReceiptPage() {
   const { transactionId } = useParams();
@@ -33,6 +34,28 @@ export default function PrintReceiptPage() {
   const { data: customer, isLoading: isCustomerLoading } = useDoc<Customer>(customerRef);
   
   const isLoading = isTransactionLoading || isCustomerLoading;
+
+    const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'N/A';
+    try {
+      // Handle 'dd.MM.yyyy' format
+      if (dateStr.includes('.')) {
+        const [day, month, year] = dateStr.split('.');
+        const parsedDate = new Date(`${year}-${month}-${day}`);
+        if (isValid(parsedDate)) {
+          return format(parsedDate, 'd MMMM yyyy');
+        }
+      }
+      // Handle ISO string or other standard date formats
+      const parsedDate = parseISO(dateStr);
+      if (isValid(parsedDate)) {
+        return format(parsedDate, 'd MMMM yyyy');
+      }
+      return dateStr; // Fallback to original string if parsing fails
+    } catch (e) {
+      return dateStr;
+    }
+  };
 
   if (isLoading) {
     return (
@@ -96,7 +119,7 @@ export default function PrintReceiptPage() {
                             <p className="text-muted-foreground">Transaction Receipt</p>
                         </div>
                         <div className="text-left sm:text-right">
-                            <p className="font-semibold">{transaction.date}</p>
+                            <p className="font-semibold">{formatDate(transaction.date)}</p>
                             <p className="text-sm text-muted-foreground">Transaction ID: {transaction.id}</p>
                         </div>
                     </div>
@@ -107,7 +130,7 @@ export default function PrintReceiptPage() {
                             <h3 className="font-semibold mb-2">Customer Details</h3>
                             <div className="text-sm text-muted-foreground space-y-1">
                                 <p className="font-medium text-foreground">{customer.name}</p>
-                                <p>{customer.address}</p>
+                                {customer.address && <p>{customer.address}</p>}
                                 <p>TIN: {customer.tin}</p>
                                 <p>{customer.idType}: {customer.idNumber}</p>
                             </div>
