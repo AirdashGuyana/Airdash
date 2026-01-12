@@ -355,9 +355,9 @@ export default function TransactionsPage() {
 
         // Add to print queue
         const queueRef = doc(firestore, 'queues', 'print_queue');
-        await updateDoc(queueRef, {
+        await setDoc(queueRef, {
             transactionIds: arrayUnion(transactionId)
-        });
+        }, { merge: true });
         
         logActivity({
           firestore,
