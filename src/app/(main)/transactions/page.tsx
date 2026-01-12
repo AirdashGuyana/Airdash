@@ -648,7 +648,7 @@ export default function TransactionsPage() {
                  )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                  <FormField
                   control={form.control}
                   name="amountDwt"
@@ -677,6 +677,19 @@ export default function TransactionsPage() {
                 />
                  <FormField
                   control={form.control}
+                  name="usRate"
+                  render={({ field }) => (
+                      <FormItem>
+                      <FormLabel>US Rate</FormLabel>
+                      <FormControl>
+                          <Input type="number" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                      </FormItem>
+                  )}
+                  />
+                 <FormField
+                  control={form.control}
                   name="total"
                   render={({ field }) => (
                     <FormItem>
@@ -694,26 +707,13 @@ export default function TransactionsPage() {
                 <AccordionItem value="item-1">
                     <AccordionTrigger>Tax Calculation</AccordionTrigger>
                     <AccordionContent>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4">
                             <FormField
                                 control={form.control}
                                 name="er"
                                 render={({ field }) => (
                                     <FormItem>
                                     <FormLabel>ER$</FormLabel>
-                                    <FormControl>
-                                        <Input type="number" placeholder="0.00" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                                />
-                             <FormField
-                                control={form.control}
-                                name="usRate"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>US Rate</FormLabel>
                                     <FormControl>
                                         <Input type="number" placeholder="0.00" {...field} />
                                     </FormControl>
