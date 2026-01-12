@@ -30,7 +30,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, Plus, PlusCircle, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion } from 'firebase/firestore';
+import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -375,7 +375,11 @@ export default function TransactionsPage() {
             return;
         }
 
-        const transactionData: { [key: string]: any } = {
+        const now = new Date();
+        const transactionId = `VGT-${format(now, 'yyyyMMdd-HHmmss')}`;
+
+        const transactionData: Transaction = {
+            id: transactionId,
             customerId: customerId,
             customerName: formattedName,
             address: existingCustomer?.address || values.address || '',
@@ -393,23 +397,17 @@ export default function TransactionsPage() {
             r: values.r,
             t: values.t,
             createdAt: serverTimestamp(),
-            receiptUrl: values.receiptUrl,
+            receiptUrl: values.receiptUrl || '',
         };
         
-        for (const key in transactionData) {
-            if (transactionData[key] === undefined) {
-                transactionData[key] = '';
-            }
-        }
-
-        const transactionDocRef = await addDoc(collection(firestore, 'transactions'), transactionData);
+        await setDoc(doc(firestore, 'transactions', transactionId), transactionData);
         
         logActivity({
           firestore,
           user,
           action: 'create',
           entityType: 'Transaction',
-          entityId: transactionDocRef.id,
+          entityId: transactionId,
           details: `Created transaction for ${formattedName} totaling $${values.total}`
         });
 
@@ -418,7 +416,7 @@ export default function TransactionsPage() {
           description: `Successfully added transaction for ${formattedName}.`,
           action: (
              <Button asChild variant="secondary" size="sm">
-                <Link href={`/transactions/${transactionDocRef.id}/print`}>
+                <Link href={`/transactions/${transactionId}/print`}>
                     <Printer className="mr-2 h-4 w-4" />
                     Print Receipt
                 </Link>

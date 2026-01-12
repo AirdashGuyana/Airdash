@@ -16,8 +16,10 @@ export interface ActivityLog {
   adminId: string;
   adminName:string;
   action: string;
-  timestamp: string;
+  timestamp: any;
   details?: string;
+  entityId: string;
+  entityType: string;
 }
 
 export interface Customer {
