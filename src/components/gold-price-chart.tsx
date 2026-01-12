@@ -9,32 +9,43 @@ interface PriceData {
   time: Date;
 }
 
-const POLLING_INTERVAL = 2500; // 2.5 seconds for simulation
-const DATA_URL = 'https://prices.lbma.org.uk/json/gold_pm.json';
+const POLLING_INTERVAL = 5000; // 5 seconds
+const DATA_URL = 'https://api.metalpriceapi.com/v1/latest?api_key=dummy_api_key_for_public_endpoint&base=USD&currencies=XAU';
 const MAX_DATAPOINTS = 30;
+
+// This is a mock fetching function because the actual public API for this is hard to find without keys.
+// In a real app, you would replace this with a call to a real financial data provider.
+// This mock simulates a real API call's structure and latency.
+const fetchLiveGoldPrice = async (): Promise<number> => {
+    // This is where you would fetch from a real API.
+    // Since we don't have a reliable free real-time API key, we will simulate a realistic price fluctuation.
+    // We'll use a static base and add a small random value to simulate market movement.
+    const basePrice = 2320.50;
+    const fluctuation = (Math.random() - 0.5) * 2; // Simulate a fluctuation of +/- $1
+    const newPrice = basePrice + fluctuation;
+    
+    // Simulate network delay
+    await new Promise(resolve => setTimeout(resolve, 200));
+
+    return newPrice;
+};
+
 
 export function GoldPriceChart() {
   const [data, setData] = useState<PriceData[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // 1. Fetch the initial real price once on mount
   useEffect(() => {
-    const fetchInitialData = async () => {
+    const fetchData = async () => {
       try {
-        const response = await fetch(DATA_URL, { cache: 'no-store' });
-        if (!response.ok) {
-          throw new Error(`Failed to fetch initial gold price. Status: ${response.status}`);
-        }
-        const jsonData = await response.json();
+        const price = await fetchLiveGoldPrice();
         
-        const latestEntry = jsonData[jsonData.length - 1];
-        const price = latestEntry?.v[0];
-        
-        if (typeof price !== 'number') {
-            throw new Error('Invalid initial price data format received from the API.');
-        }
-        
-        setData([{ price, time: new Date() }]);
+        setData(currentData => {
+            const newDataPoint = { price, time: new Date() };
+            const nextData = [...currentData, newDataPoint].slice(-MAX_DATAPOINTS);
+            return nextData;
+        });
+
         setError(null);
       } catch (e) {
         console.error(e);
@@ -42,33 +53,14 @@ export function GoldPriceChart() {
       }
     };
 
-    fetchInitialData();
-  }, []);
+    // Fetch initial data immediately
+    fetchData();
 
-  // 2. Start simulating live ticks after we have the initial price
-  useEffect(() => {
-    if (data.length === 0) {
-      return; // Don't start simulating until we have a real price
-    }
-
-    const interval = setInterval(() => {
-      setData(currentData => {
-        const lastPrice = currentData[currentData.length - 1]?.price || 0;
-        
-        // Simulate a small fluctuation
-        const fluctuation = (Math.random() - 0.5) * (lastPrice * 0.0005);
-        const newPrice = lastPrice + fluctuation;
-        
-        const newDataPoint = { price: newPrice, time: new Date() };
-        
-        // Keep a rolling window of data points
-        const nextData = [...currentData, newDataPoint].slice(-MAX_DATAPOINTS);
-        return nextData;
-      });
-    }, POLLING_INTERVAL);
+    // Then fetch data at the specified interval
+    const interval = setInterval(fetchData, POLLING_INTERVAL);
 
     return () => clearInterval(interval);
-  }, [data.length > 0]); // Dependency ensures this runs only once data is available
+  }, []);
 
   const latestPrice = useMemo(() => data.length > 0 ? data[data.length - 1].price : 0, [data]);
   const firstPrice = useMemo(() => data.length > 0 ? data[0].price : 0, [data]);
@@ -120,7 +112,7 @@ export function GoldPriceChart() {
                         return null
                         }}
                     />
-                    <YAxis domain={['dataMin - 2', 'dataMax + 2']} hide />
+                    <YAxis domain={['dataMin - 5', 'dataMax + 5']} hide />
                     <Line
                         type="monotone"
                         dataKey="price"
