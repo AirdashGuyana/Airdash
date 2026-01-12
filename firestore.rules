@@ -6,8 +6,9 @@
  * Data Structure: The data is organized into flat, top-level collections.
  *
  * Key Security Decisions:
- * - Authenticated Access: All create, read, update, and delete operations are permitted for any authenticated user.
+ * - Authenticated Access: Most create, update, and delete operations are permitted for any authenticated user.
  * - Login Access: Unauthenticated users are allowed to query the `users` collection for the sole purpose of matching a PIN to log in.
+ * - Company Profile: The company profile is publicly readable so the login page can display the company name and logo. Write access is restricted.
  * - Default Deny: Unspecified operations or paths are implicitly denied.
  */
 rules_version = '2';
@@ -83,10 +84,12 @@ service cloud.firestore {
     }
     
     /**
-     * @description Manages company profile data. Any signed-in user can manage the company profile.
+     * @description Manages company profile data. This is publicly readable for the login page,
+     * but only signed-in users can modify it.
      */
     match /company_profile/{profileId} {
-      allow read, write: if isSignedIn();
+      allow read: if true;
+      allow write: if isSignedIn();
     }
 
     /**
