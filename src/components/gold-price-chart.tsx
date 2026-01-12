@@ -27,7 +27,8 @@ export function GoldPriceChart() {
         
         // The last entry in the array is the most recent one
         const latestEntry = jsonData[jsonData.length - 1];
-        const price = latestEntry?.value;
+        // The API uses 'v' for value, not 'value'.
+        const price = latestEntry?.v[0];
         
         if (typeof price !== 'number') {
             throw new Error('Invalid price data format received from the API.');
@@ -91,7 +92,7 @@ export function GoldPriceChart() {
                                     Price (USD)
                                     </span>
                                     <span className="font-bold text-muted-foreground">
-                                    ${payload[0].value.toFixed(2)}
+                                    ${payload[0].value?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>
                                 </div>
                                 </div>
