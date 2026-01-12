@@ -294,6 +294,29 @@
         "id",
         "name"
       ]
+    },
+    "Queue": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Queue",
+      "type": "object",
+      "description": "A singleton document to hold a list of transaction IDs awaiting printing.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The singleton identifier for the queue (e.g., 'print_queue')."
+        },
+        "transactionIds": {
+          "type": "array",
+          "description": "A list of transaction IDs that are pending printing.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "transactionIds"
+      ]
     }
   },
   "auth": {
@@ -396,6 +419,22 @@
             {
               "name": "profileId",
               "description": "The singleton identifier for the company profile (e.g., 'main')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/queues/{queueId}",
+        "definition": {
+          "entityName": "Queue",
+          "schema": {
+            "$ref": "#/backend/entities/Queue"
+          },
+          "description": "Stores lists of IDs for processing, e.g., a print queue.",
+          "params": [
+            {
+              "name": "queueId",
+              "description": "The identifier for a specific queue (e.g., 'print_queue')."
             }
           ]
         }

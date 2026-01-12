@@ -75,3 +75,8 @@ export interface CompanyProfile {
   phone: string;
   logoUrl: string;
 }
+
+export interface Queue {
+  id: string;
+  transactionIds: string[];
+}

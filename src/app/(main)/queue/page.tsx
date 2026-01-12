@@ -1,11 +1,11 @@
 
 'use client';
 
-import { Transaction } from '@/lib/types';
+import { Transaction, Queue } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, where, orderBy, updateDoc, doc } from 'firebase/firestore';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { doc, updateDoc, arrayRemove } from 'firebase/firestore';
 import { Loader2, Printer, CheckCircle } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -13,16 +13,35 @@ import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
+import { useEffect, useState } from 'react';
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
-function QueueItem({ transaction }: { transaction: Transaction }) {
+function QueueItem({ transactionId }: { transactionId: string }) {
     const firestore = useFirestore();
     const { toast } = useToast();
     const { user } = useUser();
 
-    const markAsPrinted = async () => {
+    const transactionRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return doc(firestore, 'transactions', transactionId);
+    }, [firestore, transactionId]);
+
+    const { data: transaction, isLoading } = useDoc<Transaction>(transactionRef);
+
+    const removeFromQueue = async () => {
         if (!firestore) return;
+        const queueRef = doc(firestore, 'queues', 'print_queue');
+        await updateDoc(queueRef, {
+            transactionIds: arrayRemove(transactionId)
+        });
+    }
+
+    const markAsPrinted = async () => {
+        if (!firestore || !transaction) return;
+        
+        await removeFromQueue();
+
         const txRef = doc(firestore, 'transactions', transaction.id);
         try {
             await updateDoc(txRef, { isPrinted: true });
@@ -44,14 +63,32 @@ function QueueItem({ transaction }: { transaction: Transaction }) {
             toast({
                 variant: 'destructive',
                 title: "Error",
-                description: "Could not update transaction.",
+                description: "Could not update transaction status.",
             });
         }
     };
     
+    if (isLoading) {
+        return (
+            <Card>
+                <CardHeader><div className="h-5 w-3/4 rounded-md bg-muted animate-pulse" /></CardHeader>
+                <CardContent className="space-y-3"><div className="h-12 w-full rounded-md bg-muted animate-pulse" /></CardContent>
+                <CardFooter className="flex gap-2">
+                    <div className="h-10 w-full rounded-md bg-muted animate-pulse" />
+                    <div className="h-10 w-full rounded-md bg-muted animate-pulse" />
+                </CardFooter>
+            </Card>
+        )
+    }
+
+    if (!transaction) {
+        return null; // Or some placeholder for a transaction that couldn't be fetched
+    }
+    
     const transactionDate = transaction.createdAt?.seconds 
         ? format(new Date(transaction.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a')
         : (isValid(new Date(transaction.date)) ? format(new Date(transaction.date), 'd MMM yyyy') : transaction.date);
+
 
     return (
         <Card className="flex flex-col">
@@ -94,16 +131,12 @@ function QueueItem({ transaction }: { transaction: Transaction }) {
 export default function QueuePage() {
   const firestore = useFirestore();
 
-  const transactionsQuery = useMemoFirebase(() => {
+  const queueRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(
-        collection(firestore, 'transactions'), 
-        where('isPrinted', '==', false), 
-        orderBy('createdAt', 'desc')
-    );
+    return doc(firestore, 'queues', 'print_queue');
   }, [firestore]);
 
-  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: queue, isLoading } = useDoc<Queue>(queueRef);
 
   return (
      <div className="space-y-6">
@@ -119,10 +152,10 @@ export default function QueuePage() {
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
         ) : (
-            transactions && transactions.length > 0 ? (
+            queue && queue.transactionIds && queue.transactionIds.length > 0 ? (
                  <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {transactions.map(tx => (
-                        <QueueItem key={tx.id} transaction={tx} />
+                    {queue.transactionIds.map(txId => (
+                        <QueueItem key={txId} transactionId={txId} />
                     ))}
                 </div>
             ) : (

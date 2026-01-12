@@ -1,3 +1,4 @@
+
 /**
  * Core Philosophy: This ruleset allows any authenticated user to perform all actions.
  * It is designed for an internal CMS where all users are trusted.
@@ -85,6 +86,13 @@ service cloud.firestore {
      * @description Manages company profile data. Any signed-in user can manage the company profile.
      */
     match /company_profile/{profileId} {
+      allow read, write: if isSignedIn();
+    }
+
+    /**
+     * @description Manages job queues, such as a print queue.
+     */
+    match /queues/{queueId} {
       allow read, write: if isSignedIn();
     }
   }

@@ -4,7 +4,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, arrayRemove } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,8 +41,12 @@ export default function PrintReceiptPage() {
   useEffect(() => {
       if (transaction && transaction.isPrinted === false && transactionRef) {
           updateDoc(transactionRef, { isPrinted: true });
+          const queueRef = doc(firestore, 'queues', 'print_queue');
+          updateDoc(queueRef, {
+            transactionIds: arrayRemove(transaction.id)
+          });
       }
-  }, [transaction, transactionRef]);
+  }, [transaction, transactionRef, firestore]);
 
   const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
 
