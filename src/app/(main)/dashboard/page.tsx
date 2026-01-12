@@ -39,8 +39,8 @@ export default function DashboardPage() {
   const { data: recentTransactions, isLoading: areRecentTransactionsLoading } = useCollection<Transaction>(recentTransactionsQuery);
 
 
-  const { topCustomers, totalMonthlySales, monthlyChartData } = useMemo(() => {
-    if (!transactions || !customers) return { topCustomers: [], totalMonthlySales: 0, monthlyChartData: [] };
+  const { topCustomers, totalMonthlySales, monthlyChartData, totalMonthlyTransactions } = useMemo(() => {
+    if (!transactions || !customers) return { topCustomers: [], totalMonthlySales: 0, monthlyChartData: [], totalMonthlyTransactions: 0 };
     
     const customerTotals: { [customerId: string]: number } = {};
     const monthlyData: { [month: string]: { sales: number; transactions: number } } = {};
@@ -98,6 +98,7 @@ export default function DashboardPage() {
         topCustomers: filteredTopCustomers, 
         totalMonthlySales: monthlyData[currentMonthKey]?.sales || 0,
         monthlyChartData: formattedChartData,
+        totalMonthlyTransactions: monthlyData[currentMonthKey]?.transactions || 0,
     };
 
   }, [transactions, customers]);
@@ -144,7 +145,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Dashboard</h1>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
              <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Total Monthly Sales</CardTitle>
@@ -155,6 +156,16 @@ export default function DashboardPage() {
                         {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(totalMonthlySales)}
                     </div>
                     <p className="text-xs text-muted-foreground">Total sales for the current month</p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Monthly Transactions</CardTitle>
+                    <Receipt className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{totalMonthlyTransactions}</div>
+                     <p className="text-xs text-muted-foreground">Total transactions this month</p>
                 </CardContent>
             </Card>
              <Card>
@@ -262,5 +273,7 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
