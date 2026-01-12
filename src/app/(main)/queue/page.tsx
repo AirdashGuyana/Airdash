@@ -19,8 +19,6 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { styl
 
 function QueueItem({ transactionId }: { transactionId: string }) {
     const firestore = useFirestore();
-    const { toast } = useToast();
-    const { user } = useUser();
 
     const transactionRef = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -29,52 +27,12 @@ function QueueItem({ transactionId }: { transactionId: string }) {
 
     const { data: transaction, isLoading } = useDoc<Transaction>(transactionRef);
 
-    const removeFromQueue = async () => {
-        if (!firestore) return;
-        const queueRef = doc(firestore, 'queues', 'print_queue');
-        await updateDoc(queueRef, {
-            transactionIds: arrayRemove(transactionId)
-        });
-    }
-
-    const markAsPrinted = async () => {
-        if (!firestore || !transaction) return;
-        
-        await removeFromQueue();
-
-        const txRef = doc(firestore, 'transactions', transaction.id);
-        try {
-            await updateDoc(txRef, { isPrinted: true });
-
-            logActivity({
-              firestore,
-              user,
-              action: 'update',
-              entityType: 'Transaction',
-              entityId: transaction.id,
-              details: `Marked transaction for ${transaction.customerName} as printed from queue.`
-            });
-
-            toast({
-                title: "Transaction Updated",
-                description: "Marked as printed and removed from queue.",
-            });
-        } catch (error) {
-            toast({
-                variant: 'destructive',
-                title: "Error",
-                description: "Could not update transaction status.",
-            });
-        }
-    };
-    
     if (isLoading) {
         return (
             <Card>
                 <CardHeader><div className="h-5 w-3/4 rounded-md bg-muted animate-pulse" /></CardHeader>
                 <CardContent className="space-y-3"><div className="h-12 w-full rounded-md bg-muted animate-pulse" /></CardContent>
                 <CardFooter className="flex gap-2">
-                    <div className="h-10 w-full rounded-md bg-muted animate-pulse" />
                     <div className="h-10 w-full rounded-md bg-muted animate-pulse" />
                 </CardFooter>
             </Card>
@@ -112,15 +70,11 @@ function QueueItem({ transactionId }: { transactionId: string }) {
                 </div>
             </CardContent>
             <CardFooter className="flex gap-2">
-                 <Button asChild size="sm" className="w-full">
+                 <Button asChild size="sm" className="w-full" target="_blank">
                     <Link href={`/transactions/${transaction.id}/print`}>
                         <Printer className="mr-2 h-4 w-4" />
                         Print
                     </Link>
-                </Button>
-                 <Button variant="outline" size="sm" className="w-full" onClick={markAsPrinted}>
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    Mark Printed
                 </Button>
             </CardFooter>
         </Card>

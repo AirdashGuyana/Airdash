@@ -4,21 +4,26 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { doc, updateDoc, arrayRemove } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction, CompanyProfile } from '@/lib/types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { format, isValid } from 'date-fns';
 import Image from 'next/image';
+import { useEffect } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
 
 export default function PrintReceiptPage() {
   const { transactionId } = useParams();
   const firestore = useFirestore();
   const router = useRouter();
+  const { user } = useUser();
+  const { toast } = useToast();
 
   const transactionRef = useMemoFirebase(() => {
     if (!firestore || !transactionId) return null;
@@ -37,13 +42,47 @@ export default function PrintReceiptPage() {
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
+  useEffect(() => {
+    if (transaction && firestore && user) {
+        // Only run this logic if the transaction is not already marked as printed
+        if (transaction.isPrinted === false) {
+            const queueRef = doc(firestore, 'queues', 'print_queue');
+            const txRef = doc(firestore, 'transactions', transaction.id);
+
+            // Using Promises to run updates in parallel
+            Promise.all([
+                updateDoc(queueRef, { transactionIds: arrayRemove(transaction.id) }),
+                updateDoc(txRef, { isPrinted: true })
+            ]).then(() => {
+                logActivity({
+                  firestore,
+                  user,
+                  action: 'update',
+                  entityType: 'Transaction',
+                  entityId: transaction.id,
+                  details: `Printed receipt for ${transaction.customerName} and removed from queue.`
+                });
+                toast({
+                    title: "Queue Updated",
+                    description: "Transaction removed from the print queue.",
+                });
+            }).catch((error) => {
+                console.error("Failed to update print status or queue:", error);
+                toast({
+                    variant: 'destructive',
+                    title: "Error",
+                    description: "Could not remove transaction from queue.",
+                });
+            });
+        }
+    }
+  }, [transaction, firestore, user, toast]);
 
   const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
 
     const formatDate = (dateStr: string) => {
     if (!dateStr) return 'N/A';
     try {
-      // Handle 'dd.MM.yyyy' format
       if (dateStr.includes('.')) {
         const [day, month, year] = dateStr.split('.');
         const parsedDate = new Date(`${year}-${month}-${day}`);
@@ -51,12 +90,11 @@ export default function PrintReceiptPage() {
           return format(parsedDate, 'd MMMM yyyy');
         }
       }
-      // Handle ISO string or other standard date formats
       const parsedDate = new Date(dateStr);
       if (isValid(parsedDate)) {
         return format(parsedDate, 'd MMMM yyyy');
       }
-      return dateStr; // Fallback to original string if parsing fails
+      return dateStr;
     } catch (e) {
       return dateStr;
     }
@@ -74,7 +112,7 @@ export default function PrintReceiptPage() {
     return (
       <div className="flex h-screen items-center justify-center p-4">
         <Card>
-            <CardHeader><CardTitle>Not Found</CardTitle></CardHeader>
+            <CardHeader><h1 className="text-xl font-semibold">Not Found</h1></CardHeader>
             <CardContent><p>The transaction or customer could not be found.</p></CardContent>
         </Card>
       </div>
