@@ -28,20 +28,17 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRef, useState, useEffect } from 'react';
-import { Camera, Loader2, Save, ArrowLeft, PlusCircle, X } from 'lucide-react';
+import { Loader2, Save, ArrowLeft, PlusCircle, X, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { logActivity } from '@/lib/activity-log';
 
 const customerFormSchema = z.object({
@@ -63,13 +60,11 @@ export default function EditCustomerPage() {
   const { user } = useUser();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
-  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [newSdNumber, setNewSdNumber] = useState('');
   
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const customerRef = useMemoFirebase(() => {
     if (!firestore || !customerId) return null;
@@ -101,75 +96,42 @@ export default function EditCustomerPage() {
         idImageUrl: customer.idImageUrl,
       });
       if (customer.idImageUrl) {
-        setCapturedImage(customer.idImageUrl);
+        setImagePreview(customer.idImageUrl);
       }
     }
   }, [customer, form]);
 
-  useEffect(() => {
-    if (isCameraOpen) {
-      const getCameraPermission = async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          setHasCameraPermission(false);
-          toast({ variant: 'destructive', title: 'Error', description: 'Camera not supported on this device.' });
-          return;
-        }
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
-          setHasCameraPermission(true);
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        } catch (error) {
-          console.error('Error accessing camera:', error);
-          setHasCameraPermission(false);
-          toast({ variant: 'destructive', title: 'Camera Access Denied', description: 'Please enable camera permissions.' });
-        }
-      };
-      getCameraPermission();
-    } else {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-        videoRef.current.srcObject = null;
-      }
-    }
-  }, [isCameraOpen, toast]);
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-    const handleCapture = () => {
-        if (videoRef.current && canvasRef.current) {
-            const video = videoRef.current;
-            const canvas = canvasRef.current;
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            const context = canvas.getContext('2d');
-            if (context) {
-                context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-                canvas.toBlob(async (blob) => {
-                    if (!blob) {
-                        toast({ variant: 'destructive', title: 'Error', description: 'Failed to capture image.' });
-                        return;
-                    }
-                    setIsSubmitting(true);
-                    try {
-                        const formData = new FormData();
-                        formData.append('file', blob, 'id-image.jpg');
-                        const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
-                        if (!response.ok) throw new Error('Failed to upload.');
-                        const { publicUrl } = await response.json();
-                        setCapturedImage(publicUrl);
-                        form.setValue('idImageUrl', publicUrl);
-                        toast({ title: 'Success', description: 'ID image uploaded.' });
-                    } catch (error) {
-                        toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-                    } finally {
-                        setIsSubmitting(false);
-                        setIsCameraOpen(false);
-                    }
-                }, 'image/jpeg', 0.9);
-            }
-        }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result as string);
     };
+    reader.readAsDataURL(file);
+
+    handleUpload(file);
+  };
+  
+  const handleUpload = async (file: File) => {
+    setIsUploading(true);
+    try {
+        const formData = new FormData();
+        formData.append('file', file, 'id-image.jpg');
+        const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
+        if (!response.ok) throw new Error('Failed to upload.');
+        const { publicUrl } = await response.json();
+        setImagePreview(publicUrl);
+        form.setValue('idImageUrl', publicUrl);
+        toast({ title: 'Success', description: 'ID image uploaded.' });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+        setImagePreview(customer?.idImageUrl || null); // Revert on failure
+    } finally {
+        setIsUploading(false);
+    }
+  };
   
   const handleAddSdNumber = async () => {
     if (!newSdNumber.trim() || !customerRef) return;
@@ -320,8 +282,8 @@ export default function EditCustomerPage() {
             </div>
             <div className="flex w-full md:w-auto justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
-              <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              <Button type="submit" disabled={isSubmitting || isUploading}>
+                  {(isSubmitting || isUploading) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                   Save Changes
               </Button>
             </div>
@@ -450,41 +412,23 @@ export default function EditCustomerPage() {
                     <CardHeader><CardTitle>ID Image</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
                         <div className="relative aspect-[3/4] w-full max-w-xs mx-auto rounded-lg border bg-muted flex items-center justify-center">
-                            {capturedImage ? (
-                                <Image src={capturedImage} alt="ID preview" fill className="rounded-md object-cover" />
+                            {imagePreview ? (
+                                <Image src={imagePreview} alt="ID preview" fill className="rounded-md object-cover" />
                             ) : (
                                 <span className="text-sm text-muted-foreground">No Image</span>
                             )}
                         </div>
-                        <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
-                           <DialogTrigger asChild>
-                             <Button type="button" variant="outline" className="w-full">
-                               <Camera className="mr-2 h-4 w-4" />
-                               {capturedImage ? 'Retake ID Image' : 'Attach ID Image'}
-                             </Button>
-                           </DialogTrigger>
-                           <DialogContent className="max-w-md w-full">
-                             <DialogHeader><DialogTitle>Capture ID Image</DialogTitle></DialogHeader>
-                             <div className="relative w-full aspect-[3/4] overflow-hidden rounded-md bg-muted">
-                               <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-                               <canvas ref={canvasRef} className="hidden" />
-                                {hasCameraPermission === false && (
-                                   <div className="absolute inset-0 flex items-center justify-center p-4">
-                                    <Alert variant="destructive">
-                                        <AlertTitle>Camera Access Denied</AlertTitle>
-                                        <AlertDescription>Please enable camera permissions in your browser settings.</AlertDescription>
-                                    </Alert>
-                                   </div>
-                               )}
-                             </div>
-                             <DialogFooter>
-                               <Button onClick={handleCapture} disabled={!hasCameraPermission || isSubmitting} className="w-full">
-                                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                                 Capture & Upload
-                               </Button>
-                             </DialogFooter>
-                           </DialogContent>
-                         </Dialog>
+                        <Input 
+                            type="file" 
+                            ref={fileInputRef} 
+                            onChange={handleFileSelect} 
+                            className="hidden" 
+                            accept="image/png, image/jpeg"
+                        />
+                         <Button type="button" variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                            {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                           {imagePreview ? 'Change ID Image' : 'Upload ID Image'}
+                         </Button>
                     </CardContent>
                 </Card>
             </div>
