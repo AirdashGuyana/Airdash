@@ -22,6 +22,8 @@ import { doc } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import Link from 'next/link';
 import { GoldPriceChart } from './gold-price-chart';
+import { GydUsdRate } from './gyd-usd-rate';
+import { Separator } from './ui/separator';
 
 export function AppHeader() {
   const auth = useAuth();
@@ -67,8 +69,14 @@ export function AppHeader() {
             </SheetContent>
         </Sheet>
       
-      <div className="w-full flex-1 flex items-center justify-center">
-        {pathname === '/transactions' && <GoldPriceChart />}
+      <div className="w-full flex-1 flex items-center justify-center gap-4">
+        {pathname === '/transactions' && (
+          <>
+            <GoldPriceChart />
+            <Separator orientation="vertical" className="h-8" />
+            <GydUsdRate />
+          </>
+        )}
       </div>
 
       <DropdownMenu>
