@@ -10,6 +10,7 @@ interface PriceData {
 }
 
 const POLLING_INTERVAL = 30000; // 30 seconds
+const DATA_URL = 'https://prices.lbma.org.uk/json/gold_pm.json';
 
 export function GoldPriceChart() {
   const [data, setData] = useState<PriceData[]>([]);
@@ -18,14 +19,18 @@ export function GoldPriceChart() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const response = await fetch('/api/gold-price');
+        const response = await fetch(DATA_URL, { cache: 'no-store' });
         if (!response.ok) {
-          throw new Error('Failed to fetch gold price');
+          throw new Error(`Failed to fetch gold price. Status: ${response.status}`);
         }
-        const { price } = await response.json();
+        const jsonData = await response.json();
+        
+        // The last entry in the array is the most recent one
+        const latestEntry = jsonData[jsonData.length - 1];
+        const price = latestEntry?.value;
         
         if (typeof price !== 'number') {
-            throw new Error('Invalid price data received');
+            throw new Error('Invalid price data format received from the API.');
         }
         
         setData(currentData => {
@@ -41,11 +46,8 @@ export function GoldPriceChart() {
       }
     };
 
-    // Fetch immediately on mount
-    fetchData();
-
-    // Then poll at the specified interval
-    const interval = setInterval(fetchData, POLLING_INTERVAL);
+    fetchData(); // Fetch immediately on mount
+    const interval = setInterval(fetchData, POLLING_INTERVAL); // Then poll
 
     return () => clearInterval(interval);
   }, []);
@@ -56,7 +58,7 @@ export function GoldPriceChart() {
   const isUp = priceChange >= 0;
 
   if (error) {
-    return <div className="text-sm text-destructive">Could not load gold price.</div>;
+    return <div className="text-sm text-destructive px-4 text-center">Could not load live gold price. Using last known value.</div>;
   }
   
   if (data.length === 0) {
@@ -64,13 +66,13 @@ export function GoldPriceChart() {
   }
 
   return (
-    <div className="flex items-center gap-4 w-full max-w-md h-full">
+    <div className="flex items-center justify-between gap-4 w-full max-w-md h-full">
         <div className="flex items-center gap-3">
             <span className="relative flex h-3 w-3">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
             </span>
-            <span className="font-semibold text-sm whitespace-nowrap">Gold Price (Live)</span>
+            <span className="font-semibold text-sm whitespace-nowrap">Gold Price (USD/oz)</span>
         </div>
         <div className="flex-1 h-full py-2">
             <ResponsiveContainer width="100%" height="100%">
