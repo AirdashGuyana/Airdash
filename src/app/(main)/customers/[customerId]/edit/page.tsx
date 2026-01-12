@@ -44,7 +44,8 @@ import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 import { Separator } from '@/components/ui/separator';
 
 const customerFormSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  firstName: z.string().min(1, { message: 'First name is required.' }),
+  lastName: z.string().min(1, { message: 'Last name is required.' }),
   address: z.string().min(1, { message: 'Address is required.' }),
   phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
@@ -83,7 +84,8 @@ export default function EditCustomerPage() {
   const form = useForm<CustomerFormData>({
     resolver: zodResolver(customerFormSchema),
     defaultValues: {
-      name: '',
+      firstName: '',
+      lastName: '',
       address: '',
       phoneNumber: '',
       idType: 'ID',
@@ -97,7 +99,8 @@ export default function EditCustomerPage() {
   useEffect(() => {
     if (customer) {
       form.reset({
-        name: customer.name,
+        firstName: customer.firstName,
+        lastName: customer.lastName,
         address: customer.address,
         phoneNumber: customer.phoneNumber || '',
         idType: customer.idType,
@@ -179,7 +182,7 @@ export default function EditCustomerPage() {
         action: 'update',
         entityType: 'Customer',
         entityId: customerId as string,
-        details: `Added SD number ${newSdNumber.trim()} to ${customer?.name}`
+        details: `Added SD number ${newSdNumber.trim()} to ${customer?.firstName} ${customer?.lastName}`
       });
       
       toast({ title: 'SD Number Added', description: `Successfully added ${newSdNumber}.` });
@@ -206,7 +209,7 @@ export default function EditCustomerPage() {
         action: 'update',
         entityType: 'Customer',
         entityId: customerId as string,
-        details: `Removed SD number ${sdToRemove} from ${customer?.name}`
+        details: `Removed SD number ${sdToRemove} from ${customer?.firstName} ${customer?.lastName}`
       });
 
       toast({ title: 'SD Number Removed', description: `Successfully removed ${sdToRemove}.` });
@@ -218,11 +221,6 @@ export default function EditCustomerPage() {
     }
   };
 
-  const capitalizeWords = (str: string) => {
-    if (!str) return '';
-    return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
-  };
-
   async function onSubmit(values: CustomerFormData) {
     if (!firestore || !customerRef) {
       toast({ variant: 'destructive', title: 'Error', description: 'Firestore is not available.' });
@@ -230,10 +228,8 @@ export default function EditCustomerPage() {
     }
     setIsSubmitting(true);
     try {
-        const formattedName = capitalizeWords(values.name);
-        const updatedData: Partial<Omit<Customer, 'sdNumbers' | 'id'>> = {
+        const updatedData: Partial<Omit<Customer, 'sdNumbers' | 'id' | 'accountNumber'>> = {
             ...values,
-            name: formattedName,
             updatedAt: serverTimestamp(),
         };
         
@@ -248,10 +244,10 @@ export default function EditCustomerPage() {
           action: 'update',
           entityType: 'Customer',
           entityId: customerId as string,
-          details: `Updated details for customer: ${formattedName}`
+          details: `Updated details for customer: ${values.firstName} ${values.lastName}`
         });
 
-        toast({ title: 'Customer Updated', description: `Successfully updated ${formattedName}.` });
+        toast({ title: 'Customer Updated', description: `Successfully updated ${values.firstName} ${values.lastName}.` });
         router.push(`/customers/${customerId}`);
     } catch (error) {
         console.error("Failed to update customer:", error);
@@ -299,6 +295,7 @@ export default function EditCustomerPage() {
   }
 
   const isUploading = isUploadingFront || isUploadingBack;
+  const fullName = `${customer.firstName} ${customer.lastName}`;
 
   return (
     <Form {...form}>
@@ -312,7 +309,7 @@ export default function EditCustomerPage() {
               </Button>
               <div>
                   <h1 className="text-2xl font-semibold md:text-3xl">Edit Customer</h1>
-                  <p className="text-muted-foreground">{customer.name}</p>
+                  <p className="text-muted-foreground">{fullName}</p>
               </div>
             </div>
             <div className="flex w-full md:w-auto justify-end gap-2">
@@ -331,12 +328,25 @@ export default function EditCustomerPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <FormField
                           control={form.control}
-                          name="name"
+                          name="firstName"
                           render={({ field }) => (
                           <FormItem>
-                              <FormLabel>Name</FormLabel>
+                              <FormLabel>First Name</FormLabel>
                               <FormControl>
-                              <Input placeholder="John Doe" {...field} />
+                              <Input placeholder="John" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                          </FormItem>
+                          )}
+                      />
+                       <FormField
+                          control={form.control}
+                          name="lastName"
+                          render={({ field }) => (
+                          <FormItem>
+                              <FormLabel>Last Name</FormLabel>
+                              <FormControl>
+                              <Input placeholder="Doe" {...field} />
                               </FormControl>
                               <FormMessage />
                           </FormItem>
@@ -461,7 +471,7 @@ export default function EditCustomerPage() {
                 <Card>
                     <CardHeader><CardTitle>ID Image (Front)</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="relative aspect-video w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
+                        <div className="relative aspect-[16/9] w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
                             {imagePreviewFront ? (
                                 <Image src={imagePreviewFront} alt="ID front preview" fill className="rounded-md object-cover" />
                             ) : (
@@ -487,7 +497,7 @@ export default function EditCustomerPage() {
                 <Card>
                     <CardHeader><CardTitle>ID Image (Back)</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="relative aspect-video w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
+                        <div className="relative aspect-[16/9] w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
                             {imagePreviewBack ? (
                                 <Image src={imagePreviewBack} alt="ID back preview" fill className="rounded-md object-cover" />
                             ) : (

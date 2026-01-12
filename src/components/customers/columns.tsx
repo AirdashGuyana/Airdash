@@ -93,6 +93,10 @@ const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: stri
 
 
 export const columns: ColumnDef<Customer>[] = [
+    {
+    accessorKey: 'accountNumber',
+    header: 'Account #',
+  },
   {
     accessorKey: 'name',
     header: ({ column }) => {
@@ -110,7 +114,7 @@ export const columns: ColumnDef<Customer>[] = [
       const customer = row.original;
       return (
         <Link href={`/customers/${customer.id}`} className="hover:underline font-medium text-primary">
-          {customer.name}
+          {`${customer.firstName} ${customer.lastName}`}
         </Link>
       )
     }
@@ -165,7 +169,7 @@ export const columns: ColumnDef<Customer>[] = [
                   Edit customer
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
+                <DeleteCustomerMenuItem customerId={customer.id} customerName={`${customer.firstName} ${customer.lastName}`} />
             </DropdownMenuContent>
             </DropdownMenu>
         </div>

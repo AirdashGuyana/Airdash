@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -9,6 +10,10 @@ import Link from 'next/link';
 type CustomerWithTotal = Customer & { monthlyTotal: number };
 
 export const customerColumns: ColumnDef<CustomerWithTotal>[] = [
+    {
+    accessorKey: 'accountNumber',
+    header: 'Account #',
+  },
   {
     accessorKey: 'name',
     header: ({ column }) => {
@@ -26,7 +31,7 @@ export const customerColumns: ColumnDef<CustomerWithTotal>[] = [
       const customer = row.original;
       return (
         <Link href={`/customers/${customer.id}`} className="hover:underline font-medium">
-          {customer.name}
+          {row.getValue('name')}
         </Link>
       )
     }

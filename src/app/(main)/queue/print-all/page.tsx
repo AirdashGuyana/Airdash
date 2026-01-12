@@ -39,6 +39,8 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
         }
     };
     
+    const fullName = `${customer.firstName} ${customer.lastName}`;
+
     return (
         <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
             <CardHeader className="bg-primary/5 print:bg-transparent">
@@ -65,7 +67,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                         <div>
                         <h3 className="font-semibold mb-2">Customer Details</h3>
                         <div className="text-sm text-muted-foreground space-y-1">
-                            <p className="font-medium text-foreground">{customer.name}</p>
+                            <p className="font-medium text-foreground">{fullName}</p>
                             {customer.address && <p>{customer.address}</p>}
                             {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
                             <p>TIN: {customer.tin}</p>
@@ -187,7 +189,6 @@ export default function PrintAllReceiptsPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { user } = useUser();
-  const { toast } = useToast();
   
   const [transactionIds, setTransactionIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -227,7 +228,6 @@ export default function PrintAllReceiptsPage() {
           setIsLoading(false);
         }).catch(error => {
           console.error("Failed to clear queue:", error);
-          toast({ variant: 'destructive', title: 'Error', description: 'Could not clear the print queue.' });
           setIsClearing(false);
           setIsLoading(false);
         });
@@ -236,7 +236,7 @@ export default function PrintAllReceiptsPage() {
         setIsLoading(false);
       }
     }
-  }, [isQueueLoading, queue, firestore, user, toast, queueRef]);
+  }, [isQueueLoading, queue, firestore, user, queueRef]);
 
   if (isLoading) {
     return (

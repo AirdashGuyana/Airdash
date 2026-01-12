@@ -49,6 +49,7 @@ export default function PrintCustomerProfilePage() {
       </div>
     );
   }
+  const fullName = `${customer.firstName} ${customer.lastName}`;
 
   return (
     <div className="bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
@@ -82,27 +83,27 @@ export default function PrintCustomerProfilePage() {
             
             <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none">
                 <CardHeader className="text-center space-y-4 pt-10">
-                   <h1 className="text-3xl font-bold">{customer.name}</h1>
+                   <h1 className="text-3xl font-bold">{fullName}</h1>
                    <p className="text-muted-foreground">Customer Portfolio</p>
                 </CardHeader>
                 <CardContent className="p-6 sm:p-8 space-y-8">
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                          <div className="md:col-span-1 space-y-4">
                             {customer.idImageUrlFront ? (
-                                <div className="relative aspect-video w-full rounded-lg border shadow-md overflow-hidden">
+                                <div className="relative aspect-[16/9] w-full rounded-lg border shadow-md overflow-hidden">
                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill objectFit="cover" />
                                 </div>
                             ) : (
-                                <div className="aspect-video w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                <div className="aspect-[16/9] w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
                                     <span>No ID Image (Front)</span>
                                 </div>
                             )}
                              {customer.idImageUrlBack ? (
-                                <div className="relative aspect-video w-full rounded-lg border shadow-md overflow-hidden">
+                                <div className="relative aspect-[16/9] w-full rounded-lg border shadow-md overflow-hidden">
                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill objectFit="cover" />
                                 </div>
                             ) : (
-                                <div className="aspect-video w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                <div className="aspect-[16/9] w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
                                     <span>No ID Image (Back)</span>
                                 </div>
                             )}
@@ -113,6 +114,10 @@ export default function PrintCustomerProfilePage() {
                                     <CardTitle className="text-lg">Contact & Address</CardTitle>
                                 </CardHeader>
                                 <CardContent className="text-sm space-y-4">
+                                     <div className="grid gap-1">
+                                        <p className="font-medium text-muted-foreground">Account Number</p>
+                                        <p>{customer.accountNumber}</p>
+                                    </div>
                                      <div className="grid gap-1">
                                         <p className="font-medium text-muted-foreground">Contact Number</p>
                                         <p>{customer.phoneNumber || 'N/A'}</p>

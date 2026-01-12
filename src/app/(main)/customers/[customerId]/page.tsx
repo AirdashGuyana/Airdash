@@ -78,6 +78,7 @@ export default function CustomerDetailsPage() {
       </Card>
     );
   }
+  const fullName = `${customer.firstName} ${customer.lastName}`;
 
   return (
     <div className="space-y-6">
@@ -88,7 +89,7 @@ export default function CustomerDetailsPage() {
                     <span className="sr-only">Back</span>
                 </Button>
                  <div>
-                    <h1 className="text-2xl font-semibold md:text-3xl">{customer.name}</h1>
+                    <h1 className="text-2xl font-semibold md:text-3xl">{fullName}</h1>
                     <p className="text-muted-foreground text-sm">Customer since {customer.createdAt ? new Date(customer.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</p>
                  </div>
             </div>
@@ -114,7 +115,7 @@ export default function CustomerDetailsPage() {
                      {customer.idImageUrlFront ? (
                          <Dialog>
                             <DialogTrigger asChild>
-                               <div className="relative aspect-video w-full max-w-sm mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
+                               <div className="relative aspect-[16/9] w-full max-w-sm mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-cover" />
                                </div>
                             </DialogTrigger>
@@ -122,13 +123,13 @@ export default function CustomerDetailsPage() {
                                 <DialogHeader>
                                     <DialogTitle>Customer ID (Front): {customer.idNumber}</DialogTitle>
                                 </DialogHeader>
-                                <div className="relative mx-auto w-full max-w-xl aspect-video overflow-hidden rounded-md">
+                                <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-contain" />
                                 </div>
                             </DialogContent>
                          </Dialog>
                     ) : (
-                        <div className="aspect-video w-full max-w-sm flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
+                        <div className="aspect-[16/9] w-full max-w-sm flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
                             <span>No ID Image (Front)</span>
                         </div>
                     )}
@@ -142,7 +143,7 @@ export default function CustomerDetailsPage() {
                      {customer.idImageUrlBack ? (
                          <Dialog>
                             <DialogTrigger asChild>
-                               <div className="relative aspect-video w-full max-w-sm mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
+                               <div className="relative aspect-[16/9] w-full max-w-sm mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-cover" />
                                </div>
                             </DialogTrigger>
@@ -150,13 +151,13 @@ export default function CustomerDetailsPage() {
                                 <DialogHeader>
                                     <DialogTitle>Customer ID (Back): {customer.idNumber}</DialogTitle>
                                 </DialogHeader>
-                                <div className="relative mx-auto w-full max-w-xl aspect-video overflow-hidden rounded-md">
+                                <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-contain" />
                                 </div>
                             </DialogContent>
                          </Dialog>
                     ) : (
-                        <div className="aspect-video w-full max-w-sm flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
+                        <div className="aspect-[16/9] w-full max-w-sm flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
                             <span>No ID Image (Back)</span>
                         </div>
                     )}
@@ -172,6 +173,10 @@ export default function CustomerDetailsPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                        <div className="grid gap-2">
+                           <p className="font-medium text-muted-foreground">Account Number</p>
+                           <p>{customer.accountNumber}</p>
+                        </div>
                         <div className="grid gap-2">
                            <p className="font-medium text-muted-foreground">Contact Number</p>
                            <p>{customer.phoneNumber || 'N/A'}</p>
@@ -218,7 +223,7 @@ export default function CustomerDetailsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Transaction History</CardTitle>
-          <CardDescription>A list of all transactions for {customer.name}.</CardDescription>
+          <CardDescription>A list of all transactions for {fullName}.</CardDescription>
         </CardHeader>
         <CardContent>
           {areTransactionsLoading ? (

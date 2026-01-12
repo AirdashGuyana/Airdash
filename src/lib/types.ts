@@ -24,7 +24,9 @@ export interface ActivityLog {
 
 export interface Customer {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
+  accountNumber: string;
   address: string;
   phoneNumber?: string;
   idType: 'ID' | 'PASSPORT' | 'DRIVERS';

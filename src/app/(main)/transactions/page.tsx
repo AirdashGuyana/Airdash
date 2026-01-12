@@ -147,11 +147,11 @@ export default function TransactionsPage() {
 
   const handleCustomerSearch = (name: string) => {
     if (name && customers) {
-      const foundCustomer = customers.find(c => c.name.toLowerCase() === name.toLowerCase());
+      const foundCustomer = customers.find(c => `${c.firstName} ${c.lastName}`.toLowerCase() === name.toLowerCase());
       if (foundCustomer) {
         setIsNewCustomer(false);
         setExistingCustomer(foundCustomer);
-        form.setValue('customerName', foundCustomer.name);
+        form.setValue('customerName', `${foundCustomer.firstName} ${foundCustomer.lastName}`);
         form.setValue('address', foundCustomer.address);
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
@@ -293,7 +293,7 @@ export default function TransactionsPage() {
 
             form.setValue('sdNumber', newSdNumberTrimmed);
             setNewSdNumber('');
-            toast({ title: "SD Number Added", description: `Added ${newSdNumberTrimmed} to ${existingCustomer.name}` });
+            toast({ title: "SD Number Added", description: `Added ${newSdNumberTrimmed} to ${existingCustomer.firstName} ${existingCustomer.lastName}` });
         } catch (error) {
             toast({ variant: 'destructive', title: "Error", description: "Failed to add SD number." });
         } finally {
@@ -301,9 +301,11 @@ export default function TransactionsPage() {
         }
     }
   
-  const capitalizeWords = (str: string) => {
-    if (!str) return '';
-    return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+  const generateAccountNumber = (firstName: string, lastName: string) => {
+    const firstInitial = firstName.charAt(0).toUpperCase();
+    const lastInitial = lastName.charAt(0).toUpperCase();
+    const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
+    return `${firstInitial}${lastInitial}-${uniqueId}`;
   };
 
 
@@ -315,12 +317,18 @@ export default function TransactionsPage() {
     setIsSubmitting(true);
     
     let customerId = existingCustomer?.id;
-    const formattedName = capitalizeWords(values.customerName);
+    const nameParts = values.customerName.split(' ');
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ');
+
 
     try {
         if (isNewCustomer) {
-            const newCustomerData: { [key: string]: any } = {
-                name: formattedName,
+            const accountNumber = generateAccountNumber(firstName, lastName);
+            const newCustomerData: Partial<Customer> = {
+                firstName: firstName,
+                lastName: lastName,
+                accountNumber: accountNumber,
                 address: values.address,
                 phoneNumber: values.phoneNumber,
                 idType: values.idType,
@@ -333,8 +341,8 @@ export default function TransactionsPage() {
             };
 
             for (const key in newCustomerData) {
-                if (newCustomerData[key] === undefined) {
-                    newCustomerData[key] = '';
+                if (newCustomerData[key as keyof Customer] === undefined) {
+                    delete newCustomerData[key as keyof Customer];
                 }
             }
             
@@ -347,17 +355,17 @@ export default function TransactionsPage() {
               action: 'create',
               entityType: 'Customer',
               entityId: customerId,
-              details: `Created new customer via transaction form: ${formattedName}`
+              details: `Created new customer via transaction form: ${values.customerName}`
             });
 
             toast({
                 title: 'Customer Added',
-                description: `Successfully added new customer ${formattedName}.`,
+                description: `Successfully added new customer ${values.customerName}.`,
             });
         } else if (existingCustomer && values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
              const customerRef = doc(firestore, 'customers', existingCustomer.id);
              await updateDoc(customerRef, { phoneNumber: values.phoneNumber });
-             toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.name}.` });
+             toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.firstName} ${existingCustomer.lastName}.` });
         }
         
         if (!customerId) {
@@ -376,7 +384,7 @@ export default function TransactionsPage() {
         const transactionData: Omit<Transaction, 'id'> & { id: string } = {
             id: transactionId,
             customerId: customerId,
-            customerName: formattedName,
+            customerName: values.customerName,
             address: existingCustomer?.address || values.address || '',
             idType: existingCustomer?.idType || values.idType || 'ID',
             idNumber: existingCustomer?.idNumber || values.idNumber || '',
@@ -413,12 +421,12 @@ export default function TransactionsPage() {
           action: 'create',
           entityType: 'Transaction',
           entityId: transactionId,
-          details: `Created transaction for ${formattedName} totaling $${values.total}`
+          details: `Created transaction for ${values.customerName} totaling $${values.total}`
         });
 
         toast({
           title: 'Transaction Added',
-          description: `Transaction for ${formattedName} sent to print queue.`,
+          description: `Transaction for ${values.customerName} sent to print queue.`,
           action: (
              <Button asChild variant="secondary" size="sm">
                 <Link href={`/transactions/${transactionId}/print`} target="_blank">
@@ -511,7 +519,7 @@ export default function TransactionsPage() {
                     />
                 </FormControl>
                 <datalist id="customer-suggestions">
-                    {customers?.map(c => <option key={c.id} value={c.name} />)}
+                    {customers?.map(c => <option key={c.id} value={`${c.firstName} ${c.lastName}`} />)}
                 </datalist>
                 <FormMessage />
               </FormItem>
@@ -633,7 +641,7 @@ export default function TransactionsPage() {
                                   <div>
                                       <FormLabel>Attach ID Image (Front)</FormLabel>
                                       {capturedIdImageFront && (
-                                          <div className="relative w-40 aspect-video rounded-md overflow-hidden border mt-2">
+                                          <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
                                               <Image src={capturedIdImageFront} alt="ID front preview" fill className="object-cover" />
                                           </div>
                                       )}
@@ -649,7 +657,7 @@ export default function TransactionsPage() {
                                   <div>
                                       <FormLabel>Attach ID Image (Back)</FormLabel>
                                       {capturedIdImageBack && (
-                                          <div className="relative w-40 aspect-video rounded-md overflow-hidden border mt-2">
+                                          <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
                                               <Image src={capturedIdImageBack} alt="ID back preview" fill className="object-cover" />
                                           </div>
                                       )}
