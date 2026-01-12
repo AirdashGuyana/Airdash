@@ -347,7 +347,7 @@ export default function TransactionsPage() {
             t: values.t,
             createdAt: serverTimestamp(),
             receiptUrl: values.receiptUrl || '',
-            isPrinted: false,
+            isPrinted: false, // Always false on creation for the queue
         };
         
         const txRef = doc(firestore, 'transactions', transactionId);

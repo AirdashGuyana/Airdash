@@ -44,7 +44,9 @@ export default function PrintReceiptPage() {
 
   useEffect(() => {
     if (transaction && firestore && user) {
-        // Only run this logic if the transaction is not already marked as printed
+        // Only run this logic if the transaction is not already marked as printed.
+        // This prevents re-running logic when an already-printed customer receipt is viewed again,
+        // and correctly handles the case where a queued item is printed.
         if (transaction.isPrinted === false) {
             const queueRef = doc(firestore, 'queues', 'print_queue');
             const txRef = doc(firestore, 'transactions', transaction.id);
@@ -68,11 +70,7 @@ export default function PrintReceiptPage() {
                 });
             }).catch((error) => {
                 console.error("Failed to update print status or queue:", error);
-                toast({
-                    variant: 'destructive',
-                    title: "Error",
-                    description: "Could not remove transaction from queue.",
-                });
+                // Non-critical error, so we don't show a destructive toast unless needed.
             });
         }
     }
