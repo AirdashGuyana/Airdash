@@ -3,17 +3,14 @@
 
 import { Transaction, Queue } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc, updateDoc, arrayRemove } from 'firebase/firestore';
-import { Loader2, Printer, CheckCircle } from 'lucide-react';
+import { doc } from 'firebase/firestore';
+import { Loader2, Printer } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
-import { useToast } from '@/hooks/use-toast';
-import { logActivity } from '@/lib/activity-log';
-import { useEffect, useState } from 'react';
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
@@ -91,14 +88,23 @@ export default function QueuePage() {
   }, [firestore]);
 
   const { data: queue, isLoading } = useDoc<Queue>(queueRef);
+  const hasItemsInQueue = queue && queue.transactionIds && queue.transactionIds.length > 0;
 
   return (
      <div className="space-y-6">
-        <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Receipt Print Queue</h1>
-            <p className="text-muted-foreground">
-                Transactions waiting for their physical receipt to be printed. They are removed automatically after printing.
-            </p>
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Receipt Print Queue</h1>
+                <p className="text-muted-foreground">
+                    Transactions waiting for their physical receipt to be printed.
+                </p>
+            </div>
+             <Button asChild size="lg" disabled={!hasItemsInQueue} target="_blank">
+                <Link href="/queue/print-all">
+                    <Printer className="mr-2 h-5 w-5" />
+                    Print All Queued Receipts
+                </Link>
+            </Button>
         </div>
 
         {isLoading ? (
@@ -106,7 +112,7 @@ export default function QueuePage() {
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
         ) : (
-            queue && queue.transactionIds && queue.transactionIds.length > 0 ? (
+            hasItemsInQueue ? (
                  <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {queue.transactionIds.map(txId => (
                         <QueueItem key={txId} transactionId={txId} />
