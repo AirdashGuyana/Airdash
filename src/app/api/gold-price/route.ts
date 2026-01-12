@@ -7,8 +7,8 @@ export async function GET() {
   try {
     // We add a random query parameter to try and bypass server-side caching on Yahoo's end.
     const response = await fetch(`${DATA_URL}&no_cache=${Math.random()}`, {
-      // Revalidate every 10 seconds to ensure fresh data while respecting potential rate limits.
-      next: { revalidate: 10 },
+      // Force a fresh fetch every time and prevent caching.
+      cache: 'no-store',
     });
 
     if (!response.ok) {
