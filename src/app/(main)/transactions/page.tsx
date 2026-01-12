@@ -1,5 +1,4 @@
 
-
 'use client';
 import {
   Card,
@@ -605,7 +604,9 @@ export default function TransactionsPage() {
                                         </Button>
                                         {capturedIdImage && (
                                             <div className="flex items-center gap-2">
-                                            <Image src={capturedIdImage} alt="ID preview" width={40} height={40} className="rounded-md object-cover aspect-[3/4]" />
+                                            <div className="relative w-20 aspect-[16/9] rounded-md overflow-hidden">
+                                              <Image src={capturedIdImage} alt="ID preview" fill className="object-cover" />
+                                            </div>
                                             <span className="text-sm text-muted-foreground">ID attached.</span>
                                             </div>
                                         )}

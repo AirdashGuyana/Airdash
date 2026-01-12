@@ -282,7 +282,9 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
 
                 {imagePreview && (
                 <div className="flex items-center gap-2">
-                    <Image src={imagePreview} alt="ID preview" width={30} height={40} className="rounded-sm object-cover aspect-[3/4]" />
+                    <div className="relative w-20 aspect-[16/9] rounded-md overflow-hidden">
+                      <Image src={imagePreview} alt="ID preview" fill className="object-cover" />
+                    </div>
                     <span className="text-sm text-muted-foreground">ID attached.</span>
                 </div>
                 )}

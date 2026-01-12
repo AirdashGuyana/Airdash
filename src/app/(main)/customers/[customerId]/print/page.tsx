@@ -89,11 +89,11 @@ export default function PrintCustomerProfilePage() {
                      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                          <div className="md:col-span-1">
                             {customer.idImageUrl ? (
-                                <div className="relative aspect-[3/4] w-full rounded-lg border shadow-md overflow-hidden">
+                                <div className="relative aspect-[16/9] w-full rounded-lg border shadow-md overflow-hidden">
                                    <Image src={customer.idImageUrl} alt="Customer ID" fill objectFit="cover" />
                                 </div>
                             ) : (
-                                <div className="aspect-[3/4] w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                <div className="aspect-[16/9] w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
                                     <span>No ID Image</span>
                                 </div>
                             )}

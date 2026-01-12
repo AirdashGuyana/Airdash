@@ -429,7 +429,7 @@ export default function EditCustomerPage() {
                 <Card>
                     <CardHeader><CardTitle>ID Image</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="relative aspect-[3/4] w-full max-w-xs mx-auto rounded-lg border bg-muted flex items-center justify-center">
+                        <div className="relative aspect-[16/9] w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
                             {imagePreview ? (
                                 <Image src={imagePreview} alt="ID preview" fill className="rounded-md object-cover" />
                             ) : (

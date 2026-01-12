@@ -44,7 +44,7 @@ export default function CustomerDetailsPage() {
             <Skeleton className="h-8 w-48" />
         </div>
         <div className="grid gap-6 md:grid-cols-3">
-             <Skeleton className="h-64 w-full md:h-auto md:aspect-[3/4]" />
+             <Skeleton className="h-64 w-full md:h-auto md:aspect-[16/9]" />
              <div className="md:col-span-2 space-y-4">
                 <Skeleton className="h-32 w-full" />
                 <Skeleton className="h-32 w-full" />
@@ -114,21 +114,21 @@ export default function CustomerDetailsPage() {
                      {customer.idImageUrl ? (
                          <Dialog>
                             <DialogTrigger asChild>
-                               <div className="relative aspect-[3/4] w-full max-w-xs mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
+                               <div className="relative aspect-[16/9] w-full max-w-sm mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
                                    <Image src={customer.idImageUrl} alt="Customer ID" fill className="object-cover" />
                                </div>
                             </DialogTrigger>
-                            <DialogContent className="max-w-xl w-full">
+                            <DialogContent className="max-w-2xl w-full">
                                 <DialogHeader>
                                     <DialogTitle>Customer ID: {customer.idNumber}</DialogTitle>
                                 </DialogHeader>
-                                <div className="relative mx-auto w-full max-w-md aspect-[3/4] overflow-hidden rounded-md">
+                                <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
                                    <Image src={customer.idImageUrl} alt="Customer ID" fill className="object-contain" />
                                 </div>
                             </DialogContent>
                          </Dialog>
                     ) : (
-                        <div className="aspect-[3/4] w-full max-w-xs flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
+                        <div className="aspect-[16/9] w-full max-w-sm flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
                             <span>No ID Image</span>
                         </div>
                     )}
