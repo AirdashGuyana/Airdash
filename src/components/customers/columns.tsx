@@ -4,7 +4,7 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { Customer } from '@/lib/types';
 import { Button } from '../ui/button';
-import { ArrowUpDown, MoreHorizontal } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Copy, Edit, Trash2, Eye, GitMerge } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,6 +76,7 @@ const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: stri
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
+           <Trash2 className="mr-2 h-4 w-4" />
           Delete customer
         </div>
       </AlertDialogTrigger>
@@ -168,16 +169,19 @@ export const columns: ColumnDef<Customer>[] = [
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(customer.id)}
-                >
-                Copy customer ID
-                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                <Link href={`/customers/${customer.id}`}>View details</Link>
+                    <Link href={`/customers/${customer.id}`}><Eye className="mr-2 h-4 w-4" />View details</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push(`/customers/${customer.id}/edit`)}>
-                  Edit customer
+                  <Edit className="mr-2 h-4 w-4" />Edit customer
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    onClick={() => navigator.clipboard.writeText(customer.id)}
+                    >
+                    <Copy className="mr-2 h-4 w-4" />Copy customer ID
+                </DropdownMenuItem>
+                 <DropdownMenuItem disabled>
+                  <GitMerge className="mr-2 h-4 w-4" />Merge Customer
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
@@ -188,5 +192,3 @@ export const columns: ColumnDef<Customer>[] = [
     },
   },
 ];
-
-    
