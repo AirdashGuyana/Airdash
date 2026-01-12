@@ -94,7 +94,7 @@ export default function PrintReceiptPage() {
                 }
                 @page {
                   size: auto;
-                  margin: 0mm;
+                  margin: 20mm;
                 }
             }
         `}</style>
@@ -117,7 +117,7 @@ export default function PrintReceiptPage() {
                         <div>
                              <div className="flex items-center gap-3 mb-2">
                                 {companyProfile?.logoUrl ? (
-                                    <div className="relative h-12 w-12">
+                                    <div className="relative h-20 w-20">
                                       <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
                                     </div>
                                 ) : null}
@@ -199,7 +199,22 @@ export default function PrintReceiptPage() {
 
                     <Separator />
 
-                    <div className="text-center text-xs text-muted-foreground pt-4">
+                     <div className="grid grid-cols-2 gap-12 pt-16">
+                        <div className="border-t border-foreground pt-2">
+                            <p className="text-center font-medium">Managing Director</p>
+                        </div>
+                        <div className="border-t border-foreground pt-2">
+                            <p className="text-center font-medium">Received by</p>
+                        </div>
+                    </div>
+                    
+                    <div className="flex justify-end pt-8">
+                        <div className="w-48 h-24 border-2 border-dashed flex items-center justify-center">
+                            <span className="text-muted-foreground text-sm">Official Stamp</span>
+                        </div>
+                    </div>
+
+                    <div className="text-center text-xs text-muted-foreground pt-8">
                         <p className="font-semibold">Licensed Gold Trader</p>
                         <p>{companyProfile?.name}</p>
                         <p>{companyProfile?.address}</p>
