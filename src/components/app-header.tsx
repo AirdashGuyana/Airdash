@@ -50,7 +50,7 @@ export function AppHeader() {
                 <span className="sr-only">Toggle navigation menu</span>
                 </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="flex flex-col p-0">
+            <SheetContent side="left" className="flex flex-col p-0 w-[280px]">
                  <SheetHeader className="p-4 border-b">
                     <SheetTitle>
                         <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-left">

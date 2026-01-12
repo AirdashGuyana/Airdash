@@ -15,7 +15,7 @@ export function AppSidebar() {
   const { data: companyProfile, isLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   return (
-    <aside className="hidden border-r bg-background md:block">
+    <aside className="hidden md:flex flex-col w-[220px] lg:w-[280px] fixed inset-y-0 z-40 border-r bg-background">
       <div className="flex h-full max-h-screen flex-col">
         <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
           <Link href="/dashboard" className="flex items-center gap-3 font-semibold">

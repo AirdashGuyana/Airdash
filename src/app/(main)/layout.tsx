@@ -1,3 +1,4 @@
+
 'use client';
 
 import { AppHeader } from '@/components/app-header';
@@ -38,12 +39,14 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   }
 
   return (
-    <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
+     <div className="flex min-h-screen w-full">
       <AppSidebar />
-      <div className="flex flex-col">
+      <div className="flex flex-col w-full md:pl-[220px] lg:pl-[280px]">
         <AppHeader />
-        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-muted/40 overflow-y-auto">
-          {children}
+        <main className="flex-1 overflow-y-auto bg-muted/40">
+          <div className="grid gap-4 p-4 lg:gap-6 lg:p-6">
+            {children}
+          </div>
         </main>
       </div>
     </div>
