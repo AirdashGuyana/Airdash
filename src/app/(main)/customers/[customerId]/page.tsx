@@ -10,7 +10,7 @@ import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Loader2, FilePenLine, ArrowLeft } from 'lucide-react';
+import { Loader2, FilePenLine, ArrowLeft, Printer } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
@@ -92,10 +92,16 @@ export default function CustomerDetailsPage() {
                     <p className="text-muted-foreground text-sm">Customer since {customer.createdAt ? new Date(customer.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</p>
                  </div>
             </div>
-            <Button onClick={() => router.push(`/customers/${customerId}/edit`)} className="w-full md:w-auto">
-                <FilePenLine className="mr-2 h-4 w-4" />
-                Edit Customer
-            </Button>
+            <div className="flex w-full md:w-auto items-center gap-2">
+                <Button onClick={() => router.push(`/customers/${customerId}/print`)} variant="outline">
+                    <Printer className="mr-2 h-4 w-4" />
+                    Print Profile
+                </Button>
+                <Button onClick={() => router.push(`/customers/${customerId}/edit`)}>
+                    <FilePenLine className="mr-2 h-4 w-4" />
+                    Edit Customer
+                </Button>
+            </div>
         </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
