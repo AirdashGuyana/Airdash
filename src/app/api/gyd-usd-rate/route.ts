@@ -24,7 +24,7 @@ export async function GET() {
     const data = await response.json();
     const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
 
-    if (typeof price !== 'number') {
+    if (typeof price !== 'number' || price === 0) {
       console.error("Invalid data format from Yahoo Finance API (GYD/USD):", data);
       return NextResponse.json(
         { error: 'Invalid data format from upstream API.' },
@@ -32,8 +32,11 @@ export async function GET() {
       );
     }
     
-    // Return the price in a structured object
-    return NextResponse.json({ price });
+    // Invert the price to get USD/GYD
+    const invertedPrice = 1 / price;
+
+    // Return the inverted price in a structured object
+    return NextResponse.json({ price: invertedPrice });
 
   } catch (error) {
     console.error("Error in gyd-usd-rate API route:", error);
