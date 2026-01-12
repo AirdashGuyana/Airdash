@@ -3,19 +3,25 @@
 
 import { Transaction, Queue } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc } from 'firebase/firestore';
+import { doc, updateDoc, arrayRemove } from 'firebase/firestore';
 import { Loader2, Printer } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
+import { useState } from 'react';
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
 function QueueItem({ transactionId }: { transactionId: string }) {
     const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [isPrinting, setIsPrinting] = useState(false);
 
     const transactionRef = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -23,6 +29,49 @@ function QueueItem({ transactionId }: { transactionId: string }) {
     }, [firestore, transactionId]);
 
     const { data: transaction, isLoading } = useDoc<Transaction>(transactionRef);
+
+    const handlePrintAndRemove = async () => {
+        if (!firestore || !transaction || !user) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not process print request.' });
+            return;
+        }
+
+        setIsPrinting(true);
+
+        const queueRef = doc(firestore, 'queues', 'print_queue');
+        const txRef = doc(firestore, 'transactions', transaction.id);
+
+        try {
+             await Promise.all([
+                updateDoc(queueRef, { transactionIds: arrayRemove(transaction.id) }),
+                updateDoc(txRef, { isPrinted: true })
+            ]);
+
+            logActivity({
+              firestore,
+              user,
+              action: 'update',
+              entityType: 'Transaction',
+              entityId: transaction.id,
+              details: `Printed receipt for ${transaction.customerName} and removed from queue.`
+            });
+
+            toast({
+                title: "Queue Updated",
+                description: `Printing receipt for ${transaction.customerName}.`,
+            });
+            
+            // Open print window after successful DB update
+            window.open(`/transactions/${transaction.id}/print`, '_blank');
+
+        } catch (error) {
+            console.error("Failed to update print status or queue:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to update print status.' });
+        } finally {
+            setIsPrinting(false);
+        }
+    };
+
 
     if (isLoading) {
         return (
@@ -67,11 +116,9 @@ function QueueItem({ transactionId }: { transactionId: string }) {
                 </div>
             </CardContent>
             <CardFooter className="flex gap-2">
-                 <Button asChild size="sm" className="w-full" target="_blank">
-                    <Link href={`/transactions/${transaction.id}/print`}>
-                        <Printer className="mr-2 h-4 w-4" />
-                        Print
-                    </Link>
+                 <Button onClick={handlePrintAndRemove} size="sm" className="w-full" disabled={isPrinting}>
+                    {isPrinting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+                    Print
                 </Button>
             </CardFooter>
         </Card>
