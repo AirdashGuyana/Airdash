@@ -10,25 +10,20 @@ interface PriceData {
 }
 
 const POLLING_INTERVAL = 15000; // 15 seconds
-const DATA_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=1m';
 const MAX_DATAPOINTS = 30;
 
 const fetchLiveGoldPrice = async (): Promise<number> => {
-    // This is a public Yahoo Finance endpoint. It's not an official API, so it could be unstable,
-    // but it's one of the few free options for near-real-time data without an API key.
-    // We add a random query parameter to try and bypass browser caching.
-    const response = await fetch(`${DATA_URL}&no_cache=${Math.random()}`);
+    // Fetch from our own API route which acts as a proxy
+    const response = await fetch('/api/gold-price');
     if (!response.ok) {
         const errorText = await response.text();
-        console.error("Yahoo Finance API Error:", errorText);
-        throw new Error(`Failed to fetch from Yahoo Finance API: ${response.statusText}`);
+        console.error("Error fetching from proxy API:", errorText);
+        throw new Error('Failed to fetch gold price');
     }
-    const data = await response.json();
+    const { price } = await response.json();
     
-    const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
-
     if (typeof price !== 'number') {
-        console.error("Invalid data format from API:", data);
+        console.error("Invalid data format from proxy API:", { price });
         throw new Error('Invalid price data format received from the API.');
     }
     
