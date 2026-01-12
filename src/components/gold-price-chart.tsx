@@ -4,35 +4,48 @@
 import { useState, useEffect, useMemo } from 'react';
 import { LineChart, Line, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
-const generateDataPoint = (lastPrice: number) => {
-  const change = (Math.random() - 0.5) * 2; // -1 to 1
-  const newPrice = lastPrice + change;
-  return {
-    price: Math.max(newPrice, 2300), // Prevent price from dropping too low
-    time: new Date(),
-  };
-};
+interface PriceData {
+  price: number;
+  time: Date;
+}
+
+const POLLING_INTERVAL = 30000; // 30 seconds
 
 export function GoldPriceChart() {
-  const [data, setData] = useState(() => {
-    let initialPrice = 2350.00;
-    const initialData = [];
-    for (let i = 0; i < 30; i++) {
-        initialData.push(generateDataPoint(initialPrice));
-        initialPrice = initialData[initialData.length-1].price;
-    }
-    return initialData;
-  });
+  const [data, setData] = useState<PriceData[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setData(currentData => {
-        const lastPrice = currentData.length > 0 ? currentData[currentData.length - 1].price : 2350;
-        const newDataPoint = generateDataPoint(lastPrice);
-        const nextData = [...currentData.slice(1), newDataPoint];
-        return nextData;
-      });
-    }, 2000); // Update every 2 seconds
+    const fetchData = async () => {
+      try {
+        const response = await fetch('/api/gold-price');
+        if (!response.ok) {
+          throw new Error('Failed to fetch gold price');
+        }
+        const { price } = await response.json();
+        
+        if (typeof price !== 'number') {
+            throw new Error('Invalid price data received');
+        }
+        
+        setData(currentData => {
+            const newDataPoint = { price, time: new Date() };
+            // Keep the last 30 data points for the chart
+            const nextData = [...currentData, newDataPoint].slice(-30);
+            return nextData;
+        });
+        setError(null);
+      } catch (e) {
+        console.error(e);
+        setError(e instanceof Error ? e.message : 'An unknown error occurred');
+      }
+    };
+
+    // Fetch immediately on mount
+    fetchData();
+
+    // Then poll at the specified interval
+    const interval = setInterval(fetchData, POLLING_INTERVAL);
 
     return () => clearInterval(interval);
   }, []);
@@ -41,6 +54,14 @@ export function GoldPriceChart() {
   const firstPrice = useMemo(() => data.length > 0 ? data[0].price : 0, [data]);
   const priceChange = useMemo(() => latestPrice - firstPrice, [latestPrice, firstPrice]);
   const isUp = priceChange >= 0;
+
+  if (error) {
+    return <div className="text-sm text-destructive">Could not load gold price.</div>;
+  }
+  
+  if (data.length === 0) {
+      return <div className="text-sm text-muted-foreground">Loading gold price...</div>
+  }
 
   return (
     <div className="flex items-center gap-4 w-full max-w-md h-full">
@@ -65,7 +86,7 @@ export function GoldPriceChart() {
                                 <div className="grid grid-cols-1 gap-2">
                                 <div className="flex flex-col">
                                     <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                    Price
+                                    Price (USD)
                                     </span>
                                     <span className="font-bold text-muted-foreground">
                                     ${payload[0].value.toFixed(2)}
@@ -79,13 +100,14 @@ export function GoldPriceChart() {
                         return null
                         }}
                     />
-                    <YAxis domain={['dataMin - 5', 'dataMax + 5']} hide />
+                    <YAxis domain={['dataMin - 2', 'dataMax + 2']} hide />
                     <Line
                         type="monotone"
                         dataKey="price"
                         stroke={isUp ? 'hsl(var(--chart-1))' : 'hsl(var(--destructive))'}
                         strokeWidth={2}
                         dot={false}
+                        isAnimationActive={false}
                     />
                 </LineChart>
             </ResponsiveContainer>
