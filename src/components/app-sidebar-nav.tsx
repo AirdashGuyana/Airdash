@@ -2,7 +2,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings } from 'lucide-react';
+import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 
@@ -10,6 +10,7 @@ const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
   { href: '/customers', icon: UserPlus, label: 'Customers' },
   { href: '/transactions', icon: Receipt, label: 'Transactions' },
+  { href: '/queue', icon: List, label: 'Queue' },
   { href: '/reports', icon: BarChart, label: 'Reports' },
   { href: '/users', icon: Users, label: 'Users' },
   { href: '/logs', icon: BookText, label: 'Activity Logs' },
