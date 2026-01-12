@@ -17,6 +17,14 @@ import { useState } from 'react';
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 function QueueItem({ transactionId }: { transactionId: string }) {
     const firestore = useFirestore();
     const { user } = useUser();
@@ -92,7 +100,7 @@ function QueueItem({ transactionId }: { transactionId: string }) {
     return (
         <Card className="flex flex-col">
             <CardHeader>
-                <CardTitle className="text-lg">{transaction.customerName}</CardTitle>
+                <CardTitle className="text-lg">{toTitleCase(transaction.customerName)}</CardTitle>
                 <CardDescription>{transactionDate}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 flex-grow">
@@ -170,3 +178,5 @@ export default function QueuePage() {
     </div>
   );
 }
+
+    

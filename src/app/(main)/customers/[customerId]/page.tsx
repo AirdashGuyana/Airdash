@@ -27,6 +27,14 @@ const generateAccountNumber = (fullName: string) => {
     return `${firstInitial}${lastInitial}-${uniqueId}`;
 };
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();
   const firestore = useFirestore();
@@ -107,7 +115,7 @@ export default function CustomerDetailsPage() {
                     <span className="sr-only">Back</span>
                 </Button>
                  <div>
-                    <h1 className="text-2xl font-semibold md:text-3xl">{customer.name}</h1>
+                    <h1 className="text-2xl font-semibold md:text-3xl">{toTitleCase(customer.name)}</h1>
                     <p className="text-muted-foreground text-sm">Customer since {customer.createdAt ? new Date(customer.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</p>
                  </div>
             </div>
@@ -241,7 +249,7 @@ export default function CustomerDetailsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Transaction History</CardTitle>
-          <CardDescription>A list of all transactions for {customer.name}.</CardDescription>
+          <CardDescription>A list of all transactions for {toTitleCase(customer.name)}.</CardDescription>
         </CardHeader>
         <CardContent>
           {areTransactionsLoading ? (
@@ -261,5 +269,7 @@ export default function CustomerDetailsPage() {
     </div>
   );
 }
+
+    
 
     

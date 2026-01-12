@@ -43,6 +43,14 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { logActivity } from '@/lib/activity-log';
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 const EditableDateCell = ({ row }: { row: any }) => {
     const transaction = row.original as Transaction;
     const [isEditing, setIsEditing] = useState(false);
@@ -226,7 +234,7 @@ export const allTransactionColumns: ColumnDef<Transaction>[] = [
       const transaction = row.original;
       return (
         <Link href={`/customers/${transaction.customerId}`} className="hover:underline font-medium text-primary">
-          {transaction.customerName}
+          {toTitleCase(transaction.customerName)}
         </Link>
       )
     }
@@ -343,3 +351,5 @@ export const allTransactionColumns: ColumnDef<Transaction>[] = [
     },
   },
 ];
+
+    

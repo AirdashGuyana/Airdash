@@ -48,6 +48,14 @@ const transactionFormSchema = z.object({
 
 type TransactionFormData = z.infer<typeof transactionFormSchema>;
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 export default function EditTransactionPage() {
   const { transactionId } = useParams();
   const router = useRouter();
@@ -189,7 +197,7 @@ export default function EditTransactionPage() {
                 </Button>
                 <div>
                 <h1 className="text-2xl font-semibold md:text-3xl">Edit Transaction</h1>
-                <p className="text-muted-foreground">For {transaction.customerName} on {transaction.date}</p>
+                <p className="text-muted-foreground">For {toTitleCase(transaction.customerName)} on {transaction.date}</p>
                 </div>
             </div>
             <div className="flex w-full md:w-auto justify-end gap-2">
@@ -346,3 +354,5 @@ export default function EditTransactionPage() {
     </div>
   );
 }
+
+    

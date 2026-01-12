@@ -32,6 +32,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { logActivity } from '@/lib/activity-log';
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
 
 const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: string, customerName: string }) => {
   const firestore = useFirestore();
@@ -118,7 +125,7 @@ export const columns: ColumnDef<Customer>[] = [
       const customer = row.original;
       return (
         <Link href={`/customers/${customer.id}`} className="hover:underline font-medium text-primary">
-          {customer.name}
+          {toTitleCase(customer.name)}
         </Link>
       )
     }
@@ -181,3 +188,5 @@ export const columns: ColumnDef<Customer>[] = [
     },
   },
 ];
+
+    

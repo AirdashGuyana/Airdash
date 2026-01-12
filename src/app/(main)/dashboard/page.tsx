@@ -24,6 +24,14 @@ import {
 
 const SALES_THRESHOLD = 2000000;
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 export default function DashboardPage() {
   const firestore = useFirestore();
 
@@ -237,7 +245,7 @@ export default function DashboardPage() {
                     {recentTransactions?.map(tx => (
                         <div key={tx.id} className="flex items-center justify-between">
                             <div>
-                                <p className="font-medium">{tx.customerName}</p>
+                                <p className="font-medium">{toTitleCase(tx.customerName)}</p>
                                 <p className="text-sm text-muted-foreground">{formatDate(tx.date)}</p>
                             </div>
                             <div className="text-right">
@@ -273,6 +281,8 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
 

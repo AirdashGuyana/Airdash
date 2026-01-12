@@ -15,6 +15,14 @@ import { Separator } from '@/components/ui/separator';
 import { format, isValid } from 'date-fns';
 import Image from 'next/image';
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 function ReceiptCopy({ transaction, customer, companyProfile, copyType }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office' }) {
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
@@ -64,7 +72,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType }: { tran
                      <div>
                         <h3 className="font-semibold mb-2">Customer Details</h3>
                         <div className="text-sm text-muted-foreground space-y-1">
-                            <p className="font-medium text-foreground">{customer.name}</p>
+                            <p className="font-medium text-foreground">{toTitleCase(customer.name)}</p>
                             {customer.address && <p>{customer.address}</p>}
                             {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
                             <p>TIN: {customer.tin}</p>
@@ -248,3 +256,5 @@ export default function PrintReceiptPage() {
     </div>
   );
 }
+
+    

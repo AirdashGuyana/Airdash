@@ -57,6 +57,7 @@ const customerFormSchema = z.object({
 type CustomerFormData = z.infer<typeof customerFormSchema>;
 
 const toTitleCase = (str: string) => {
+  if (!str) return '';
   return str.replace(
     /\w\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
@@ -315,7 +316,7 @@ export default function EditCustomerPage() {
               </Button>
               <div>
                   <h1 className="text-2xl font-semibold md:text-3xl">Edit Customer</h1>
-                  <p className="text-muted-foreground">{customer.name}</p>
+                  <p className="text-muted-foreground">{toTitleCase(customer.name)}</p>
               </div>
             </div>
             <div className="flex w-full md:w-auto justify-end gap-2">
@@ -518,3 +519,5 @@ export default function EditCustomerPage() {
     </Form>
   );
 }
+
+    

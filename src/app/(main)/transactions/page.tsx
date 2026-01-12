@@ -79,6 +79,7 @@ const transactionFormSchema = z.object({
 });
 
 const toTitleCase = (str: string) => {
+  if (!str) return '';
   return str.replace(
     /\w\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
@@ -463,6 +464,7 @@ export default function TransactionsPage() {
   }
   
   const isLoading = isUserLoading || areCustomersLoading;
+  const isUploading = isUploadingReceipt || isUploadingIdFront || isUploadingIdBack;
   const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameInput) || isUploading;
   const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
 
@@ -516,7 +518,7 @@ export default function TransactionsPage() {
                  <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
                     <AccordionItem value="item-1">
                         <AccordionTrigger>
-                            <p className="text-sm font-medium text-foreground">New Customer Details for {form.getValues('customerName')}</p>
+                            <p className="text-sm font-medium text-foreground">New Customer Details for {toTitleCase(form.getValues('customerName'))}</p>
                         </AccordionTrigger>
                         <AccordionContent>
                             <div className="space-y-4 pt-4">
@@ -922,3 +924,5 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
+    
