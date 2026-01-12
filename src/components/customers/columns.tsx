@@ -114,7 +114,7 @@ export const columns: ColumnDef<Customer>[] = [
       const customer = row.original;
       return (
         <Link href={`/customers/${customer.id}`} className="hover:underline font-medium text-primary">
-          {`${customer.firstName} ${customer.lastName}`}
+          {customer.name}
         </Link>
       )
     }
@@ -169,7 +169,7 @@ export const columns: ColumnDef<Customer>[] = [
                   Edit customer
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DeleteCustomerMenuItem customerId={customer.id} customerName={`${customer.firstName} ${customer.lastName}`} />
+                <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
             </DropdownMenuContent>
             </DropdownMenu>
         </div>

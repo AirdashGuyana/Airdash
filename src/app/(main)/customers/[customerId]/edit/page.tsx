@@ -44,8 +44,7 @@ import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 import { Separator } from '@/components/ui/separator';
 
 const customerFormSchema = z.object({
-  firstName: z.string().min(1, { message: 'First name is required.' }),
-  lastName: z.string().min(1, { message: 'Last name is required.' }),
+  name: z.string().min(1, { message: 'Name is required.' }),
   address: z.string().min(1, { message: 'Address is required.' }),
   phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
@@ -84,8 +83,7 @@ export default function EditCustomerPage() {
   const form = useForm<CustomerFormData>({
     resolver: zodResolver(customerFormSchema),
     defaultValues: {
-      firstName: '',
-      lastName: '',
+      name: '',
       address: '',
       phoneNumber: '',
       idType: 'ID',
@@ -99,8 +97,7 @@ export default function EditCustomerPage() {
   useEffect(() => {
     if (customer) {
       form.reset({
-        firstName: customer.firstName,
-        lastName: customer.lastName,
+        name: customer.name,
         address: customer.address,
         phoneNumber: customer.phoneNumber || '',
         idType: customer.idType,
@@ -182,7 +179,7 @@ export default function EditCustomerPage() {
         action: 'update',
         entityType: 'Customer',
         entityId: customerId as string,
-        details: `Added SD number ${newSdNumber.trim()} to ${customer?.firstName} ${customer?.lastName}`
+        details: `Added SD number ${newSdNumber.trim()} to ${customer?.name}`
       });
       
       toast({ title: 'SD Number Added', description: `Successfully added ${newSdNumber}.` });
@@ -209,7 +206,7 @@ export default function EditCustomerPage() {
         action: 'update',
         entityType: 'Customer',
         entityId: customerId as string,
-        details: `Removed SD number ${sdToRemove} from ${customer?.firstName} ${customer?.lastName}`
+        details: `Removed SD number ${sdToRemove} from ${customer?.name}`
       });
 
       toast({ title: 'SD Number Removed', description: `Successfully removed ${sdToRemove}.` });
@@ -244,10 +241,10 @@ export default function EditCustomerPage() {
           action: 'update',
           entityType: 'Customer',
           entityId: customerId as string,
-          details: `Updated details for customer: ${values.firstName} ${values.lastName}`
+          details: `Updated details for customer: ${values.name}`
         });
 
-        toast({ title: 'Customer Updated', description: `Successfully updated ${values.firstName} ${values.lastName}.` });
+        toast({ title: 'Customer Updated', description: `Successfully updated ${values.name}.` });
         router.push(`/customers/${customerId}`);
     } catch (error) {
         console.error("Failed to update customer:", error);
@@ -295,7 +292,6 @@ export default function EditCustomerPage() {
   }
 
   const isUploading = isUploadingFront || isUploadingBack;
-  const fullName = `${customer.firstName} ${customer.lastName}`;
 
   return (
     <Form {...form}>
@@ -309,7 +305,7 @@ export default function EditCustomerPage() {
               </Button>
               <div>
                   <h1 className="text-2xl font-semibold md:text-3xl">Edit Customer</h1>
-                  <p className="text-muted-foreground">{fullName}</p>
+                  <p className="text-muted-foreground">{customer.name}</p>
               </div>
             </div>
             <div className="flex w-full md:w-auto justify-end gap-2">
@@ -325,47 +321,32 @@ export default function EditCustomerPage() {
                 <Card>
                     <CardHeader><CardTitle>Personal Details</CardTitle></CardHeader>
                     <CardContent className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <FormField
-                          control={form.control}
-                          name="firstName"
-                          render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>First Name</FormLabel>
-                              <FormControl>
-                              <Input placeholder="John" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                          </FormItem>
-                          )}
-                      />
-                       <FormField
-                          control={form.control}
-                          name="lastName"
-                          render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>Last Name</FormLabel>
-                              <FormControl>
-                              <Input placeholder="Doe" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                          </FormItem>
-                          )}
-                      />
-                       <FormField
-                          control={form.control}
-                          name="phoneNumber"
-                          render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>Contact Number</FormLabel>
-                              <FormControl>
-                              <Input placeholder="e.g. 592-123-4567" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                          </FormItem>
-                          )}
-                      />
-                    </div>
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Full Name</FormLabel>
+                            <FormControl>
+                            <Input placeholder="John Doe" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                     <FormField
+                        control={form.control}
+                        name="phoneNumber"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Contact Number</FormLabel>
+                            <FormControl>
+                            <Input placeholder="e.g. 592-123-4567" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
                     <FormField
                         control={form.control}
                         name="address"

@@ -42,8 +42,7 @@ import { IdCaptureDialog } from './id-capture-dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 
 const customerFormSchema = z.object({
-  firstName: z.string().min(1, { message: 'First name is required.' }),
-  lastName: z.string().min(1, { message: 'Last name is required.' }),
+  name: z.string().min(1, { message: 'Name is required.' }),
   address: z.string().min(5, { message: 'Address is required.' }),
   phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
@@ -70,8 +69,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const form = useForm<z.infer<typeof customerFormSchema>>({
     resolver: zodResolver(customerFormSchema),
     defaultValues: {
-      firstName: '',
-      lastName: '',
+      name: '',
       address: '',
       phoneNumber: '',
       idType: 'ID',
@@ -133,9 +131,10 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     }
   };
   
-  const generateAccountNumber = (firstName: string, lastName: string) => {
-    const firstInitial = firstName.charAt(0).toUpperCase();
-    const lastInitial = lastName.charAt(0).toUpperCase();
+  const generateAccountNumber = (fullName: string) => {
+    const names = fullName.split(' ').filter(Boolean);
+    const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : '';
     const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
     return `${firstInitial}${lastInitial}-${uniqueId}`;
   };
@@ -147,12 +146,10 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     }
     setIsSubmitting(true);
     
-    const accountNumber = generateAccountNumber(values.firstName, values.lastName);
+    const accountNumber = generateAccountNumber(values.name);
 
     const customerData = {
       ...values,
-      firstName: values.firstName,
-      lastName: values.lastName,
       accountNumber,
       sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
@@ -170,12 +167,12 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
           action: 'create',
           entityType: 'Customer',
           entityId: docRef.id,
-          details: `Created new customer: ${values.firstName} ${values.lastName}`
+          details: `Created new customer: ${values.name}`
         });
 
         toast({
             title: 'Customer Added',
-            description: `Successfully added ${values.firstName} ${values.lastName}.`,
+            description: `Successfully added ${values.name}.`,
         });
         onFinished();
     } catch (error) {
@@ -196,34 +193,21 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-                <FormField
-                control={form.control}
-                name="firstName"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>First Name</FormLabel>
-                    <FormControl>
-                        <Input placeholder="John" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-                <FormField
-                control={form.control}
-                name="lastName"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Last Name</FormLabel>
-                    <FormControl>
-                        <Input placeholder="Doe" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-            </div>
+            
+            <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Full Name</FormLabel>
+                <FormControl>
+                    <Input placeholder="John Doe" {...field} />
+                </FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            
             <FormField
               control={form.control}
               name="phoneNumber"

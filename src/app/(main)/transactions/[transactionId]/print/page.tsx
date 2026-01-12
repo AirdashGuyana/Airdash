@@ -80,7 +80,6 @@ export default function PrintReceiptPage() {
   }
   
   const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
-  const fullName = `${customer.firstName} ${customer.lastName}`;
 
   return (
     <div className="bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
@@ -137,7 +136,7 @@ export default function PrintReceiptPage() {
                          <div>
                             <h3 className="font-semibold mb-2">Customer Details</h3>
                             <div className="text-sm text-muted-foreground space-y-1">
-                                <p className="font-medium text-foreground">{fullName}</p>
+                                <p className="font-medium text-foreground">{customer.name}</p>
                                 {customer.address && <p>{customer.address}</p>}
                                 {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
                                 <p>TIN: {customer.tin}</p>

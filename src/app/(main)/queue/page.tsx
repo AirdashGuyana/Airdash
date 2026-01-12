@@ -55,11 +55,6 @@ function QueueItem({ transactionId }: { transactionId: string }) {
               entityId: transaction.id,
               details: `Printed receipt for ${transaction.customerName} and removed from queue.`
             });
-
-            toast({
-                title: "Queue Updated",
-                description: `Printing receipt for ${transaction.customerName}.`,
-            });
             
             // Open print window after successful DB update
             window.open(`/transactions/${transaction.id}/print`, '_blank');
@@ -68,7 +63,7 @@ function QueueItem({ transactionId }: { transactionId: string }) {
             console.error("Failed to update print status or queue:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to update print status.' });
         } finally {
-            setIsPrinting(false);
+            // No need to set isPrinting to false, as the component will unmount
         }
     };
 
@@ -118,7 +113,7 @@ function QueueItem({ transactionId }: { transactionId: string }) {
             <CardFooter className="flex gap-2">
                  <Button onClick={handlePrintAndRemove} size="sm" className="w-full" disabled={isPrinting}>
                     {isPrinting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
-                    Print
+                    Print & Remove
                 </Button>
             </CardFooter>
         </Card>
@@ -146,7 +141,7 @@ export default function QueuePage() {
                     Transactions waiting for their physical receipt to be printed.
                 </p>
             </div>
-             <Button asChild size="lg" disabled={!hasItemsInQueue} target="_blank">
+             <Button asChild size="lg" disabled={!hasItemsInQueue} >
                 <Link href="/queue/print-all">
                     <Printer className="mr-2 h-5 w-5" />
                     Print All Queued Receipts

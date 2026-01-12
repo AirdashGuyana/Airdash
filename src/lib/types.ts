@@ -24,8 +24,7 @@ export interface ActivityLog {
 
 export interface Customer {
   id: string;
-  firstName: string;
-  lastName: string;
+  name: string;
   accountNumber: string;
   address: string;
   phoneNumber?: string;

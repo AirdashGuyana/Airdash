@@ -118,7 +118,7 @@ export default function ReportsPage() {
                       <AccordionContent>
                         <DataTable
                           columns={customerColumns}
-                          data={reportData.map(r => ({...r.customer, name: `${r.customer.firstName} ${r.customer.lastName}`, monthlyTotal: r.monthlyTotal}))}
+                          data={reportData.map(r => ({...r.customer, monthlyTotal: r.monthlyTotal}))}
                           filterColumn="name"
                           filterPlaceholder="Filter by name..."
                         />

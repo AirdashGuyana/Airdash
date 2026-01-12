@@ -121,13 +121,9 @@
           "type": "string",
           "description": "Unique identifier for the customer."
         },
-        "firstName": {
+        "name": {
           "type": "string",
-          "description": "The first name of the customer."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The last name of the customer."
+          "description": "The full name of the customer."
         },
         "email": {
           "type": "string",
@@ -166,8 +162,7 @@
       },
       "required": [
         "id",
-        "firstName",
-        "lastName",
+        "name",
         "email",
         "idNumber"
       ]

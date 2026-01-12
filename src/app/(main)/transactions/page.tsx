@@ -147,11 +147,11 @@ export default function TransactionsPage() {
 
   const handleCustomerSearch = (name: string) => {
     if (name && customers) {
-      const foundCustomer = customers.find(c => `${c.firstName} ${c.lastName}`.toLowerCase() === name.toLowerCase());
+      const foundCustomer = customers.find(c => c.name.toLowerCase() === name.toLowerCase());
       if (foundCustomer) {
         setIsNewCustomer(false);
         setExistingCustomer(foundCustomer);
-        form.setValue('customerName', `${foundCustomer.firstName} ${foundCustomer.lastName}`);
+        form.setValue('customerName', foundCustomer.name);
         form.setValue('address', foundCustomer.address);
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
@@ -293,7 +293,7 @@ export default function TransactionsPage() {
 
             form.setValue('sdNumber', newSdNumberTrimmed);
             setNewSdNumber('');
-            toast({ title: "SD Number Added", description: `Added ${newSdNumberTrimmed} to ${existingCustomer.firstName} ${existingCustomer.lastName}` });
+            toast({ title: "SD Number Added", description: `Added ${newSdNumberTrimmed} to ${existingCustomer.name}` });
         } catch (error) {
             toast({ variant: 'destructive', title: "Error", description: "Failed to add SD number." });
         } finally {
@@ -301,9 +301,10 @@ export default function TransactionsPage() {
         }
     }
   
-  const generateAccountNumber = (firstName: string, lastName: string) => {
-    const firstInitial = firstName.charAt(0).toUpperCase();
-    const lastInitial = lastName.charAt(0).toUpperCase();
+  const generateAccountNumber = (fullName: string) => {
+    const names = fullName.split(' ').filter(Boolean);
+    const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : '';
     const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
     return `${firstInitial}${lastInitial}-${uniqueId}`;
   };
@@ -317,17 +318,12 @@ export default function TransactionsPage() {
     setIsSubmitting(true);
     
     let customerId = existingCustomer?.id;
-    const nameParts = values.customerName.split(' ');
-    const firstName = nameParts[0];
-    const lastName = nameParts.slice(1).join(' ');
-
 
     try {
         if (isNewCustomer) {
-            const accountNumber = generateAccountNumber(firstName, lastName);
+            const accountNumber = generateAccountNumber(values.customerName);
             const newCustomerData: Partial<Customer> = {
-                firstName: firstName,
-                lastName: lastName,
+                name: values.customerName,
                 accountNumber: accountNumber,
                 address: values.address,
                 phoneNumber: values.phoneNumber,
@@ -365,7 +361,7 @@ export default function TransactionsPage() {
         } else if (existingCustomer && values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
              const customerRef = doc(firestore, 'customers', existingCustomer.id);
              await updateDoc(customerRef, { phoneNumber: values.phoneNumber });
-             toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.firstName} ${existingCustomer.lastName}.` });
+             toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.name}.` });
         }
         
         if (!customerId) {
@@ -519,7 +515,7 @@ export default function TransactionsPage() {
                     />
                 </FormControl>
                 <datalist id="customer-suggestions">
-                    {customers?.map(c => <option key={c.id} value={`${c.firstName} ${c.lastName}`} />)}
+                    {customers?.map(c => <option key={c.id} value={c.name} />)}
                 </datalist>
                 <FormMessage />
               </FormItem>

@@ -49,7 +49,6 @@ export default function PrintCustomerProfilePage() {
       </div>
     );
   }
-  const fullName = `${customer.firstName} ${customer.lastName}`;
 
   return (
     <div className="bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
@@ -83,7 +82,7 @@ export default function PrintCustomerProfilePage() {
             
             <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none">
                 <CardHeader className="text-center space-y-4 pt-10">
-                   <h1 className="text-3xl font-bold">{fullName}</h1>
+                   <h1 className="text-3xl font-bold">{customer.name}</h1>
                    <p className="text-muted-foreground">Customer Portfolio</p>
                 </CardHeader>
                 <CardContent className="p-6 sm:p-8 space-y-8">
