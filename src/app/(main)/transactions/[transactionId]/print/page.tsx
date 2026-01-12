@@ -5,14 +5,14 @@ import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import { Customer, Transaction } from '@/lib/types';
+import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
-import { Icons } from '@/components/icons';
 import { Separator } from '@/components/ui/separator';
 import { format, parseISO, isValid } from 'date-fns';
+import Image from 'next/image';
 
 export default function PrintReceiptPage() {
   const { transactionId } = useParams();
@@ -33,7 +33,10 @@ export default function PrintReceiptPage() {
 
   const { data: customer, isLoading: isCustomerLoading } = useDoc<Customer>(customerRef);
   
-  const isLoading = isTransactionLoading || isCustomerLoading;
+  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
+  const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
+  const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
 
     const formatDate = (dateStr: string) => {
     if (!dateStr) return 'N/A';
@@ -47,7 +50,7 @@ export default function PrintReceiptPage() {
         }
       }
       // Handle ISO string or other standard date formats
-      const parsedDate = parseISO(dateStr);
+      const parsedDate = new Date(dateStr);
       if (isValid(parsedDate)) {
         return format(parsedDate, 'd MMMM yyyy');
       }
@@ -112,9 +115,11 @@ export default function PrintReceiptPage() {
                 <CardHeader className="bg-primary/5 print:bg-transparent">
                     <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
                         <div>
-                             <div className="flex items-center gap-2 mb-2">
-                                <Icons.logo className="h-8 w-8 text-primary" />
-                                <h1 className="text-2xl font-bold text-primary">Adroit Admin</h1>
+                             <div className="flex items-center gap-3 mb-2">
+                                {companyProfile?.logoUrl ? (
+                                    <Image src={companyProfile.logoUrl} alt="Company Logo" width={40} height={40} className="object-contain" />
+                                ) : null}
+                                <h1 className="text-2xl font-bold text-primary">{companyProfile?.name || 'Adroit Admin'}</h1>
                             </div>
                             <p className="text-muted-foreground">Transaction Receipt</p>
                         </div>
@@ -193,8 +198,10 @@ export default function PrintReceiptPage() {
                     <Separator />
 
                     <div className="text-center text-xs text-muted-foreground pt-4">
-                        <p>Thank you for your business.</p>
-                        <p>Adroit Admin</p>
+                        <p className="font-semibold">Licensed Gold Trader</p>
+                        <p>{companyProfile?.name}</p>
+                        <p>{companyProfile?.address}</p>
+                        <p>{companyProfile?.phone}</p>
                     </div>
 
                 </CardContent>

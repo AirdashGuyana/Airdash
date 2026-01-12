@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -9,22 +10,29 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { LogOut, User as UserIcon, Menu } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
 import { AppSidebarNav } from './app-sidebar-nav';
-import { Icons } from './icons';
+import { CompanyProfile } from '@/lib/types';
+import { doc } from 'firebase/firestore';
+import { useDoc } from '@/firebase/firestore/use-doc';
 import Link from 'next/link';
 
 export function AppHeader() {
   const auth = useAuth();
   const { user } = useUser();
   const router = useRouter();
+  const firestore = useFirestore();
+
+  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
+  const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
   
   const handleLogout = async () => {
+    if (!auth) return;
     await signOut(auth);
     router.push('/login');
   };
@@ -42,8 +50,10 @@ export function AppHeader() {
                  <SheetHeader className="p-4 border-b">
                     <SheetTitle>
                         <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-left">
-                            <Icons.logo className="h-6 w-6" />
-                            <span className="">Adroit Admin</span>
+                            {companyProfile?.logoUrl ? (
+                                <Image src={companyProfile.logoUrl} alt="Company Logo" width={24} height={24} className="object-contain" />
+                            ) : null}
+                            <span>{companyProfile?.name || 'Adroit Admin'}</span>
                         </Link>
                     </SheetTitle>
                 </SheetHeader>
@@ -78,8 +88,7 @@ export function AppHeader() {
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>{user?.displayName || user?.email}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled>Profile</DropdownMenuItem>
-          <DropdownMenuItem disabled>Settings</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => router.push('/settings')}>Settings</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={handleLogout}>
             <LogOut className="mr-2 h-4 w-4" />

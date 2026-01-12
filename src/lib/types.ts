@@ -66,4 +66,10 @@ export interface Transaction {
     } | any;
 }
 
-    
+export interface CompanyProfile {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  logoUrl: string;
+}

@@ -80,5 +80,12 @@ service cloud.firestore {
     match /transactions/{transactionId} {
       allow read, write: if isSignedIn();
     }
+    
+    /**
+     * @description Manages company profile data. Any signed-in user can manage the company profile.
+     */
+    match /company_profile/{profileId} {
+      allow read, write: if isSignedIn();
+    }
   }
 }

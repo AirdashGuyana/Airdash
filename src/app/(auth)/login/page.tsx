@@ -24,15 +24,15 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Icons } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { useAuth, useUser, useFirestore } from '@/firebase';
+import { useAuth, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { signInAnonymously, updateProfile, User as FirebaseUser } from 'firebase/auth';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
-import { User as AppUser } from '@/lib/types';
+import { collection, query, where, getDocs, limit, doc } from 'firebase/firestore';
+import { User as AppUser, CompanyProfile } from '@/lib/types';
 import { logActivity } from '@/lib/activity-log';
-
+import { useDoc } from '@/firebase/firestore/use-doc';
+import Image from 'next/image';
 
 const formSchema = z.object({
   pin: z.string().length(4, { message: 'PIN must be exactly 4 digits.' }).regex(/^\d+$/, { message: 'PIN must contain only numbers.' }),
@@ -45,6 +45,9 @@ export default function LoginPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+
+  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
+  const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -113,7 +116,7 @@ export default function LoginPage() {
     }
   }
 
-  if (isUserLoading || user) {
+  if (isUserLoading || user || isProfileLoading) {
     return (
         <div className="flex h-screen w-screen items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin" />
@@ -125,9 +128,11 @@ export default function LoginPage() {
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
         <div className="flex justify-center items-center mb-4">
-          <Icons.logo className="h-8 w-8 text-primary" />
+          {companyProfile?.logoUrl ? (
+            <Image src={companyProfile.logoUrl} alt="Company Logo" width={48} height={48} className="object-contain" />
+          ) : null}
         </div>
-        <CardTitle className="text-2xl">Adroit Admin</CardTitle>
+        <CardTitle className="text-2xl">{companyProfile?.name || 'Adroit Admin'}</CardTitle>
         <CardDescription>Enter your 4-digit PIN to access the dashboard.</CardDescription>
       </CardHeader>
       <CardContent>

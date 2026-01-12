@@ -253,6 +253,39 @@
         "priceDwt",
         "total"
       ]
+    },
+     "CompanyProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CompanyProfile",
+      "type": "object",
+      "description": "Represents the company's profile information.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Singleton ID for the company profile, e.g., 'main'."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the company."
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical address of the company."
+        },
+        "phone": {
+          "type": "string",
+          "description": "The primary contact phone number for the company."
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "URL for the company's logo.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
     }
   },
   "auth": {
@@ -339,6 +372,22 @@
             {
               "name": "transactionId",
               "description": "The unique identifier of the transaction."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/company_profile/{profileId}",
+        "definition": {
+          "entityName": "CompanyProfile",
+          "schema": {
+            "$ref": "#/backend/entities/CompanyProfile"
+          },
+          "description": "Stores the company's profile information as a singleton document.",
+          "params": [
+            {
+              "name": "profileId",
+              "description": "The singleton identifier for the company profile (e.g., 'main')."
             }
           ]
         }
