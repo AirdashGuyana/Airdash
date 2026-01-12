@@ -20,10 +20,12 @@ export function AppSidebar() {
         <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
           <Link href="/dashboard" className="flex items-center gap-3 font-semibold">
             {isLoading ? (
-              <Skeleton className="h-6 w-6 rounded-sm" />
+              <Skeleton className="h-6 w-6 rounded-full" />
             ) : (
               companyProfile?.logoUrl && (
-                <Image src={companyProfile.logoUrl} alt="Company Logo" width={24} height={24} className="object-contain" />
+                <div className="relative h-6 w-6">
+                  <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+                </div>
               )
             )}
             <span className="">{isLoading ? <Skeleton className="h-5 w-24" /> : (companyProfile?.name || 'Adroit Admin')}</span>

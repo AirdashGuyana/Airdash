@@ -1,8 +1,8 @@
 
 'use client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
-import { Camera, Loader2, Save, Upload } from "lucide-react";
+import { useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { Loader2, Save, Upload } from "lucide-react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { collection, query, where, doc, updateDoc, setDoc } from "firebase/firestore";
 import { useEffect, useState, useRef } from "react";
 import type { User as AppUser, CompanyProfile } from "@/lib/types";
+import { useDoc } from "@/firebase/firestore/use-doc";
 import { useCollection } from "@/firebase/firestore/use-collection";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
@@ -171,9 +172,11 @@ function CompanySettingsForm() {
                             <FormLabel>Company Logo</FormLabel>
                             <div className="flex items-center gap-4">
                                 {logoPreview ? (
-                                    <Image src={logoPreview} alt="Logo preview" width={64} height={64} className="rounded-md object-contain border p-1" />
+                                     <div className="relative h-16 w-16">
+                                        <Image src={logoPreview} alt="Logo preview" fill className="rounded-full object-cover border p-1" />
+                                     </div>
                                 ) : (
-                                    <div className="w-16 h-16 rounded-md bg-muted flex items-center justify-center text-xs text-muted-foreground">No Logo</div>
+                                    <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center text-xs text-muted-foreground">No Logo</div>
                                 )}
                                 <Input 
                                     type="file" 

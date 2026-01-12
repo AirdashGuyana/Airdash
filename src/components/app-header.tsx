@@ -51,7 +51,9 @@ export function AppHeader() {
                     <SheetTitle>
                         <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-left">
                             {companyProfile?.logoUrl ? (
-                                <Image src={companyProfile.logoUrl} alt="Company Logo" width={24} height={24} className="object-contain" />
+                                <div className="relative h-6 w-6">
+                                  <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+                                </div>
                             ) : null}
                             <span>{companyProfile?.name || 'Adroit Admin'}</span>
                         </Link>

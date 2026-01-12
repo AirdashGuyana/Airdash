@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
-import { format, parseISO, isValid } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import Image from 'next/image';
 
 export default function PrintReceiptPage() {
@@ -117,7 +117,9 @@ export default function PrintReceiptPage() {
                         <div>
                              <div className="flex items-center gap-3 mb-2">
                                 {companyProfile?.logoUrl ? (
-                                    <Image src={companyProfile.logoUrl} alt="Company Logo" width={40} height={40} className="object-contain" />
+                                    <div className="relative h-10 w-10">
+                                      <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+                                    </div>
                                 ) : null}
                                 <h1 className="text-2xl font-bold text-primary">{companyProfile?.name || 'Adroit Admin'}</h1>
                             </div>

@@ -129,7 +129,9 @@ export default function LoginPage() {
       <CardHeader className="text-center">
         <div className="flex justify-center items-center mb-4">
           {companyProfile?.logoUrl ? (
-            <Image src={companyProfile.logoUrl} alt="Company Logo" width={48} height={48} className="object-contain" />
+            <div className="relative h-12 w-12">
+              <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+            </div>
           ) : null}
         </div>
         <CardTitle className="text-2xl">{companyProfile?.name || 'Adroit Admin'}</CardTitle>
