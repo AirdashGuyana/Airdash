@@ -66,14 +66,18 @@ export default function PrintReceiptPage() {
                 .no-print {
                     display: none;
                 }
+                @page {
+                  size: auto;
+                  margin: 0mm;
+                }
             }
         `}</style>
 
         <div className="max-w-2xl mx-auto">
             <div className="no-print flex justify-between items-center mb-6 gap-4">
-                 <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9 shrink-0">
-                    <ArrowLeft className="h-5 w-5" />
-                    <span className="sr-only">Back</span>
+                 <Button onClick={() => router.back()} variant="outline">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back
                 </Button>
                 <Button onClick={() => window.print()}>
                     <Printer className="mr-2 h-4 w-4" />
@@ -81,7 +85,7 @@ export default function PrintReceiptPage() {
                 </Button>
             </div>
             
-            <Card className="shadow-lg print:shadow-none print:border-none">
+            <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none">
                 <CardHeader className="bg-primary/5 print:bg-transparent">
                     <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
                         <div>

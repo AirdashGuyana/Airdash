@@ -4,12 +4,18 @@ import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUser } from '@/firebase';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
+
+  // The print page has its own layout, so we don't render the main layout for it.
+  if (pathname.includes('/print')) {
+    return <>{children}</>;
+  }
 
   useEffect(() => {
     if (!isUserLoading && !user) {
