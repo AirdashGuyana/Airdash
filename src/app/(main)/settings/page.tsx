@@ -172,11 +172,11 @@ function CompanySettingsForm() {
                             <FormLabel>Company Logo</FormLabel>
                             <div className="flex items-center gap-4">
                                 {logoPreview ? (
-                                     <div className="relative h-16 w-16">
+                                     <div className="relative h-20 w-20">
                                         <Image src={logoPreview} alt="Logo preview" fill className="rounded-full object-cover border p-1" />
                                      </div>
                                 ) : (
-                                    <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center text-xs text-muted-foreground">No Logo</div>
+                                    <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center text-xs text-muted-foreground">No Logo</div>
                                 )}
                                 <Input 
                                     type="file" 

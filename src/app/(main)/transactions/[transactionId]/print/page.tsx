@@ -117,7 +117,7 @@ export default function PrintReceiptPage() {
                         <div>
                              <div className="flex items-center gap-3 mb-2">
                                 {companyProfile?.logoUrl ? (
-                                    <div className="relative h-10 w-10">
+                                    <div className="relative h-12 w-12">
                                       <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
                                     </div>
                                 ) : null}

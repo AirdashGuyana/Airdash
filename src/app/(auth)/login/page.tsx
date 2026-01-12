@@ -129,7 +129,7 @@ export default function LoginPage() {
       <CardHeader className="text-center">
         <div className="flex justify-center items-center mb-4">
           {companyProfile?.logoUrl ? (
-            <div className="relative h-12 w-12">
+            <div className="relative h-20 w-20">
               <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
             </div>
           ) : null}

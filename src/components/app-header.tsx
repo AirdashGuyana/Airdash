@@ -51,7 +51,7 @@ export function AppHeader() {
                     <SheetTitle>
                         <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-left">
                             {companyProfile?.logoUrl ? (
-                                <div className="relative h-6 w-6">
+                                <div className="relative h-8 w-8">
                                   <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
                                 </div>
                             ) : null}
