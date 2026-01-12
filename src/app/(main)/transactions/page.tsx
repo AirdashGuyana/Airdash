@@ -68,6 +68,7 @@ const transactionFormSchema = z.object({
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
   receiptUrl: z.string().optional(),
   sdNumber: z.string().min(1, { message: 'An SD number is required.' }),
+  phoneNumber: z.string().optional(),
   address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
@@ -123,6 +124,7 @@ export default function TransactionsPage() {
       g: 0,
       r: 0,
       t: 0,
+      phoneNumber: '',
       address: '',
       idType: 'ID',
       idNumber: '',
@@ -145,6 +147,7 @@ export default function TransactionsPage() {
         form.setValue('address', foundCustomer.address);
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
+        form.setValue('phoneNumber', foundCustomer.phoneNumber || '');
         form.setValue('tin', foundCustomer.tin);
         if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
           form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
@@ -163,6 +166,7 @@ export default function TransactionsPage() {
         setExistingCustomer(null);
         form.setValue('customerName', name);
         form.setValue('address', '');
+        form.setValue('phoneNumber', '');
         form.setValue('idType', 'ID');
         form.setValue('idNumber', '');
         form.setValue('tin', '');
@@ -281,6 +285,7 @@ export default function TransactionsPage() {
             const newCustomerData: { [key: string]: any } = {
                 name: formattedName,
                 address: values.address,
+                phoneNumber: values.phoneNumber,
                 idType: values.idType,
                 idNumber: values.idNumber,
                 tin: values.tin,
@@ -311,6 +316,10 @@ export default function TransactionsPage() {
                 title: 'Customer Added',
                 description: `Successfully added new customer ${formattedName}.`,
             });
+        } else if (existingCustomer && values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
+             const customerRef = doc(firestore, 'customers', existingCustomer.id);
+             await updateDoc(customerRef, { phoneNumber: values.phoneNumber });
+             toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.name}.` });
         }
         
         if (!customerId) {
@@ -334,6 +343,7 @@ export default function TransactionsPage() {
             idType: existingCustomer?.idType || values.idType || 'ID',
             idNumber: existingCustomer?.idNumber || values.idNumber || '',
             tin: existingCustomer?.tin || values.tin || '',
+            phoneNumber: values.phoneNumber || '',
             sdNumber: values.sdNumber,
             date: values.date,
             district: values.district,
@@ -488,6 +498,19 @@ export default function TransactionsPage() {
                         </AccordionTrigger>
                         <AccordionContent>
                             <div className="space-y-4 pt-4">
+                                 <FormField
+                                    control={form.control}
+                                    name="phoneNumber"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Contact Number</FormLabel>
+                                            <FormControl>
+                                            <Input placeholder="e.g. 592-123-4567" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
                                 <FormField
                                     control={form.control}
                                     name="address"
@@ -593,6 +616,23 @@ export default function TransactionsPage() {
                     </AccordionItem>
                 </Accordion>
              )}
+
+             {existingCustomer && !existingCustomer.phoneNumber && (
+                <FormField
+                    control={form.control}
+                    name="phoneNumber"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Add Contact Number</FormLabel>
+                            <FormControl>
+                            <Input placeholder="e.g. 592-123-4567" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+             )}
+
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField

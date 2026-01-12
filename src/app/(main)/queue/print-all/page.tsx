@@ -67,6 +67,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                         <div className="text-sm text-muted-foreground space-y-1">
                             <p className="font-medium text-foreground">{customer.name}</p>
                             {customer.address && <p>{customer.address}</p>}
+                            {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
                             <p>TIN: {customer.tin}</p>
                             <p>{customer.idType}: {customer.idNumber}</p>
                         </div>

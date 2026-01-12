@@ -48,6 +48,7 @@ export interface Transaction {
     customerName: string;
     date: string;
     address: string;
+    phoneNumber?: string;
     idType: 'ID' | 'PASSPORT' | 'DRIVERS';
     idNumber: string;
     tin: string;
