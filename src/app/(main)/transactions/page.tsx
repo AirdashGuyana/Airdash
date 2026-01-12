@@ -28,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Plus, PlusCircle, Printer, Upload } from 'lucide-react';
+import { Loader2, Plus, PlusCircle, Printer, Upload, Camera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc } from 'firebase/firestore';
@@ -52,6 +52,7 @@ import { allTransactionColumns } from './all-transaction-columns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { logActivity } from '@/lib/activity-log';
 import Link from 'next/link';
+import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -209,12 +210,18 @@ export default function TransactionsPage() {
     handleUpload(file, uploadType);
   };
 
-  const handleUpload = async (file: File, uploadType: 'receipt' | 'id') => {
+  const handleUpload = async (file: File | string, uploadType: 'receipt' | 'id') => {
       setIsUploading(true);
       const apiUrl = uploadType === 'receipt' ? '/api/upload-receipt' : '/api/upload-id';
       try {
           const formData = new FormData();
-          formData.append('file', file);
+           if (typeof file === 'string') {
+              const blob = await (await fetch(file)).blob();
+              formData.append('file', blob, `captured-${uploadType}.jpg`);
+          } else {
+              formData.append('file', file);
+          }
+
           const response = await fetch(apiUrl, { method: 'POST', body: formData });
           if (!response.ok) throw new Error('Failed to upload.');
           const { publicUrl } = await response.json();
@@ -590,7 +597,12 @@ export default function TransactionsPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <FormLabel>Attach ID Image</FormLabel>
-                                    <div className="flex items-center gap-4">
+                                    {capturedIdImage && (
+                                        <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border">
+                                            <Image src={capturedIdImage} alt="ID preview" fill className="object-cover" />
+                                        </div>
+                                    )}
+                                    <div className="flex items-center gap-2">
                                         <Input
                                             type="file"
                                             ref={idFileInputRef}
@@ -600,16 +612,12 @@ export default function TransactionsPage() {
                                         />
                                         <Button type="button" variant="outline" size="sm" onClick={() => idFileInputRef.current?.click()} disabled={isUploading}>
                                             {isUploading && form.getValues('idImageUrl') === '' ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
-                                            {capturedIdImage ? 'Change ID' : 'Attach ID'}
+                                            {capturedIdImage ? 'Change ID' : 'Upload ID'}
                                         </Button>
-                                        {capturedIdImage && (
-                                            <div className="flex items-center gap-2">
-                                            <div className="relative w-20 aspect-[16/9] rounded-md overflow-hidden">
-                                              <Image src={capturedIdImage} alt="ID preview" fill className="object-cover" />
-                                            </div>
-                                            <span className="text-sm text-muted-foreground">ID attached.</span>
-                                            </div>
-                                        )}
+                                         <IdCaptureDialog onImageCapture={(dataUrl) => {
+                                            setCapturedIdImage(dataUrl);
+                                            handleUpload(dataUrl, 'id');
+                                        }} isUploading={isUploading} />
                                     </div>
                                 </div>
                             </div>

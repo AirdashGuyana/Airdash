@@ -38,6 +38,7 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
+import { IdCaptureDialog } from './id-capture-dialog';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -88,14 +89,21 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     handleUpload(file);
   };
   
-  const handleUpload = async (file: File) => {
+  const handleUpload = async (file: File | string) => {
     setIsUploading(true);
     try {
         const formData = new FormData();
-        formData.append('file', file);
+        if (typeof file === 'string') {
+            const blob = await (await fetch(file)).blob();
+            formData.append('file', blob, 'captured-id.jpg');
+        } else {
+            formData.append('file', file);
+        }
+
         const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
         if (!response.ok) throw new Error('Failed to upload.');
         const { publicUrl } = await response.json();
+        
         setImagePreview(publicUrl);
         form.setValue('idImageUrl', publicUrl);
         toast({ title: 'Success', description: 'ID image uploaded.' });
@@ -267,7 +275,14 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
 
         <div className="space-y-2">
             <FormLabel>Attach ID Image</FormLabel>
-            <div className="flex items-center gap-4">
+             <div className="relative aspect-[16/9] w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
+                {imagePreview ? (
+                    <Image src={imagePreview} alt="ID preview" fill className="rounded-md object-cover" />
+                ) : (
+                    <span className="text-sm text-muted-foreground">No Image</span>
+                )}
+            </div>
+            <div className="flex items-center gap-2 justify-center">
                 <Input 
                   type="file" 
                   ref={fileInputRef} 
@@ -277,17 +292,12 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                 />
                 <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                     {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                    {imagePreview ? 'Change ID' : 'Upload ID'}
+                    {imagePreview ? 'Change' : 'Upload'}
                 </Button>
-
-                {imagePreview && (
-                <div className="flex items-center gap-2">
-                    <div className="relative w-20 aspect-[16/9] rounded-md overflow-hidden">
-                      <Image src={imagePreview} alt="ID preview" fill className="object-cover" />
-                    </div>
-                    <span className="text-sm text-muted-foreground">ID attached.</span>
-                </div>
-                )}
+                <IdCaptureDialog onImageCapture={(dataUrl) => {
+                    setImagePreview(dataUrl);
+                    handleUpload(dataUrl);
+                }} isUploading={isUploading} />
             </div>
         </div>
         <DialogFooter>

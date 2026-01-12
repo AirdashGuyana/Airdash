@@ -28,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRef, useState, useEffect } from 'react';
-import { Loader2, Save, ArrowLeft, PlusCircle, X, Upload } from 'lucide-react';
+import { Loader2, Save, ArrowLeft, PlusCircle, X, Upload, Camera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -40,6 +40,7 @@ import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
+import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -117,14 +118,21 @@ export default function EditCustomerPage() {
     handleUpload(file);
   };
   
-  const handleUpload = async (file: File) => {
+  const handleUpload = async (file: File | string) => {
     setIsUploading(true);
     try {
         const formData = new FormData();
-        formData.append('file', file, 'id-image.jpg');
+        if (typeof file === 'string') {
+            const blob = await(await fetch(file)).blob();
+            formData.append('file', blob, 'captured-id.jpg');
+        } else {
+            formData.append('file', file);
+        }
+
         const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
         if (!response.ok) throw new Error('Failed to upload.');
         const { publicUrl } = await response.json();
+
         setImagePreview(publicUrl);
         form.setValue('idImageUrl', publicUrl);
         toast({ title: 'Success', description: 'ID image uploaded.' });
@@ -443,10 +451,16 @@ export default function EditCustomerPage() {
                             className="hidden" 
                             accept="image/png, image/jpeg"
                         />
-                         <Button type="button" variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                            {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                           {imagePreview ? 'Change ID Image' : 'Upload ID Image'}
-                         </Button>
+                         <div className="flex justify-center gap-2">
+                            <Button type="button" variant="outline" className="flex-1" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                               {imagePreview ? 'Change' : 'Upload'}
+                            </Button>
+                            <IdCaptureDialog onImageCapture={(dataUrl) => {
+                                setImagePreview(dataUrl);
+                                handleUpload(dataUrl);
+                            }} isUploading={isUploading} />
+                        </div>
                     </CardContent>
                 </Card>
             </div>
