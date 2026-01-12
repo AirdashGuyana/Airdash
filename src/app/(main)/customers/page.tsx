@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -7,13 +8,17 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection } from 'firebase/firestore';
+import { collection, writeBatch, doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
 import { DataTable } from '@/components/data-table';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Wand2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import { Button } from '@/components/ui/button';
+import { useState, useMemo } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
 
 const AddCustomerDialog = dynamic(
   () => import('@/components/customers/add-customer-dialog').then(mod => mod.AddCustomerDialog),
@@ -25,8 +30,10 @@ const AddCustomerDialog = dynamic(
 
 
 export default function CustomersPage() {
-  const { isUserLoading } = useUser();
+  const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
+  const [isBackfilling, setIsBackfilling] = useState(false);
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -34,6 +41,58 @@ export default function CustomersPage() {
   }, [firestore]);
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
+
+  const customersMissingAccountNumber = useMemo(() => {
+    return customers?.filter(c => !c.accountNumber).length || 0;
+  }, [customers]);
+  
+  const generateAccountNumber = (fullName: string) => {
+    const names = fullName.split(' ').filter(Boolean);
+    const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
+    const uniqueId = Math.random().toString().slice(2, 8);
+    return `${firstInitial}${lastInitial}-${uniqueId}`;
+  };
+
+  const handleBackfill = async () => {
+    if (!firestore || !customers) return;
+    
+    const customersToUpdate = customers.filter(c => !c.accountNumber);
+    if (customersToUpdate.length === 0) {
+      toast({ title: 'No Action Needed', description: 'All customers already have an account number.' });
+      return;
+    }
+    
+    setIsBackfilling(true);
+    const batch = writeBatch(firestore);
+
+    customersToUpdate.forEach(customer => {
+      const customerRef = doc(firestore, 'customers', customer.id);
+      const newAccountNumber = generateAccountNumber(customer.name);
+      batch.update(customerRef, { accountNumber: newAccountNumber });
+    });
+
+    try {
+      await batch.commit();
+      
+      logActivity({
+        firestore,
+        user,
+        action: 'update',
+        entityType: 'Customer',
+        entityId: 'batch',
+        details: `Generated account numbers for ${customersToUpdate.length} customers.`
+      });
+      
+      toast({ title: 'Success', description: `Generated account numbers for ${customersToUpdate.length} customers.` });
+    } catch (error) {
+      console.error("Error backfilling account numbers:", error);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not generate account numbers.' });
+    } finally {
+      setIsBackfilling(false);
+    }
+  };
+
 
   const isLoading = isUserLoading || areCustomersLoading;
 
@@ -44,7 +103,17 @@ export default function CustomersPage() {
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Customers</h1>
           <p className="text-muted-foreground">View, manage, and add customers.</p>
         </div>
-        <div className="w-full md:w-auto">
+        <div className="w-full md:w-auto flex flex-col-reverse sm:flex-row gap-2">
+         {customersMissingAccountNumber > 0 && (
+            <Button variant="outline" onClick={handleBackfill} disabled={isBackfilling || isLoading}>
+              {isBackfilling ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Wand2 className="mr-2 h-4 w-4" />
+              )}
+              Generate Missing Account #s ({customersMissingAccountNumber})
+            </Button>
+          )}
          <AddCustomerDialog />
         </div>
       </div>
