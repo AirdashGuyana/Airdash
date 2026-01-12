@@ -53,6 +53,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { logActivity } from '@/lib/activity-log';
 import Link from 'next/link';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
+import { CalculatorDialog } from '@/components/calculator-dialog';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -760,9 +761,12 @@ export default function TransactionsPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Amount DWT</FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
-                      </FormControl>
+                       <div className="flex gap-2">
+                          <FormControl>
+                            <Input type="number" placeholder="0.00" {...field} />
+                          </FormControl>
+                          <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('amountDwt', val)} />
+                       </div>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -773,9 +777,12 @@ export default function TransactionsPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Price DWT</FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="0.00" {...field} />
-                      </FormControl>
+                       <div className="flex gap-2">
+                          <FormControl>
+                            <Input type="number" placeholder="0.00" {...field} />
+                          </FormControl>
+                          <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('priceDwt', val)} />
+                       </div>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -786,9 +793,12 @@ export default function TransactionsPage() {
                   render={({ field }) => (
                       <FormItem>
                       <FormLabel>US Rate</FormLabel>
-                      <FormControl>
-                          <Input type="number" placeholder="0.00" {...field} />
-                      </FormControl>
+                      <div className="flex gap-2">
+                          <FormControl>
+                              <Input type="number" placeholder="0.00" {...field} />
+                          </FormControl>
+                          <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('usRate', val)} />
+                       </div>
                       <FormMessage />
                       </FormItem>
                   )}
@@ -799,9 +809,12 @@ export default function TransactionsPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Total</FormLabel>
-                      <FormControl>
-                        <Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
-                      </FormControl>
+                      <div className="flex gap-2">
+                          <FormControl>
+                            <Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
+                          </FormControl>
+                           <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('total', val)} />
+                       </div>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -819,9 +832,12 @@ export default function TransactionsPage() {
                                 render={({ field }) => (
                                     <FormItem>
                                     <FormLabel>ER$</FormLabel>
-                                    <FormControl>
-                                        <Input type="number" placeholder="0.00" {...field} />
-                                    </FormControl>
+                                    <div className="flex gap-2">
+                                        <FormControl>
+                                            <Input type="number" placeholder="0.00" {...field} />
+                                        </FormControl>
+                                        <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} />
+                                    </div>
                                     <FormMessage />
                                     </FormItem>
                                 )}
