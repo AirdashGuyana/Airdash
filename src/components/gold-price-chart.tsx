@@ -9,25 +9,30 @@ interface PriceData {
   time: Date;
 }
 
-const POLLING_INTERVAL = 5000; // 5 seconds
-const DATA_URL = 'https://api.metalpriceapi.com/v1/latest?api_key=dummy_api_key_for_public_endpoint&base=USD&currencies=XAU';
+const POLLING_INTERVAL = 15000; // 15 seconds
+const DATA_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=1m';
 const MAX_DATAPOINTS = 30;
 
-// This is a mock fetching function because the actual public API for this is hard to find without keys.
-// In a real app, you would replace this with a call to a real financial data provider.
-// This mock simulates a real API call's structure and latency.
 const fetchLiveGoldPrice = async (): Promise<number> => {
-    // This is where you would fetch from a real API.
-    // Since we don't have a reliable free real-time API key, we will simulate a realistic price fluctuation.
-    // We'll use a static base and add a small random value to simulate market movement.
-    const basePrice = 2320.50;
-    const fluctuation = (Math.random() - 0.5) * 2; // Simulate a fluctuation of +/- $1
-    const newPrice = basePrice + fluctuation;
+    // This is a public Yahoo Finance endpoint. It's not an official API, so it could be unstable,
+    // but it's one of the few free options for near-real-time data without an API key.
+    // We add a random query parameter to try and bypass browser caching.
+    const response = await fetch(`${DATA_URL}&no_cache=${Math.random()}`);
+    if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Yahoo Finance API Error:", errorText);
+        throw new Error(`Failed to fetch from Yahoo Finance API: ${response.statusText}`);
+    }
+    const data = await response.json();
     
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 200));
+    const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
 
-    return newPrice;
+    if (typeof price !== 'number') {
+        console.error("Invalid data format from API:", data);
+        throw new Error('Invalid price data format received from the API.');
+    }
+    
+    return price;
 };
 
 
@@ -42,6 +47,10 @@ export function GoldPriceChart() {
         
         setData(currentData => {
             const newDataPoint = { price, time: new Date() };
+            // Prevent duplicate prices if the market is not moving
+            if (currentData.length > 0 && currentData[currentData.length - 1].price === price) {
+                return currentData;
+            }
             const nextData = [...currentData, newDataPoint].slice(-MAX_DATAPOINTS);
             return nextData;
         });
