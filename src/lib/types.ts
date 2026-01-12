@@ -61,6 +61,7 @@ export interface Transaction {
     r: number;
     t: number;
     receiptUrl?: string;
+    isPrinted?: boolean;
     createdAt?: {
         seconds: number;
         nanoseconds: number;

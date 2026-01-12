@@ -1,4 +1,5 @@
 
+
 'use client';
 import {
   Card,
@@ -325,7 +326,7 @@ export default function TransactionsPage() {
         const now = new Date();
         const transactionId = `VGT-${format(now, 'yyyyMMdd-HHmmss')}`;
 
-        const transactionData: Transaction = {
+        const transactionData: Omit<Transaction, 'id'> & { id: string } = {
             id: transactionId,
             customerId: customerId,
             customerName: formattedName,
@@ -346,6 +347,7 @@ export default function TransactionsPage() {
             t: values.t,
             createdAt: serverTimestamp(),
             receiptUrl: values.receiptUrl || '',
+            isPrinted: false,
         };
         
         await setDoc(doc(firestore, 'transactions', transactionId), transactionData);

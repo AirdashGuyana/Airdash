@@ -246,6 +246,10 @@
         "t": {
           "type": "number",
           "description": "The T$ value."
+        },
+        "isPrinted": {
+          "type": "boolean",
+          "description": "Indicates whether the transaction receipt has been printed."
         }
       },
       "required": [

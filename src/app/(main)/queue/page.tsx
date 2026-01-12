@@ -2,44 +2,105 @@
 'use client';
 
 import { Transaction } from '@/lib/types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { Loader2, Printer } from 'lucide-react';
+import { collection, query, where, orderBy, updateDoc, doc } from 'firebase/firestore';
+import { Loader2, Printer, CheckCircle } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
-
-const formatDate = (dateStr: string) => {
-    if (!dateStr) return 'N/A';
-    try {
-      if (dateStr.includes('.')) {
-        const [day, month, year] = dateStr.split('.');
-        const parsedDate = new Date(`${year}-${month}-${day}T12:00:00Z`);
-        if (isValid(parsedDate)) {
-          return format(parsedDate, 'd MMMM yyyy, h:mm a');
-        }
-      }
-      const parsedDate = new Date(dateStr);
-      if (isValid(parsedDate)) {
-        return format(parsedDate, 'd MMMM yyyy, h:mm a');
-      }
-      return dateStr;
-    } catch (e) {
-      return dateStr;
-    }
-};
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+
+function QueueItem({ transaction }: { transaction: Transaction }) {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const { user } = useUser();
+
+    const markAsPrinted = async () => {
+        if (!firestore) return;
+        const txRef = doc(firestore, 'transactions', transaction.id);
+        try {
+            await updateDoc(txRef, { isPrinted: true });
+
+            logActivity({
+              firestore,
+              user,
+              action: 'update',
+              entityType: 'Transaction',
+              entityId: transaction.id,
+              details: `Marked transaction for ${transaction.customerName} as printed from queue.`
+            });
+
+            toast({
+                title: "Transaction Updated",
+                description: "Marked as printed and removed from queue.",
+            });
+        } catch (error) {
+            toast({
+                variant: 'destructive',
+                title: "Error",
+                description: "Could not update transaction.",
+            });
+        }
+    };
+    
+    const transactionDate = transaction.createdAt?.seconds 
+        ? format(new Date(transaction.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a')
+        : (isValid(new Date(transaction.date)) ? format(new Date(transaction.date), 'd MMM yyyy') : transaction.date);
+
+    return (
+        <Card className="flex flex-col">
+            <CardHeader>
+                <CardTitle className="text-lg">{transaction.customerName}</CardTitle>
+                <CardDescription>{transactionDate}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 flex-grow">
+                <Separator />
+                <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Total</span>
+                    <span className="font-bold">{formatCurrency(transaction.total)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">District</span>
+                    <span className="font-medium">{transaction.district}</span>
+                </div>
+                 <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">SD Number</span>
+                    <span className="font-medium">{transaction.sdNumber}</span>
+                </div>
+            </CardContent>
+            <CardFooter className="flex gap-2">
+                 <Button asChild size="sm" className="w-full">
+                    <Link href={`/transactions/${transaction.id}/print`}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Print
+                    </Link>
+                </Button>
+                 <Button variant="outline" size="sm" className="w-full" onClick={markAsPrinted}>
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                    Mark Printed
+                </Button>
+            </CardFooter>
+        </Card>
+    )
+}
+
 
 export default function QueuePage() {
   const firestore = useFirestore();
 
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'transactions'), orderBy('createdAt', 'desc'), limit(50));
+    return query(
+        collection(firestore, 'transactions'), 
+        where('isPrinted', '==', false), 
+        orderBy('createdAt', 'desc')
+    );
   }, [firestore]);
 
   const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
@@ -47,9 +108,9 @@ export default function QueuePage() {
   return (
      <div className="space-y-6">
         <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Transaction Queue</h1>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Receipt Print Queue</h1>
             <p className="text-muted-foreground">
-            A live view of the most recent transactions.
+                Transactions waiting for their physical receipt to be printed. They are removed automatically after printing.
             </p>
         </div>
 
@@ -61,46 +122,13 @@ export default function QueuePage() {
             transactions && transactions.length > 0 ? (
                  <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {transactions.map(tx => (
-                        <Card key={tx.id} className="flex flex-col">
-                            <CardHeader>
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <CardTitle className="text-lg">{tx.customerName}</CardTitle>
-                                        <CardDescription>
-                                            {tx.createdAt?.seconds ? format(new Date(tx.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a') : formatDate(tx.date)}
-                                        </CardDescription>
-                                    </div>
-                                     <Button asChild variant="ghost" size="icon">
-                                        <Link href={`/transactions/${tx.id}/print`}>
-                                            <Printer className="h-4 w-4" />
-                                            <span className="sr-only">Print Receipt</span>
-                                        </Link>
-                                    </Button>
-                                </div>
-                            </CardHeader>
-                            <CardContent className="space-y-3 flex-grow">
-                                <Separator />
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-muted-foreground">Amount (DWT)</span>
-                                    <span className="font-medium">{tx.amountDwt.toFixed(2)}</span>
-                                </div>
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-muted-foreground">Price (DWT)</span>
-                                    <span className="font-medium">{formatCurrency(tx.priceDwt)}</span>
-                                </div>
-                                 <Separator />
-                                <div className="flex justify-between text-lg font-bold">
-                                    <span className="text-foreground">Total</span>
-                                    <span>{formatCurrency(tx.total)}</span>
-                                </div>
-                            </CardContent>
-                        </Card>
+                        <QueueItem key={tx.id} transaction={tx} />
                     ))}
                 </div>
             ) : (
-                <div className="text-center py-16">
-                    <p className="text-lg text-muted-foreground">The queue is empty.</p>
-                    <p className="text-sm text-muted-foreground">New transactions will appear here as they are created.</p>
+                <div className="text-center py-16 border-2 border-dashed rounded-lg">
+                    <h3 className="text-xl font-semibold">The print queue is empty!</h3>
+                    <p className="text-muted-foreground mt-2">New transactions will appear here ready for printing.</p>
                 </div>
             )
         )}
