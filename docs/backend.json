@@ -153,9 +153,14 @@
             "type": "string"
           }
         },
-        "idImageUrl": {
+        "idImageUrlFront": {
           "type": "string",
-          "description": "URL for the customer's ID image.",
+          "description": "URL for the customer's ID image (front).",
+          "format": "uri"
+        },
+        "idImageUrlBack": {
+          "type": "string",
+          "description": "URL for the customer's ID image (back).",
           "format": "uri"
         }
       },

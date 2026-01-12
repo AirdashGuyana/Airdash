@@ -6,7 +6,7 @@ import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer } from '@/lib/types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
@@ -86,19 +86,28 @@ export default function PrintCustomerProfilePage() {
                    <p className="text-muted-foreground">Customer Portfolio</p>
                 </CardHeader>
                 <CardContent className="p-6 sm:p-8 space-y-8">
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                         <div className="md:col-span-1">
-                            {customer.idImageUrl ? (
-                                <div className="relative aspect-[16/9] w-full rounded-lg border shadow-md overflow-hidden">
-                                   <Image src={customer.idImageUrl} alt="Customer ID" fill objectFit="cover" />
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                         <div className="md:col-span-1 space-y-4">
+                            {customer.idImageUrlFront ? (
+                                <div className="relative aspect-video w-full rounded-lg border shadow-md overflow-hidden">
+                                   <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill objectFit="cover" />
                                 </div>
                             ) : (
-                                <div className="aspect-[16/9] w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                                    <span>No ID Image</span>
+                                <div className="aspect-video w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                    <span>No ID Image (Front)</span>
+                                </div>
+                            )}
+                             {customer.idImageUrlBack ? (
+                                <div className="relative aspect-video w-full rounded-lg border shadow-md overflow-hidden">
+                                   <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill objectFit="cover" />
+                                </div>
+                            ) : (
+                                <div className="aspect-video w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                    <span>No ID Image (Back)</span>
                                 </div>
                             )}
                          </div>
-                         <div className="md:col-span-2 space-y-6">
+                         <div className="md:col-span-1 space-y-6">
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="text-lg">Contact & Address</CardTitle>

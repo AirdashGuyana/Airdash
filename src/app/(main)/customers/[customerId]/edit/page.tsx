@@ -28,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRef, useState, useEffect } from 'react';
-import { Loader2, Save, ArrowLeft, PlusCircle, X, Upload, Camera } from 'lucide-react';
+import { Loader2, Save, ArrowLeft, PlusCircle, X, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -41,6 +41,7 @@ import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'fireba
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
+import { Separator } from '@/components/ui/separator';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -49,7 +50,8 @@ const customerFormSchema = z.object({
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
-  idImageUrl: z.string().optional(),
+  idImageUrlFront: z.string().optional(),
+  idImageUrlBack: z.string().optional(),
 });
 
 type CustomerFormData = z.infer<typeof customerFormSchema>;
@@ -62,11 +64,14 @@ export default function EditCustomerPage() {
   const { user } = useUser();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isUploadingFront, setIsUploadingFront] = useState(false);
+  const [isUploadingBack, setIsUploadingBack] = useState(false);
+  const [imagePreviewFront, setImagePreviewFront] = useState<string | null>(null);
+  const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
   const [newSdNumber, setNewSdNumber] = useState('');
   
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileInputFrontRef = useRef<HTMLInputElement>(null);
+  const fileInputBackRef = useRef<HTMLInputElement>(null);
   
   const customerRef = useMemoFirebase(() => {
     if (!firestore || !customerId) return null;
@@ -84,7 +89,8 @@ export default function EditCustomerPage() {
       idType: 'ID',
       idNumber: '',
       tin: '',
-      idImageUrl: '',
+      idImageUrlFront: '',
+      idImageUrlBack: '',
     },
   });
 
@@ -97,29 +103,37 @@ export default function EditCustomerPage() {
         idType: customer.idType,
         idNumber: customer.idNumber,
         tin: customer.tin,
-        idImageUrl: customer.idImageUrl,
+        idImageUrlFront: customer.idImageUrlFront,
+        idImageUrlBack: customer.idImageUrlBack,
       });
-      if (customer.idImageUrl) {
-        setImagePreview(customer.idImageUrl);
+      if (customer.idImageUrlFront) {
+        setImagePreviewFront(customer.idImageUrlFront);
+      }
+      if (customer.idImageUrlBack) {
+        setImagePreviewBack(customer.idImageUrlBack);
       }
     }
   }, [customer, form]);
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, side: 'front' | 'back') => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
     reader.onloadend = () => {
-      setImagePreview(reader.result as string);
+      const result = reader.result as string;
+      if (side === 'front') setImagePreviewFront(result);
+      else setImagePreviewBack(result);
     };
     reader.readAsDataURL(file);
 
-    handleUpload(file);
+    handleUpload(file, side);
   };
   
-  const handleUpload = async (file: File | string) => {
-    setIsUploading(true);
+  const handleUpload = async (file: File | string, side: 'front' | 'back') => {
+    if (side === 'front') setIsUploadingFront(true);
+    else setIsUploadingBack(true);
+
     try {
         const formData = new FormData();
         if (typeof file === 'string') {
@@ -133,14 +147,21 @@ export default function EditCustomerPage() {
         if (!response.ok) throw new Error('Failed to upload.');
         const { publicUrl } = await response.json();
 
-        setImagePreview(publicUrl);
-        form.setValue('idImageUrl', publicUrl);
-        toast({ title: 'Success', description: 'ID image uploaded.' });
+        if (side === 'front') {
+            setImagePreviewFront(publicUrl);
+            form.setValue('idImageUrlFront', publicUrl);
+        } else {
+            setImagePreviewBack(publicUrl);
+            form.setValue('idImageUrlBack', publicUrl);
+        }
+        toast({ title: 'Success', description: `ID image (${side}) uploaded.` });
     } catch (error) {
         toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-        setImagePreview(customer?.idImageUrl || null); // Revert on failure
+        if (side === 'front') setImagePreviewFront(customer?.idImageUrlFront || null); // Revert on failure
+        else setImagePreviewBack(customer?.idImageUrlBack || null); // Revert on failure
     } finally {
-        setIsUploading(false);
+        if (side === 'front') setIsUploadingFront(false);
+        else setIsUploadingBack(false);
     }
   };
   
@@ -216,7 +237,8 @@ export default function EditCustomerPage() {
             updatedAt: serverTimestamp(),
         };
         
-        updatedData.idImageUrl = values.idImageUrl || '';
+        updatedData.idImageUrlFront = values.idImageUrlFront || '';
+        updatedData.idImageUrlBack = values.idImageUrlBack || '';
 
         await updateDoc(customerRef, updatedData);
 
@@ -275,6 +297,8 @@ export default function EditCustomerPage() {
       </div>
     );
   }
+
+  const isUploading = isUploadingFront || isUploadingBack;
 
   return (
     <Form {...form}>
@@ -435,31 +459,54 @@ export default function EditCustomerPage() {
             </div>
             <div className="lg:col-span-1 space-y-6">
                 <Card>
-                    <CardHeader><CardTitle>ID Image</CardTitle></CardHeader>
+                    <CardHeader><CardTitle>ID Image (Front)</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="relative aspect-[16/9] w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
-                            {imagePreview ? (
-                                <Image src={imagePreview} alt="ID preview" fill className="rounded-md object-cover" />
+                        <div className="relative aspect-video w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
+                            {imagePreviewFront ? (
+                                <Image src={imagePreviewFront} alt="ID front preview" fill className="rounded-md object-cover" />
                             ) : (
                                 <span className="text-sm text-muted-foreground">No Image</span>
                             )}
                         </div>
                         <Input 
                             type="file" 
-                            ref={fileInputRef} 
-                            onChange={handleFileSelect} 
+                            ref={fileInputFrontRef} 
+                            onChange={(e) => handleFileSelect(e, 'front')} 
                             className="hidden" 
                             accept="image/png, image/jpeg"
                         />
                          <div className="flex justify-center gap-2">
-                            <Button type="button" variant="outline" className="flex-1" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                               {imagePreview ? 'Change' : 'Upload'}
+                            <Button type="button" variant="outline" className="flex-1" onClick={() => fileInputFrontRef.current?.click()} disabled={isUploading}>
+                                {isUploadingFront ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                               {imagePreviewFront ? 'Change' : 'Upload'}
                             </Button>
-                            <IdCaptureDialog onImageCapture={(dataUrl) => {
-                                setImagePreview(dataUrl);
-                                handleUpload(dataUrl);
-                            }} isUploading={isUploading} />
+                            <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'front')} isUploading={isUploadingFront} />
+                        </div>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader><CardTitle>ID Image (Back)</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="relative aspect-video w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
+                            {imagePreviewBack ? (
+                                <Image src={imagePreviewBack} alt="ID back preview" fill className="rounded-md object-cover" />
+                            ) : (
+                                <span className="text-sm text-muted-foreground">No Image</span>
+                            )}
+                        </div>
+                        <Input 
+                            type="file" 
+                            ref={fileInputBackRef} 
+                            onChange={(e) => handleFileSelect(e, 'back')} 
+                            className="hidden" 
+                            accept="image/png, image/jpeg"
+                        />
+                         <div className="flex justify-center gap-2">
+                            <Button type="button" variant="outline" className="flex-1" onClick={() => fileInputBackRef.current?.click()} disabled={isUploading}>
+                                {isUploadingBack ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                               {imagePreviewBack ? 'Change' : 'Upload'}
+                            </Button>
+                            <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'back')} isUploading={isUploadingBack} />
                         </div>
                     </CardContent>
                 </Card>

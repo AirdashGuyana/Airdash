@@ -30,8 +30,8 @@ import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useRef, useState, useEffect } from 'react';
-import { Camera, Loader2, Plus, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Loader2, Plus, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -39,6 +39,7 @@ import { useFirestore, useUser } from '@/firebase';
 import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from './id-capture-dialog';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -48,7 +49,8 @@ const customerFormSchema = z.object({
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
   sdNumber: z.string().min(1, { message: 'SD# is required.' }),
-  idImageUrl: z.string().optional(),
+  idImageUrlFront: z.string().optional(),
+  idImageUrlBack: z.string().optional(),
 });
 
 function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
@@ -56,11 +58,13 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
   const { user } = useUser();
-  const [isUploading, setIsUploading] = useState(false);
+  const [isUploadingFront, setIsUploadingFront] = useState(false);
+  const [isUploadingBack, setIsUploadingBack] = useState(false);
 
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
+  const [imagePreviewFront, setImagePreviewFront] = useState<string | null>(null);
+  const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
+  const fileInputFrontRef = useRef<HTMLInputElement>(null);
+  const fileInputBackRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<z.infer<typeof customerFormSchema>>({
     resolver: zodResolver(customerFormSchema),
@@ -72,25 +76,30 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       idNumber: '',
       tin: '',
       sdNumber: '',
-      idImageUrl: '',
+      idImageUrlFront: '',
+      idImageUrlBack: '',
     },
   });
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, side: 'front' | 'back') => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
     reader.onloadend = () => {
-        setImagePreview(reader.result as string);
+      const result = reader.result as string;
+      if (side === 'front') setImagePreviewFront(result);
+      else setImagePreviewBack(result);
     };
     reader.readAsDataURL(file);
 
-    handleUpload(file);
+    handleUpload(file, side);
   };
   
-  const handleUpload = async (file: File | string) => {
-    setIsUploading(true);
+  const handleUpload = async (file: File | string, side: 'front' | 'back') => {
+    if (side === 'front') setIsUploadingFront(true);
+    else setIsUploadingBack(true);
+
     try {
         const formData = new FormData();
         if (typeof file === 'string') {
@@ -104,14 +113,21 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
         if (!response.ok) throw new Error('Failed to upload.');
         const { publicUrl } = await response.json();
         
-        setImagePreview(publicUrl);
-        form.setValue('idImageUrl', publicUrl);
-        toast({ title: 'Success', description: 'ID image uploaded.' });
+        if (side === 'front') {
+            form.setValue('idImageUrlFront', publicUrl);
+            setImagePreviewFront(publicUrl);
+        } else {
+            form.setValue('idImageUrlBack', publicUrl);
+            setImagePreviewBack(publicUrl);
+        }
+        toast({ title: 'Success', description: `ID image (${side}) uploaded.` });
     } catch (error) {
         toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-        setImagePreview(null);
+        if (side === 'front') setImagePreviewFront(null);
+        else setImagePreviewBack(null);
     } finally {
-        setIsUploading(false);
+        if (side === 'front') setIsUploadingFront(false);
+        else setIsUploadingBack(false);
     }
   };
   
@@ -134,7 +150,8 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       name: formattedName,
       sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
-      idImageUrl: values.idImageUrl || '',
+      idImageUrlFront: values.idImageUrlFront || '',
+      idImageUrlBack: values.idImageUrlBack || '',
     };
     delete (customerData as any).sdNumber;
 
@@ -166,6 +183,8 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
         setIsSubmitting(false);
     }
   }
+
+  const isUploading = isUploadingFront || isUploadingBack;
 
   return (
     <Form {...form}>
@@ -273,32 +292,59 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
             />
         </div>
 
-        <div className="space-y-2">
-            <FormLabel>Attach ID Image</FormLabel>
-             <div className="relative aspect-[16/9] w-full max-w-sm mx-auto rounded-lg border bg-muted flex items-center justify-center">
-                {imagePreview ? (
-                    <Image src={imagePreview} alt="ID preview" fill className="rounded-md object-cover" />
-                ) : (
-                    <span className="text-sm text-muted-foreground">No Image</span>
-                )}
-            </div>
-            <div className="flex items-center gap-2 justify-center">
-                <Input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={handleFileSelect} 
-                  className="hidden" 
-                  accept="image/png, image/jpeg"
-                />
-                <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                    {imagePreview ? 'Change' : 'Upload'}
-                </Button>
-                <IdCaptureDialog onImageCapture={(dataUrl) => {
-                    setImagePreview(dataUrl);
-                    handleUpload(dataUrl);
-                }} isUploading={isUploading} />
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+             <Card>
+                <CardHeader className="p-4"><CardTitle className="text-base">ID Image (Front)</CardTitle></CardHeader>
+                <CardContent className="p-4 space-y-2">
+                    <div className="relative aspect-video w-full rounded-lg border bg-muted flex items-center justify-center">
+                        {imagePreviewFront ? (
+                            <Image src={imagePreviewFront} alt="ID front preview" fill className="rounded-md object-cover" />
+                        ) : (
+                            <span className="text-sm text-muted-foreground">No Image</span>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2 justify-center">
+                        <Input 
+                        type="file" 
+                        ref={fileInputFrontRef} 
+                        onChange={(e) => handleFileSelect(e, 'front')} 
+                        className="hidden" 
+                        accept="image/png, image/jpeg"
+                        />
+                        <Button type="button" variant="outline" onClick={() => fileInputFrontRef.current?.click()} disabled={isUploadingFront}>
+                            {isUploadingFront ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                            {imagePreviewFront ? 'Change' : 'Upload'}
+                        </Button>
+                        <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'front')} isUploading={isUploadingFront} />
+                    </div>
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader className="p-4"><CardTitle className="text-base">ID Image (Back)</CardTitle></CardHeader>
+                <CardContent className="p-4 space-y-2">
+                    <div className="relative aspect-video w-full rounded-lg border bg-muted flex items-center justify-center">
+                        {imagePreviewBack ? (
+                            <Image src={imagePreviewBack} alt="ID back preview" fill className="rounded-md object-cover" />
+                        ) : (
+                            <span className="text-sm text-muted-foreground">No Image</span>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2 justify-center">
+                        <Input 
+                        type="file" 
+                        ref={fileInputBackRef} 
+                        onChange={(e) => handleFileSelect(e, 'back')} 
+                        className="hidden" 
+                        accept="image/png, image/jpeg"
+                        />
+                        <Button type="button" variant="outline" onClick={() => fileInputBackRef.current?.click()} disabled={isUploadingBack}>
+                            {isUploadingBack ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                            {imagePreviewBack ? 'Change' : 'Upload'}
+                        </Button>
+                        <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'back')} isUploading={isUploadingBack} />
+                    </div>
+                </CardContent>
+            </Card>
         </div>
         <DialogFooter>
           <Button type="submit" disabled={isSubmitting || isUploading} className="w-full">
@@ -322,14 +368,14 @@ export function AddCustomerDialog() {
           Add Customer
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-md w-full">
+      <DialogContent className="max-w-2xl w-full">
         <DialogHeader>
           <DialogTitle>Add New Customer</DialogTitle>
           <DialogDescription>
             Fill out the form below to add a new customer to the system.
           </DialogDescription>
         </DialogHeader>
-        <div className="py-4">
+        <div className="py-4 max-h-[80vh] overflow-y-auto pr-2">
           <AddCustomerForm onFinished={() => setIsFormOpen(false)} />
         </div>
       </DialogContent>
