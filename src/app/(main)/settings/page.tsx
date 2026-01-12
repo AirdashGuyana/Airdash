@@ -1,7 +1,7 @@
 
 'use client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
 import { Camera, Loader2, Save } from "lucide-react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { collection, query, where, doc, updateDoc, setDoc } from "firebase/firestore";
 import { useEffect, useState, useRef } from "react";
 import type { User as AppUser, CompanyProfile } from "@/lib/types";
-import { useCollection, useDoc } from "@/firebase/firestore/use-collection";
+import { useCollection } from "@/firebase/firestore/use-collection";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
