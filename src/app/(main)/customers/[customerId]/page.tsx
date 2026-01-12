@@ -4,7 +4,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { doc, collection, query, where } from 'firebase/firestore';
+import { doc, collection, query, where, updateDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,6 +17,15 @@ import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { useEffect } from 'react';
+
+const generateAccountNumber = (fullName: string) => {
+    const names = fullName.split(' ').filter(Boolean);
+    const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
+    const uniqueId = Math.random().toString().slice(2, 8);
+    return `${firstInitial}${lastInitial}-${uniqueId}`;
+};
 
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();
@@ -35,6 +44,16 @@ export default function CustomerDetailsPage() {
 
   const { data: customer, isLoading: isCustomerLoading } = useDoc<Customer>(customerRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+
+  useEffect(() => {
+    // Backfill accountNumber for existing customers
+    if (customer && !customer.accountNumber && customerRef) {
+      const newAccountNumber = generateAccountNumber(customer.name);
+      updateDoc(customerRef, { accountNumber: newAccountNumber })
+        .catch(err => console.error("Failed to backfill account number:", err));
+    }
+  }, [customer, customerRef]);
+
 
   if (isCustomerLoading) {
     return (
@@ -242,3 +261,5 @@ export default function CustomerDetailsPage() {
     </div>
   );
 }
+
+    
