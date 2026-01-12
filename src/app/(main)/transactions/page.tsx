@@ -1,4 +1,3 @@
-
 'use client';
 import {
   Card,
@@ -28,7 +27,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Loader2, Plus, PlusCircle } from 'lucide-react';
+import { Camera, Loader2, Plus, PlusCircle, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion } from 'firebase/firestore';
@@ -52,6 +51,7 @@ import { DataTable } from '@/components/data-table';
 import { allTransactionColumns } from './all-transaction-columns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { logActivity } from '@/lib/activity-log';
+import Link from 'next/link';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -416,6 +416,14 @@ export default function TransactionsPage() {
         toast({
           title: 'Transaction Added',
           description: `Successfully added transaction for ${formattedName}.`,
+          action: (
+             <Button asChild variant="secondary" size="sm">
+                <Link href={`/transactions/${transactionDocRef.id}/print`}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    Print Receipt
+                </Link>
+            </Button>
+          )
         });
         form.reset();
         setCustomerNameInput('');
@@ -893,7 +901,3 @@ export default function TransactionsPage() {
     </div>
   );
 }
-
-    
-
-    

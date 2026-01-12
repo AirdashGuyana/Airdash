@@ -1,0 +1,178 @@
+
+'use client';
+
+import { useParams, useRouter } from 'next/navigation';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { doc } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { Customer, Transaction } from '@/lib/types';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { Loader2, ArrowLeft, Printer } from 'lucide-react';
+import { Icons } from '@/components/icons';
+import { Separator } from '@/components/ui/separator';
+
+export default function PrintReceiptPage() {
+  const { transactionId } = useParams();
+  const firestore = useFirestore();
+  const router = useRouter();
+
+  const transactionRef = useMemoFirebase(() => {
+    if (!firestore || !transactionId) return null;
+    return doc(firestore, 'transactions', transactionId as string);
+  }, [firestore, transactionId]);
+
+  const { data: transaction, isLoading: isTransactionLoading } = useDoc<Transaction>(transactionRef);
+
+  const customerRef = useMemoFirebase(() => {
+    if (!firestore || !transaction?.customerId) return null;
+    return doc(firestore, 'customers', transaction.customerId);
+  }, [firestore, transaction?.customerId]);
+
+  const { data: customer, isLoading: isCustomerLoading } = useDoc<Customer>(customerRef);
+  
+  const isLoading = isTransactionLoading || isCustomerLoading;
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!transaction || !customer) {
+    return (
+      <div className="flex h-screen items-center justify-center p-4">
+        <Card>
+            <CardHeader><CardTitle>Not Found</CardTitle></CardHeader>
+            <CardContent><p>The transaction or customer could not be found.</p></CardContent>
+        </Card>
+      </div>
+    );
+  }
+  
+  const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+
+  return (
+    <div className="bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
+        <style jsx global>{`
+            @media print {
+                body {
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }
+                .no-print {
+                    display: none;
+                }
+            }
+        `}</style>
+
+        <div className="max-w-2xl mx-auto">
+            <div className="no-print flex justify-between items-center mb-6 gap-4">
+                 <Button onClick={() => router.back()} variant="outline" size="icon" className="h-9 w-9 shrink-0">
+                    <ArrowLeft className="h-5 w-5" />
+                    <span className="sr-only">Back</span>
+                </Button>
+                <Button onClick={() => window.print()}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    Print Receipt
+                </Button>
+            </div>
+            
+            <Card className="shadow-lg print:shadow-none print:border-none">
+                <CardHeader className="bg-primary/5 print:bg-transparent">
+                    <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+                        <div>
+                             <div className="flex items-center gap-2 mb-2">
+                                <Icons.logo className="h-8 w-8 text-primary" />
+                                <h1 className="text-2xl font-bold text-primary">Adroit Admin</h1>
+                            </div>
+                            <p className="text-muted-foreground">Transaction Receipt</p>
+                        </div>
+                        <div className="text-left sm:text-right">
+                            <p className="font-semibold">{transaction.date}</p>
+                            <p className="text-sm text-muted-foreground">Transaction ID: {transaction.id}</p>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-6 space-y-6">
+                    <div className="grid sm:grid-cols-2 gap-6">
+                         <div>
+                            <h3 className="font-semibold mb-2">Customer Details</h3>
+                            <div className="text-sm text-muted-foreground space-y-1">
+                                <p className="font-medium text-foreground">{customer.name}</p>
+                                <p>{customer.address}</p>
+                                <p>TIN: {customer.tin}</p>
+                                <p>{customer.idType}: {customer.idNumber}</p>
+                            </div>
+                        </div>
+                        <div>
+                             <h3 className="font-semibold mb-2">Transaction Info</h3>
+                             <div className="text-sm text-muted-foreground space-y-1">
+                                <p>District: {transaction.district}</p>
+                                <p>SD Number: {transaction.sdNumber}</p>
+                             </div>
+                        </div>
+                    </div>
+                   
+                    <Separator />
+
+                    <div>
+                        <h3 className="font-semibold mb-2">Purchase Summary</h3>
+                        <div className="flow-root">
+                           <div className="-mx-6 -my-2">
+                            <div className="py-2 px-6 flex justify-between">
+                                <p>Amount (DWT)</p>
+                                <p>{transaction.amountDwt.toFixed(2)}</p>
+                            </div>
+                             <div className="py-2 px-6 flex justify-between">
+                                <p>Price (DWT)</p>
+                                <p>{formatCurrency(transaction.priceDwt)}</p>
+                            </div>
+                             <div className="py-2 px-6 flex justify-between bg-primary/5 font-semibold text-primary">
+                                <p>Total</p>
+                                <p>{formatCurrency(transaction.total)}</p>
+                            </div>
+                           </div>
+                        </div>
+                    </div>
+
+                     <Separator />
+
+                    <div>
+                        <h3 className="font-semibold mb-2">Tax Calculation</h3>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                             <div className="space-y-1">
+                                <p className="text-muted-foreground">ER$</p>
+                                <p className="font-medium">{formatCurrency(transaction.er)}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <p className="text-muted-foreground">G$</p>
+                                <p className="font-medium">{formatCurrency(transaction.g)}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <p className="text-muted-foreground">R$</p>
+                                <p className="font-medium">{formatCurrency(transaction.r)}</p>
+                            </div>
+                             <div className="space-y-1">
+                                <p className="text-muted-foreground">T$</p>
+                                <p className="font-medium">{formatCurrency(transaction.t)}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <Separator />
+
+                    <div className="text-center text-xs text-muted-foreground pt-4">
+                        <p>Thank you for your business.</p>
+                        <p>Adroit Admin</p>
+                    </div>
+
+                </CardContent>
+            </Card>
+        </div>
+    </div>
+  );
+}

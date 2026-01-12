@@ -4,7 +4,7 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { Transaction } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ArrowUpDown, MoreHorizontal, Image as ImageIcon } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Image as ImageIcon, Printer } from 'lucide-react';
 import { format, parse } from 'date-fns';
 import Image from 'next/image';
 import {
@@ -225,6 +225,10 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => router.push(`/transactions/${transaction.id}/edit`)}>
                   Edit
+                </DropdownMenuItem>
+                 <DropdownMenuItem onClick={() => router.push(`/transactions/${transaction.id}/print`)}>
+                  <Printer className="mr-2 h-4 w-4" />
+                  Print Receipt
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DeleteTransactionMenuItem transaction={transaction} />
