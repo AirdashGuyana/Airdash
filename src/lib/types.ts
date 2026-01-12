@@ -56,6 +56,7 @@ export interface Transaction {
     priceDwt: number;
     total: number;
     er: number;
+    usRate: number;
     g: number;
     r: number;
     t: number;

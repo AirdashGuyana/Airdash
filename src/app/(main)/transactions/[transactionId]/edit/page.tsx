@@ -40,6 +40,7 @@ const transactionFormSchema = z.object({
   priceDwt: z.coerce.number().min(0),
   total: z.coerce.number(),
   er: z.coerce.number().min(0),
+  usRate: z.coerce.number().min(0),
   g: z.coerce.number().min(0),
   r: z.coerce.number().min(0),
   t: z.coerce.number().min(0),
@@ -72,6 +73,7 @@ export default function EditTransactionPage() {
       priceDwt: 0,
       total: 0,
       er: 0,
+      usRate: 0,
       g: 0,
       r: 0,
       t: 0,
@@ -89,7 +91,8 @@ export default function EditTransactionPage() {
         priceDwt: transaction.priceDwt,
         total: transaction.total,
         er: transaction.er,
-g: transaction.g,
+        usRate: transaction.usRate,
+        g: transaction.g,
         r: transaction.r,
         t: transaction.t,
       });
@@ -276,13 +279,24 @@ g: transaction.g,
                         <AccordionContent>
                            <Card>
                                 <CardContent className="pt-6">
-                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6">
                                         <FormField
                                             control={form.control}
                                             name="er"
                                             render={({ field }) => (
                                                 <FormItem>
                                                 <FormLabel>ER$</FormLabel>
+                                                <FormControl><Input type="number" {...field} /></FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                            />
+                                        <FormField
+                                            control={form.control}
+                                            name="usRate"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel>US Rate</FormLabel>
                                                 <FormControl><Input type="number" {...field} /></FormControl>
                                                 <FormMessage />
                                                 </FormItem>

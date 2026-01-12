@@ -231,6 +231,10 @@
           "type": "number",
           "description": "The ER$ value."
         },
+        "usRate": {
+          "type": "number",
+          "description": "The US Rate for the transaction."
+        },
         "g": {
           "type": "number",
           "description": "The G$ value."

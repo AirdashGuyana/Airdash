@@ -177,10 +177,14 @@ export default function PrintReceiptPage() {
 
                     <div>
                         <h3 className="font-semibold mb-2">Tax Calculation</h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm">
                              <div className="space-y-1">
                                 <p className="text-muted-foreground">ER$</p>
                                 <p className="font-medium">{formatCurrency(transaction.er)}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <p className="text-muted-foreground">US Rate</p>
+                                <p className="font-medium">{formatCurrency(transaction.usRate)}</p>
                             </div>
                             <div className="space-y-1">
                                 <p className="text-muted-foreground">G$</p>
@@ -200,11 +204,11 @@ export default function PrintReceiptPage() {
                     <Separator />
 
                      <div className="grid grid-cols-2 gap-12 pt-16">
-                        <div className="border-t border-foreground pt-2">
-                            <p className="text-center font-medium">Managing Director</p>
+                        <div className="border-t border-foreground pt-2 text-center">
+                            <p className="font-medium">Managing Director</p>
                         </div>
-                        <div className="border-t border-foreground pt-2">
-                            <p className="text-center font-medium">Received by</p>
+                        <div className="border-t border-foreground pt-2 text-center">
+                            <p className="font-medium">Received by</p>
                         </div>
                     </div>
                     

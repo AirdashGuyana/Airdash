@@ -28,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Loader2, Plus, PlusCircle, Printer, Upload } from 'lucide-react';
+import { Loader2, Plus, PlusCircle, Printer, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc } from 'firebase/firestore';
@@ -61,6 +61,7 @@ const transactionFormSchema = z.object({
   priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
   total: z.coerce.number(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
+  usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
   r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
@@ -117,6 +118,7 @@ export default function TransactionsPage() {
       priceDwt: 0,
       total: 0,
       er: 210,
+      usRate: 0,
       g: 0,
       r: 0,
       t: 0,
@@ -338,6 +340,7 @@ export default function TransactionsPage() {
             priceDwt: values.priceDwt,
             total: values.total,
             er: values.er,
+            usRate: values.usRate,
             g: values.g,
             r: values.r,
             t: values.t,
@@ -387,7 +390,6 @@ export default function TransactionsPage() {
   }
   
   const isLoading = isUserLoading || areCustomersLoading;
-  const customerNameValue = form.getValues('customerName');
 
   if (isLoading) {
      return (
@@ -420,7 +422,7 @@ export default function TransactionsPage() {
      );
   }
 
-  const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameValue);
+  const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameInput);
   const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
 
 
@@ -692,13 +694,26 @@ export default function TransactionsPage() {
                 <AccordionItem value="item-1">
                     <AccordionTrigger>Tax Calculation</AccordionTrigger>
                     <AccordionContent>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4">
                             <FormField
                                 control={form.control}
                                 name="er"
                                 render={({ field }) => (
                                     <FormItem>
                                     <FormLabel>ER$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                             <FormField
+                                control={form.control}
+                                name="usRate"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>US Rate</FormLabel>
                                     <FormControl>
                                         <Input type="number" placeholder="0.00" {...field} />
                                     </FormControl>
