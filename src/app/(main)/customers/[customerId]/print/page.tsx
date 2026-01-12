@@ -103,7 +103,11 @@ export default function PrintCustomerProfilePage() {
                                 <CardHeader>
                                     <CardTitle className="text-lg">Contact & Address</CardTitle>
                                 </CardHeader>
-                                <CardContent className="text-sm space-y-2">
+                                <CardContent className="text-sm space-y-4">
+                                     <div className="grid gap-1">
+                                        <p className="font-medium text-muted-foreground">Contact Number</p>
+                                        <p>{customer.phoneNumber || 'N/A'}</p>
+                                    </div>
                                      <div className="grid gap-1">
                                         <p className="font-medium text-muted-foreground">Address</p>
                                         <p>{customer.address}</p>

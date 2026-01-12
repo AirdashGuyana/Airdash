@@ -26,6 +26,7 @@ export interface Customer {
   id: string;
   name: string;
   address: string;
+  phoneNumber?: string;
   idType: 'ID' | 'PASSPORT' | 'DRIVERS';
   idNumber: string;
   tin: string;

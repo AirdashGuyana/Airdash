@@ -143,10 +143,16 @@ export default function CustomerDetailsPage() {
                     <CardDescription>Personal and identification details.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="grid gap-2 text-sm">
-                        <p className="font-medium text-muted-foreground">Address</p>
-                        <p>{customer.address}</p>
-                    </div>
+                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                        <div className="grid gap-2">
+                           <p className="font-medium text-muted-foreground">Contact Number</p>
+                           <p>{customer.phoneNumber || 'N/A'}</p>
+                        </div>
+                         <div className="grid gap-2">
+                           <p className="font-medium text-muted-foreground">Address</p>
+                           <p>{customer.address}</p>
+                        </div>
+                     </div>
                     <Separator />
                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                         <div className="grid gap-2">

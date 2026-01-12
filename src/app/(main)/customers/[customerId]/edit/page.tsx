@@ -44,6 +44,7 @@ import { logActivity } from '@/lib/activity-log';
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   address: z.string().min(1, { message: 'Address is required.' }),
+  phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
@@ -78,6 +79,7 @@ export default function EditCustomerPage() {
     defaultValues: {
       name: '',
       address: '',
+      phoneNumber: '',
       idType: 'ID',
       idNumber: '',
       tin: '',
@@ -90,6 +92,7 @@ export default function EditCustomerPage() {
       form.reset({
         name: customer.name,
         address: customer.address,
+        phoneNumber: customer.phoneNumber || '',
         idType: customer.idType,
         idNumber: customer.idNumber,
         tin: customer.tin,
@@ -293,19 +296,34 @@ export default function EditCustomerPage() {
                 <Card>
                     <CardHeader><CardTitle>Personal Details</CardTitle></CardHeader>
                     <CardContent className="space-y-6">
-                    <FormField
-                        control={form.control}
-                        name="name"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Name</FormLabel>
-                            <FormControl>
-                            <Input placeholder="John Doe" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <FormField
+                          control={form.control}
+                          name="name"
+                          render={({ field }) => (
+                          <FormItem>
+                              <FormLabel>Name</FormLabel>
+                              <FormControl>
+                              <Input placeholder="John Doe" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                          </FormItem>
+                          )}
+                      />
+                       <FormField
+                          control={form.control}
+                          name="phoneNumber"
+                          render={({ field }) => (
+                          <FormItem>
+                              <FormLabel>Contact Number</FormLabel>
+                              <FormControl>
+                              <Input placeholder="e.g. 592-123-4567" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                          </FormItem>
+                          )}
+                      />
+                    </div>
                     <FormField
                         control={form.control}
                         name="address"

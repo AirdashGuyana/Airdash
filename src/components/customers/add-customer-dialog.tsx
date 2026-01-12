@@ -42,6 +42,7 @@ import { logActivity } from '@/lib/activity-log';
 const customerFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   address: z.string().min(5, { message: 'Address is required.' }),
+  phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
@@ -65,6 +66,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     defaultValues: {
       name: '',
       address: '',
+      phoneNumber: '',
       idType: 'ID',
       idNumber: '',
       tin: '',
@@ -173,6 +175,19 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                 <FormMessage />
                 </FormItem>
             )}
+            />
+            <FormField
+              control={form.control}
+              name="phoneNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Contact Number</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. 592-123-4567" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
             <FormField
             control={form.control}
