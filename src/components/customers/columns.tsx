@@ -96,6 +96,10 @@ export const columns: ColumnDef<Customer>[] = [
     {
     accessorKey: 'accountNumber',
     header: 'Account #',
+    cell: ({ row }) => {
+        const accountNumber = row.getValue("accountNumber") as string | undefined;
+        return accountNumber ? <span>{accountNumber}</span> : <span className="text-muted-foreground">N/A</span>;
+    },
   },
   {
     accessorKey: 'name',
