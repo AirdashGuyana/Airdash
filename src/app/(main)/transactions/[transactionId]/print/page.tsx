@@ -4,7 +4,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc, updateDoc, arrayRemove } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +14,6 @@ import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { format, isValid } from 'date-fns';
 import Image from 'next/image';
-import { useEffect } from 'react';
 
 export default function PrintReceiptPage() {
   const { transactionId } = useParams();
@@ -38,15 +37,6 @@ export default function PrintReceiptPage() {
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-  useEffect(() => {
-      if (transaction && transaction.isPrinted === false && transactionRef) {
-          updateDoc(transactionRef, { isPrinted: true });
-          const queueRef = doc(firestore, 'queues', 'print_queue');
-          updateDoc(queueRef, {
-            transactionIds: arrayRemove(transaction.id)
-          });
-      }
-  }, [transaction, transactionRef, firestore]);
 
   const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
 

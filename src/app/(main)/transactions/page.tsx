@@ -370,12 +370,12 @@ export default function TransactionsPage() {
 
         toast({
           title: 'Transaction Added',
-          description: `Successfully added transaction for ${formattedName}.`,
+          description: `Transaction for ${formattedName} sent to print queue.`,
           action: (
              <Button asChild variant="secondary" size="sm">
-                <Link href={`/transactions/${transactionId}/print`}>
+                <Link href={`/transactions/${transactionId}/print`} target="_blank">
                     <Printer className="mr-2 h-4 w-4" />
-                    Print Receipt
+                    Print Customer Receipt
                 </Link>
             </Button>
           )
