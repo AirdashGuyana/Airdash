@@ -24,7 +24,7 @@ export async function GET() {
       console.error(`Gold API request failed with status: ${response.status}`);
       const errorText = await response.text();
       console.error('Error details:', errorText);
-      return NextResponse.json({ error: 'Failed to fetch data from Gold API.' }, { status: response.status });
+      return NextResponse.json({ error: 'Failed to fetch data from Gold API.', details: errorText }, { status: response.status });
     }
 
     const data = await response.json();
