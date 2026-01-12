@@ -14,7 +14,9 @@ const MAX_DATAPOINTS = 30;
 
 const fetchLiveGoldPrice = async (): Promise<number> => {
     // Fetch from our own API route which acts as a proxy
-    const response = await fetch('/api/gold-price');
+    const response = await fetch('/api/gold-price', {
+      cache: 'no-store',
+    });
     if (!response.ok) {
         const errorText = await response.text();
         console.error("Error fetching from proxy API:", errorText);
