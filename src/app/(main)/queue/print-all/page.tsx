@@ -222,7 +222,6 @@ export default function PrintAllReceiptsPage() {
             entityId: 'batch',
             details: `Batch printed ${idsToProcess.length} receipts and cleared queue.`
           });
-          toast({ title: 'Queue Cleared', description: `${idsToProcess.length} transactions have been marked as printed.` });
           setIsClearing(false);
           setIsLoading(false);
         }).catch(error => {
