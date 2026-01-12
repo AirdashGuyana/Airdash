@@ -14,18 +14,20 @@ import { useAuth, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { LogOut, User as UserIcon, Menu } from 'lucide-react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
 import { AppSidebarNav } from './app-sidebar-nav';
 import { CompanyProfile } from '@/lib/types';
 import { doc } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import Link from 'next/link';
+import { GoldPriceChart } from './gold-price-chart';
 
 export function AppHeader() {
   const auth = useAuth();
   const { user } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
   const firestore = useFirestore();
 
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
@@ -65,7 +67,9 @@ export function AppHeader() {
             </SheetContent>
         </Sheet>
       
-      <div className="w-full flex-1" />
+      <div className="w-full flex-1 flex items-center justify-center">
+        {pathname === '/transactions' && <GoldPriceChart />}
+      </div>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
