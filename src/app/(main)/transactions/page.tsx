@@ -78,6 +78,13 @@ const transactionFormSchema = z.object({
   idImageUrlBack: z.string().optional(),
 });
 
+const toTitleCase = (str: string) => {
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 
 export default function TransactionsPage() {
   const { user, isUserLoading } = useUser();
@@ -148,7 +155,8 @@ export default function TransactionsPage() {
 
   const handleCustomerSearch = (name: string) => {
     if (name && customers) {
-      const foundCustomer = customers.find(c => c.name.toLowerCase() === name.toLowerCase());
+      const formattedName = toTitleCase(name);
+      const foundCustomer = customers.find(c => c.name.toLowerCase() === formattedName.toLowerCase());
       if (foundCustomer) {
         setIsNewCustomer(false);
         setExistingCustomer(foundCustomer);
@@ -170,9 +178,10 @@ export default function TransactionsPage() {
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
-        form.setValue('customerName', name);
+        form.setValue('customerName', formattedName);
         form.reset({
             ...form.getValues(),
+            customerName: formattedName,
             address: '',
             phoneNumber: '',
             idType: 'ID',
@@ -319,12 +328,13 @@ export default function TransactionsPage() {
     setIsSubmitting(true);
     
     let customerId = existingCustomer?.id;
+    const formattedCustomerName = toTitleCase(values.customerName);
 
     try {
         if (isNewCustomer) {
-            const accountNumber = generateAccountNumber(values.customerName);
+            const accountNumber = generateAccountNumber(formattedCustomerName);
             const newCustomerData: Partial<Customer> = {
-                name: values.customerName,
+                name: formattedCustomerName,
                 accountNumber: accountNumber,
                 address: values.address,
                 phoneNumber: values.phoneNumber,
@@ -352,12 +362,12 @@ export default function TransactionsPage() {
               action: 'create',
               entityType: 'Customer',
               entityId: customerId,
-              details: `Created new customer via transaction form: ${values.customerName}`
+              details: `Created new customer via transaction form: ${formattedCustomerName}`
             });
 
             toast({
                 title: 'Customer Added',
-                description: `Successfully added new customer ${values.customerName}.`,
+                description: `Successfully added new customer ${formattedCustomerName}.`,
             });
         } else if (existingCustomer && values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
              const customerRef = doc(firestore, 'customers', existingCustomer.id);
@@ -381,7 +391,7 @@ export default function TransactionsPage() {
         const transactionData: Omit<Transaction, 'id'> & { id: string } = {
             id: transactionId,
             customerId: customerId,
-            customerName: values.customerName,
+            customerName: formattedCustomerName,
             address: existingCustomer?.address || values.address || '',
             idType: existingCustomer?.idType || values.idType || 'ID',
             idNumber: existingCustomer?.idNumber || values.idNumber || '',
@@ -418,12 +428,12 @@ export default function TransactionsPage() {
           action: 'create',
           entityType: 'Transaction',
           entityId: transactionId,
-          details: `Created transaction for ${values.customerName} totaling $${values.total}`
+          details: `Created transaction for ${formattedCustomerName} totaling $${values.total}`
         });
 
         toast({
           title: 'Transaction Added',
-          description: `Transaction for ${values.customerName} sent to print queue.`,
+          description: `Transaction for ${formattedCustomerName} sent to print queue.`,
           action: (
              <Button asChild variant="secondary" size="sm">
                 <Link href={`/transactions/${transactionId}/print`} target="_blank">
@@ -453,39 +463,6 @@ export default function TransactionsPage() {
   }
   
   const isLoading = isUserLoading || areCustomersLoading;
-  const isUploading = isUploadingReceipt || isUploadingIdFront || isUploadingIdBack;
-
-  if (isLoading) {
-     return (
-       <div className="space-y-8">
-         <Card>
-           <CardHeader>
-             <Skeleton className="h-8 w-48" />
-             <Skeleton className="h-4 w-64" />
-           </CardHeader>
-           <CardContent>
-             <div className="space-y-6">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-                <Skeleton className="h-10 w-32" />
-             </div>
-           </CardContent>
-         </Card>
-       </div>
-     );
-  }
-
   const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameInput) || isUploading;
   const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
 
@@ -539,7 +516,7 @@ export default function TransactionsPage() {
                  <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
                     <AccordionItem value="item-1">
                         <AccordionTrigger>
-                            <p className="text-sm font-medium text-foreground">New Customer Details</p>
+                            <p className="text-sm font-medium text-foreground">New Customer Details for {form.getValues('customerName')}</p>
                         </AccordionTrigger>
                         <AccordionContent>
                             <div className="space-y-4 pt-4">

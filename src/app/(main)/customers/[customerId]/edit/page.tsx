@@ -56,6 +56,14 @@ const customerFormSchema = z.object({
 
 type CustomerFormData = z.infer<typeof customerFormSchema>;
 
+const toTitleCase = (str: string) => {
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
+
 export default function EditCustomerPage() {
   const { customerId } = useParams();
   const router = useRouter();
@@ -225,8 +233,10 @@ export default function EditCustomerPage() {
     }
     setIsSubmitting(true);
     try {
+        const formattedName = toTitleCase(values.name);
         const updatedData: Partial<Omit<Customer, 'sdNumbers' | 'id' | 'accountNumber'>> = {
             ...values,
+            name: formattedName,
             updatedAt: serverTimestamp(),
         };
         
@@ -241,10 +251,10 @@ export default function EditCustomerPage() {
           action: 'update',
           entityType: 'Customer',
           entityId: customerId as string,
-          details: `Updated details for customer: ${values.name}`
+          details: `Updated details for customer: ${formattedName}`
         });
 
-        toast({ title: 'Customer Updated', description: `Successfully updated ${values.name}.` });
+        toast({ title: 'Customer Updated', description: `Successfully updated ${formattedName}.` });
         router.push(`/customers/${customerId}`);
     } catch (error) {
         console.error("Failed to update customer:", error);

@@ -53,6 +53,13 @@ const customerFormSchema = z.object({
   idImageUrlBack: z.string().optional(),
 });
 
+const toTitleCase = (str: string) => {
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -146,10 +153,12 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     }
     setIsSubmitting(true);
     
-    const accountNumber = generateAccountNumber(values.name);
+    const formattedName = toTitleCase(values.name);
+    const accountNumber = generateAccountNumber(formattedName);
 
     const customerData = {
       ...values,
+      name: formattedName,
       accountNumber,
       sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
@@ -167,12 +176,12 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
           action: 'create',
           entityType: 'Customer',
           entityId: docRef.id,
-          details: `Created new customer: ${values.name}`
+          details: `Created new customer: ${formattedName}`
         });
 
         toast({
             title: 'Customer Added',
-            description: `Successfully added ${values.name}.`,
+            description: `Successfully added ${formattedName}.`,
         });
         onFinished();
     } catch (error) {
