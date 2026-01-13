@@ -40,20 +40,21 @@ export default async function LandingPage() {
 
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex flex-col min-h-dvh bg-background">
       <LandingHeader />
       <main className="flex-1">
-        <section className="relative w-full h-[60vh] min-h-[400px] flex items-center justify-center text-center text-white">
+        <section className="relative w-full h-[70vh] min-h-[450px] flex items-center justify-center text-center text-white">
             <Image
                 src={heroImageUrl}
                 alt="Hero Banner"
                 fill
+                priority
                 className="object-cover"
                 data-ai-hint="business analytics"
             />
-            <div className="absolute inset-0 bg-black/50" />
+            <div className="absolute inset-0 bg-black/60" />
             <div className="relative container px-4 md:px-6 z-10">
-                <div className="flex flex-col items-center space-y-4">
+                <div className="flex flex-col items-center space-y-6">
                     <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none">
                         {heroHeading}
                     </h1>
@@ -72,9 +73,9 @@ export default async function LandingPage() {
         </section>
         <section className="w-full py-12 md:py-24 lg:py-32 bg-muted">
           <div className="container px-4 md:px-6">
-            <div className="mx-auto grid max-w-5xl justify-center gap-8 sm:grid-cols-1 md:grid-cols-3 lg:gap-12">
+            <div className="mx-auto grid max-w-5xl items-start gap-8 sm:grid-cols-1 md:grid-cols-3 md:gap-12 lg:gap-16">
               <div className="grid gap-4 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
                   <BarChart className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="text-xl font-bold">Reporting</h3>
@@ -84,7 +85,7 @@ export default async function LandingPage() {
                 </p>
               </div>
               <div className="grid gap-4 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
                   <Bot className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="text-xl font-bold">AI Powered</h3>
@@ -93,7 +94,7 @@ export default async function LandingPage() {
                 </p>
               </div>
               <div className="grid gap-4 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
                   <Zap className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="text-xl font-bold">Fast & Efficient</h3>
