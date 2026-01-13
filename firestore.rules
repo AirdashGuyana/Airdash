@@ -8,7 +8,7 @@
  * Key Security Decisions:
  * - Authenticated Access: Most create, update, and delete operations are permitted for any authenticated user.
  * - Login Access: Unauthenticated users are allowed to query the `users` collection for the sole purpose of matching a PIN to log in.
- * - Company Profile: The company profile is publicly readable so the login page can display the company name and logo. Write access is restricted.
+ * - Company Profile & Landing Page: Publicly readable so the login/landing page can display dynamic content. Write access is restricted.
  * - Default Deny: Unspecified operations or paths are implicitly denied.
  */
 rules_version = '2';
@@ -88,6 +88,14 @@ service cloud.firestore {
      * but only signed-in users can modify it.
      */
     match /company_profile/{profileId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
+    /**
+     * @description Manages landing page content. This is publicly readable for all visitors.
+     */
+    match /landing_page_settings/{settingsId} {
       allow read: if true;
       allow write: if isSignedIn();
     }

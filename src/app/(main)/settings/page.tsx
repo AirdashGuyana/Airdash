@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { collection, query, where, doc, updateDoc, setDoc } from "firebase/firestore";
 import { useEffect, useState, useRef } from "react";
-import type { User as AppUser, CompanyProfile } from "@/lib/types";
+import type { User as AppUser, CompanyProfile, LandingPageSettings } from "@/lib/types";
 import { useDoc } from "@/firebase/firestore/use-doc";
 import { useCollection } from "@/firebase/firestore/use-collection";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,6 +34,182 @@ const companyProfileSchema = z.object({
   phone: z.string().min(1, "Phone number is required."),
   logoUrl: z.string().optional(),
 });
+
+const landingPageSettingsSchema = z.object({
+  heroHeading: z.string().optional(),
+  heroDescription: z.string().optional(),
+  heroButtonText: z.string().optional(),
+  heroImageUrl: z.string().optional(),
+});
+
+
+function LandingPageSettingsForm() {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, "landing_page_settings", "main") : null, [firestore]);
+    const { data: settings, isLoading } = useDoc<LandingPageSettings>(settingsRef);
+
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const form = useForm<z.infer<typeof landingPageSettingsSchema>>({
+        resolver: zodResolver(landingPageSettingsSchema),
+        defaultValues: { heroHeading: "", heroDescription: "", heroButtonText: "", heroImageUrl: "" },
+    });
+
+    useEffect(() => {
+        if (settings) {
+            form.reset(settings);
+            if (settings.heroImageUrl) {
+                setImagePreview(settings.heroImageUrl);
+            }
+        }
+    }, [settings, form]);
+    
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setImagePreview(reader.result as string);
+        };
+        reader.readAsDataURL(file);
+
+        handleUpload(file);
+    };
+
+    const handleUpload = async (file: File) => {
+        setIsSubmitting(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            // Re-using the logo uploader, but could be a different one
+            const response = await fetch('/api/upload-logo', { method: 'POST', body: formData });
+            if (!response.ok) throw new Error('Failed to upload banner.');
+            const { publicUrl } = await response.json();
+            form.setValue('heroImageUrl', publicUrl);
+            setImagePreview(publicUrl);
+            toast({ title: 'Success', description: 'Hero banner uploaded.' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+            setImagePreview(settings?.heroImageUrl || null); // Revert on failure
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+    async function onSubmit(values: z.infer<typeof landingPageSettingsSchema>) {
+        if (!firestore || !settingsRef) return;
+        setIsSubmitting(true);
+        try {
+            await setDoc(settingsRef, { id: 'main', ...values }, { merge: true });
+            toast({ title: "Landing Page Updated", description: "Your site content has been saved." });
+        } catch (error) {
+            console.error("Error updating landing page settings:", error);
+            toast({ variant: "destructive", title: "Update Failed", description: "Could not save landing page settings." });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    if (isLoading) {
+        return (
+             <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-48" />
+                    <Skeleton className="h-4 w-72" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-24 w-full" />
+                </CardContent>
+                <CardFooter>
+                    <Skeleton className="h-10 w-32" />
+                </CardFooter>
+            </Card>
+        )
+    }
+
+    return (
+        <Card>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <CardHeader>
+                        <CardTitle>Landing Page Settings</CardTitle>
+                        <CardDescription>Update the content for your public-facing landing page.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="heroHeading"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Hero Heading</FormLabel>
+                                    <FormControl><Input placeholder="Powerful Admin Panel" {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="heroDescription"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Hero Description</FormLabel>
+                                    <FormControl><Textarea placeholder="Manage users, track activity..." {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="heroButtonText"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Hero Button Text</FormLabel>
+                                    <FormControl><Input placeholder="Get Started" {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <div className="space-y-2">
+                            <FormLabel>Hero Banner Image</FormLabel>
+                            {imagePreview && (
+                                <div className="relative aspect-video w-full rounded-md border p-1">
+                                    <Image src={imagePreview} alt="Hero banner preview" fill className="rounded-md object-cover" />
+                                </div>
+                            )}
+                            <div className="flex items-center gap-4">
+                                <Input 
+                                    type="file" 
+                                    ref={fileInputRef} 
+                                    onChange={handleFileSelect} 
+                                    className="hidden" 
+                                    accept="image/png, image/jpeg, image/gif, image/svg+xml"
+                                />
+                                <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}>
+                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                    {imagePreview ? 'Update Banner' : 'Upload Banner'}
+                                </Button>
+                            </div>
+                         </div>
+                    </CardContent>
+                    <CardFooter>
+                        <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                            Save Site Settings
+                        </Button>
+                    </CardFooter>
+                </form>
+            </Form>
+        </Card>
+    );
+}
 
 function CompanySettingsForm() {
     const firestore = useFirestore();
@@ -266,84 +442,76 @@ export default function SettingsPage() {
     if (isLoading) {
         return (
             <div className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <Skeleton className="h-8 w-40" />
-                        <Skeleton className="h-4 w-64" />
-                    </CardHeader>
-                    <CardContent>
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-10 w-full mt-4" />
-                        <Skeleton className="h-10 w-full mt-4" />
-                    </CardContent>
-                    <CardFooter>
-                        <Skeleton className="h-10 w-24" />
-                    </CardFooter>
-                </Card>
+                 <Skeleton className="h-64 w-full" />
+                 <Skeleton className="h-64 w-full" />
+                 <Skeleton className="h-64 w-full" />
             </div>
         );
     }
 
     return (
-        <div className="grid gap-6 md:grid-cols-2">
-            <CompanySettingsForm />
-            <Card>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)}>
-                        <CardHeader>
-                            <CardTitle>Update Your PIN</CardTitle>
-                            <CardDescription>Change the 4-digit PIN you use to log in.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <FormField
-                                control={form.control}
-                                name="currentPin"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Current PIN</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" inputMode="numeric" maxLength={4} {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="newPin"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>New PIN</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" inputMode="numeric" maxLength={4} {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="confirmPin"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Confirm New PIN</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" inputMode="numeric" maxLength={4} {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </CardContent>
-                        <CardFooter>
-                            <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                                Update PIN
-                            </Button>
-                        </CardFooter>
-                    </form>
-                </Form>
-            </Card>
+        <div className="grid gap-6">
+            <LandingPageSettingsForm />
+            <div className="grid md:grid-cols-2 gap-6">
+                <CompanySettingsForm />
+                <Card>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)}>
+                            <CardHeader>
+                                <CardTitle>Update Your PIN</CardTitle>
+                                <CardDescription>Change the 4-digit PIN you use to log in.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <FormField
+                                    control={form.control}
+                                    name="currentPin"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Current PIN</FormLabel>
+                                            <FormControl>
+                                                <Input type="password" inputMode="numeric" maxLength={4} {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="newPin"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>New PIN</FormLabel>
+                                            <FormControl>
+                                                <Input type="password" inputMode="numeric" maxLength={4} {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="confirmPin"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Confirm New PIN</FormLabel>
+                                            <FormControl>
+                                                <Input type="password" inputMode="numeric" maxLength={4} {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </CardContent>
+                            <CardFooter>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                                    Update PIN
+                                </Button>
+                            </CardFooter>
+                        </form>
+                    </Form>
+                </Card>
+            </div>
         </div>
     )
 }

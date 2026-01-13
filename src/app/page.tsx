@@ -1,12 +1,43 @@
 
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { MountainIcon, Bot, Zap, BarChart } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
+import { doc } from 'firebase/firestore';
+import { LandingPageSettings } from '@/lib/types';
+import { initializeFirebase } from '@/firebase/server-init';
+import { getDoc } from 'firebase/firestore';
+
+
+// This function can now run on the server because it uses a server-side Firebase instance.
+async function getLandingPageSettings() {
+    try {
+        const { firestore } = initializeFirebase();
+        if (!firestore) return null;
+        const settingsRef = doc(firestore, "landing_page_settings", "main");
+        const docSnap = await getDoc(settingsRef);
+        if (docSnap.exists()) {
+            return docSnap.data() as LandingPageSettings;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error fetching landing page settings on server:", error);
+        // In a real-world scenario, you might want to log this error to a monitoring service
+        return null;
+    }
+}
 
 
 export default async function LandingPage() {
+  const settings = await getLandingPageSettings();
+
+  const heroHeading = settings?.heroHeading || "Powerful Admin Panel for Your Business";
+  const heroDescription = settings?.heroDescription || "Manage users, track activity, and gain insights with our intuitive and powerful admin dashboard.";
+  const heroButtonText = settings?.heroButtonText || "Get Started";
+  const heroImageUrl = settings?.heroImageUrl || "https://picsum.photos/seed/adroit-hero/1800/1200";
+
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
@@ -14,7 +45,7 @@ export default async function LandingPage() {
       <main className="flex-1">
         <section className="relative w-full h-[60vh] min-h-[400px] flex items-center justify-center text-center text-white">
             <Image
-                src="https://picsum.photos/seed/adroit-hero/1800/1200"
+                src={heroImageUrl}
                 alt="Hero Banner"
                 fill
                 className="object-cover"
@@ -24,15 +55,15 @@ export default async function LandingPage() {
             <div className="relative container px-4 md:px-6 z-10">
                 <div className="flex flex-col items-center space-y-4">
                     <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none">
-                        Powerful Admin Panel for Your Business
+                        {heroHeading}
                     </h1>
                     <p className="max-w-[700px] text-lg text-gray-200 md:text-xl">
-                        Manage users, track activity, and gain insights with our intuitive and powerful admin dashboard.
+                        {heroDescription}
                     </p>
                     <div className="flex flex-col gap-2 min-[400px]:flex-row">
                         <Button asChild size="lg">
                             <Link href="/login">
-                            Get Started
+                            {heroButtonText}
                             </Link>
                         </Button>
                     </div>

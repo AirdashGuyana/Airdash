@@ -80,6 +80,14 @@ export interface CompanyProfile {
   logoUrl: string;
 }
 
+export interface LandingPageSettings {
+  id: string;
+  heroHeading?: string;
+  heroDescription?: string;
+  heroButtonText?: string;
+  heroImageUrl?: string;
+}
+
 export interface Queue {
   id: string;
   transactionIds: string[];

@@ -317,6 +317,36 @@
         "id",
         "transactionIds"
       ]
+    },
+    "LandingPageSettings": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LandingPageSettings",
+      "type": "object",
+      "description": "A singleton document to hold settings for the public landing page.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The singleton identifier (e.g., 'main')."
+        },
+        "heroHeading": {
+          "type": "string",
+          "description": "The main heading in the hero section."
+        },
+        "heroDescription": {
+          "type": "string",
+          "description": "The descriptive text below the hero heading."
+        },
+        "heroButtonText": {
+          "type": "string",
+          "description": "The text for the main call-to-action button."
+        },
+        "heroImageUrl": {
+          "type": "string",
+          "description": "The URL for the hero section's background image.",
+          "format": "uri"
+        }
+      },
+      "required": ["id"]
     }
   },
   "auth": {
@@ -435,6 +465,22 @@
             {
               "name": "queueId",
               "description": "The identifier for a specific queue (e.g., 'print_queue')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/landing_page_settings/{settingsId}",
+        "definition": {
+          "entityName": "LandingPageSettings",
+          "schema": {
+            "$ref": "#/backend/entities/LandingPageSettings"
+          },
+          "description": "Stores settings for the public landing page as a singleton document.",
+          "params": [
+            {
+              "name": "settingsId",
+              "description": "The singleton identifier for the settings (e.g., 'main')."
             }
           ]
         }
