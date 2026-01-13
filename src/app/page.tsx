@@ -1,7 +1,8 @@
 
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { MountainIcon, BarChartIcon, BotIcon, ZapIcon } from 'lucide-react';
+import { BarChartIcon, BotIcon, ZapIcon } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
 import { doc } from 'firebase/firestore';
@@ -43,6 +44,13 @@ export default async function LandingPage() {
   const aboutUsDescription = settings?.aboutUsDescription || "We are dedicated to building solutions that streamline your workflow and empower your team to achieve more. Our focus on intuitive design and powerful features sets us apart.";
   const aboutUsImageUrl = settings?.aboutUsImageUrl || "https://picsum.photos/seed/about-us/600/600";
 
+  const defaultFeatures = [
+    { title: "Reporting", description: "Generate and view detailed reports on customers and transactions." },
+    { title: "AI Powered", description: "Leverage generative AI to gain insights and automate tasks." },
+    { title: "Fast & Efficient", description: "Built on Next.js for a lightning-fast and responsive experience." },
+  ];
+  const features = settings?.features && settings.features.every(f => f.title && f.description) ? settings.features : defaultFeatures;
+  const featureIcons = [BarChartIcon, BotIcon, ZapIcon];
 
   return (
     <div className="flex flex-col min-h-dvh bg-background">
@@ -79,7 +87,14 @@ export default async function LandingPage() {
         
         <section className="w-full py-12 md:py-24 lg:py-32">
           <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
-            <div className="relative aspect-square w-full max-w-md mx-auto order-1 lg:order-none">
+            <div className="order-2 lg:order-1 flex flex-col justify-center space-y-4 text-center lg:text-left items-center lg:items-start">
+              <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">{aboutUsTagline}</div>
+              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">{aboutUsHeading}</h2>
+              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:mx-0 lg:text-base/relaxed xl:text-xl/relaxed">
+                {aboutUsDescription}
+              </p>
+            </div>
+             <div className="order-1 lg:order-2 relative aspect-square w-full max-w-md mx-auto">
               <Image
                 src={aboutUsImageUrl}
                 alt="About Us"
@@ -88,42 +103,22 @@ export default async function LandingPage() {
                 data-ai-hint="teamwork collaboration"
               />
             </div>
-            <div className="flex flex-col items-center space-y-4 text-center lg:items-start lg:text-left">
-              <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">{aboutUsTagline}</div>
-              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">{aboutUsHeading}</h2>
-              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:mx-0 lg:text-base/relaxed xl:text-xl/relaxed">
-                {aboutUsDescription}
-              </p>
-            </div>
           </div>
         </section>
         
         <section className="w-full py-12 md:py-24 lg:py-32 bg-muted">
-          <div className="container grid items-center justify-center gap-4 px-4 text-center md:px-6">
-            <div className="space-y-3">
-              <h2 className="text-3xl font-bold tracking-tighter md:text-4xl/tight">
-                Features
-              </h2>
-              <p className="mx-auto max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
-                Everything you need to manage your application efficiently.
-              </p>
-            </div>
-            <div className="mx-auto grid max-w-5xl items-start gap-8 sm:grid-cols-2 md:gap-12 lg:grid-cols-3">
-              <div className="grid gap-1">
-                <BarChartIcon className="mx-auto h-12 w-12" />
-                <h3 className="text-lg font-bold">Reporting</h3>
-                <p className="text-sm text-muted-foreground">Generate and view detailed reports on customers and transactions.</p>
-              </div>
-              <div className="grid gap-1">
-                <BotIcon className="mx-auto h-12 w-12" />
-                <h3 className="text-lg font-bold">AI Powered</h3>
-                <p className="text-sm text-muted-foreground">Leverage generative AI to gain insights and automate tasks.</p>
-              </div>
-              <div className="grid gap-1">
-                <ZapIcon className="mx-auto h-12 w-12" />
-                <h3 className="text-lg font-bold">Fast & Efficient</h3>
-                <p className="text-sm text-muted-foreground">Built on Next.js for a lightning-fast and responsive experience.</p>
-              </div>
+          <div className="container px-4 md:px-6">
+            <div className="mx-auto grid max-w-5xl justify-center gap-8 sm:grid-cols-2 md:gap-12 lg:grid-cols-3">
+              {features.map((feature, index) => {
+                const Icon = featureIcons[index];
+                return (
+                  <div key={index} className="grid gap-2 text-center">
+                    <Icon className="mx-auto h-12 w-12" />
+                    <h3 className="text-lg font-bold">{feature.title}</h3>
+                    <p className="text-sm text-muted-foreground">{feature.description}</p>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </section>

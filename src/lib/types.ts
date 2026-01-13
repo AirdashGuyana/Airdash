@@ -80,6 +80,11 @@ export interface CompanyProfile {
   logoUrl: string;
 }
 
+export interface FeatureSetting {
+  title: string;
+  description: string;
+}
+
 export interface LandingPageSettings {
   id: string;
   heroHeading?: string;
@@ -91,6 +96,7 @@ export interface LandingPageSettings {
   aboutUsHeading?: string;
   aboutUsDescription?: string;
   aboutUsImageUrl?: string;
+  features?: FeatureSetting[];
 }
 
 export interface Queue {

@@ -366,6 +366,24 @@
           "type": "string",
           "description": "The URL for the about us section's image.",
           "format": "uri"
+        },
+        "features": {
+            "type": "array",
+            "description": "A list of features to display on the landing page.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "The title of the feature."
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "The description of the feature."
+                    }
+                },
+                "required": ["title", "description"]
+            }
         }
       },
       "required": ["id"]

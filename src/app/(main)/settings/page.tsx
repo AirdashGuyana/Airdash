@@ -1,4 +1,5 @@
 
+
 'use client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFirestore, useUser, useMemoFirebase } from "@/firebase";
@@ -46,6 +47,10 @@ const landingPageSettingsSchema = z.object({
   aboutUsHeading: z.string().optional(),
   aboutUsDescription: z.string().optional(),
   aboutUsImageUrl: z.string().optional(),
+  features: z.array(z.object({
+    title: z.string().optional(),
+    description: z.string().optional(),
+  })).optional(),
 });
 
 
@@ -67,13 +72,16 @@ function LandingPageSettingsForm() {
         resolver: zodResolver(landingPageSettingsSchema),
         defaultValues: { 
             heroHeading: "", heroDescription: "", heroButtonText: "", heroButtonLink: "", heroImageUrl: "",
-            aboutUsTagline: "", aboutUsHeading: "", aboutUsDescription: "", aboutUsImageUrl: ""
+            aboutUsTagline: "", aboutUsHeading: "", aboutUsDescription: "", aboutUsImageUrl: "",
+            features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},]
         },
     });
 
     useEffect(() => {
         if (settings) {
-            form.reset(settings);
+            const features = settings.features && settings.features.length === 3 ? settings.features : [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},];
+            form.reset({ ...settings, features });
+
             if (settings.heroImageUrl) {
                 setHeroImagePreview(settings.heroImageUrl);
             }
@@ -165,7 +173,7 @@ function LandingPageSettingsForm() {
                         <CardDescription>Update the content for your public-facing landing page.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        <div className="space-y-4">
+                        <div className="space-y-4 p-4 border rounded-lg">
                             <h3 className="text-lg font-medium">Hero Section</h3>
                             <FormField
                                 control={form.control}
@@ -230,9 +238,7 @@ function LandingPageSettingsForm() {
                             </div>
                         </div>
 
-                        <Separator />
-
-                        <div className="space-y-4">
+                        <div className="space-y-4 p-4 border rounded-lg">
                             <h3 className="text-lg font-medium">About Us Section</h3>
                              <FormField
                                 control={form.control}
@@ -283,6 +289,40 @@ function LandingPageSettingsForm() {
                                 </div>
                             </div>
                         </div>
+
+                        <div className="space-y-4 p-4 border rounded-lg">
+                            <h3 className="text-lg font-medium">Features Section</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                {[0, 1, 2].map((index) => (
+                                    <div key={index} className="space-y-4 p-4 border rounded-lg">
+                                        <h4 className="font-semibold">Feature {index + 1}</h4>
+                                        <FormField
+                                            control={form.control}
+                                            name={`features.${index}.title`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Title</FormLabel>
+                                                    <FormControl><Input placeholder={`Feature ${index + 1} Title`} {...field} /></FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={form.control}
+                                            name={`features.${index}.description`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Description</FormLabel>
+                                                    <FormControl><Textarea placeholder={`Description for feature ${index + 1}`} {...field} /></FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
                     </CardContent>
                     <CardFooter>
                         <Button type="submit" disabled={isSubmitting}>
