@@ -8,7 +8,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, writeBatch, doc } from 'firebase/firestore';
+import { collection, writeBatch, doc, getDocs, query, where } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
 import { columns } from '@/components/customers/columns';
@@ -134,6 +134,29 @@ export default function CustomersPage() {
 
   const isLoading = isUserLoading || areCustomersLoading;
 
+  // Custom global filter function
+  const globalFilterFn = (row: any, columnId: string, filterValue: string) => {
+    const search = filterValue.toLowerCase();
+    const rowValue = row.original;
+    
+    return (
+      rowValue.name?.toLowerCase().includes(search) ||
+      rowValue.accountNumber?.toLowerCase().includes(search) ||
+      rowValue.idNumber?.toLowerCase().includes(search) ||
+      rowValue.tin?.toLowerCase().includes(search) ||
+      rowValue.address?.toLowerCase().includes(search) ||
+      (rowValue.sdNumbers && rowValue.sdNumbers.some((sd: string) => sd.toLowerCase().includes(search)))
+    );
+  };
+  
+  const tableColumns = useMemo(() => columns.map(col => {
+    if (col.id === 'name') { // Assuming 'name' is the accessorKey/id for the global search
+        return { ...col, filterFn: globalFilterFn };
+    }
+    return col;
+  }), []);
+
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -168,10 +191,10 @@ export default function CustomersPage() {
             </div>
           ) : (
             <DataTable
-              columns={columns}
+              columns={tableColumns}
               data={customersWithDuplicateInfo || []}
-              filterColumn="name"
-              filterPlaceholder="Filter by name..."
+              globalFilter={true}
+              filterPlaceholder="Search by name, ID, TIN, SD#, etc..."
             />
           )}
         </CardContent>

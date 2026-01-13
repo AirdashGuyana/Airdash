@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -10,6 +11,8 @@ import {
   getSortedRowModel,
   ColumnFiltersState,
   getFilteredRowModel,
+  getFacetedRowModel,
+  getFacetedUniqueValues,
 } from '@tanstack/react-table';
 
 import {
@@ -29,6 +32,7 @@ interface DataTableProps<TData, TValue> {
   data: TData[];
   filterColumn?: string;
   filterPlaceholder?: string;
+  globalFilter?: boolean;
 }
 
 export function DataTable<TData, TValue>({
@@ -36,9 +40,11 @@ export function DataTable<TData, TValue>({
   data,
   filterColumn,
   filterPlaceholder,
+  globalFilter = false,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [globalFilterState, setGlobalFilterState] = useState('');
 
   const table = useReactTable({
     data,
@@ -49,22 +55,36 @@ export function DataTable<TData, TValue>({
     getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
     getFilteredRowModel: getFilteredRowModel(),
+    onGlobalFilterChange: setGlobalFilterState,
+    getFacetedRowModel: getFacetedRowModel(),
+    getFacetedUniqueValues: getFacetedUniqueValues(),
     state: {
       sorting,
       columnFilters,
+      globalFilter: globalFilterState,
     },
   });
 
+  const handleFilterChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (globalFilter) {
+      setGlobalFilterState(event.target.value);
+    } else if (filterColumn) {
+      table.getColumn(filterColumn)?.setFilterValue(event.target.value);
+    }
+  };
+
+  const filterValue = globalFilter 
+    ? globalFilterState
+    : (filterColumn ? (table.getColumn(filterColumn)?.getFilterValue() as string) ?? "" : "");
+
   return (
     <div className="w-full space-y-4">
-      {filterColumn && (
+      {(filterColumn || globalFilter) && (
         <div className="flex items-center">
           <Input
-            placeholder={filterPlaceholder || `Filter ${filterColumn}...`}
-            value={(table.getColumn(filterColumn)?.getFilterValue() as string) ?? ""}
-            onChange={(event) =>
-              table.getColumn(filterColumn)?.setFilterValue(event.target.value)
-            }
+            placeholder={filterPlaceholder || `Filter by ${filterColumn}...`}
+            value={filterValue}
+            onChange={handleFilterChange}
             className="max-w-sm"
           />
         </div>

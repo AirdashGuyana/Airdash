@@ -10,8 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Customer, Transaction } from '@/lib/types';
-import { useState } from 'react';
+import { Customer } from '@/lib/types';
+import { useState, useMemo } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, where, writeBatch, getDocs, doc } from 'firebase/firestore';
@@ -20,6 +20,8 @@ import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
+import { Input } from '../ui/input';
+import { ScrollArea } from '../ui/scroll-area';
 
 interface MergeCustomerDialogProps {
     isOpen: boolean;
@@ -33,14 +35,28 @@ export function MergeCustomerDialog({ isOpen, onOpenChange, primaryCustomer }: M
     const { toast } = useToast();
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
     const [isMerging, setIsMerging] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
     
-    // Query for all customers except the primary one
+    // Query for all customers to be available for merging
     const customersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'customers'), where('id', '!=', primaryCustomer.id));
-    }, [firestore, primaryCustomer.id]);
+        return query(collection(firestore, 'customers'));
+    }, [firestore]);
 
-    const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
+    const { data: allCustomers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
+
+    const filteredCustomers = useMemo(() => {
+        if (!allCustomers) return [];
+        // Exclude the primary customer from the list of candidates
+        let candidates = allCustomers.filter(c => c.id !== primaryCustomer.id);
+        if (searchTerm) {
+            candidates = candidates.filter(c => 
+                c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (c.idNumber && c.idNumber.toLowerCase().includes(searchTerm.toLowerCase()))
+            );
+        }
+        return candidates;
+    }, [allCustomers, searchTerm, primaryCustomer.id]);
 
     const handleMerge = async () => {
         if (!firestore || !user || !selectedCustomerId) {
@@ -57,7 +73,7 @@ export function MergeCustomerDialog({ isOpen, onOpenChange, primaryCustomer }: M
             const batch = writeBatch(firestore);
 
             // 1. Get duplicate customer data
-            const duplicateCustomer = customers?.find(c => c.id === selectedCustomerId);
+            const duplicateCustomer = allCustomers?.find(c => c.id === selectedCustomerId);
             if (!duplicateCustomer) {
                 throw new Error("Duplicate customer data not found.");
             }
@@ -107,6 +123,7 @@ export function MergeCustomerDialog({ isOpen, onOpenChange, primaryCustomer }: M
             toast({ title: 'Merge Successful', description: `${duplicateCustomer.name} was merged into ${primaryCustomer.name}.` });
             onOpenChange(false);
             setSelectedCustomerId(null);
+            setSearchTerm('');
 
         } catch (error) {
             console.error("Error during merge:", error);
@@ -116,12 +133,13 @@ export function MergeCustomerDialog({ isOpen, onOpenChange, primaryCustomer }: M
         }
     };
     
-    const selectedCustomer = customers?.find(c => c.id === selectedCustomerId);
+    const selectedCustomer = allCustomers?.find(c => c.id === selectedCustomerId);
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => {
             if (!open) {
                  setSelectedCustomerId(null); // Reset on close
+                 setSearchTerm('');
             }
             onOpenChange(open);
         }}>
@@ -135,26 +153,42 @@ export function MergeCustomerDialog({ isOpen, onOpenChange, primaryCustomer }: M
 
                 <div className="py-4 space-y-4">
                     <div>
-                        <label htmlFor="duplicate-customer" className="text-sm font-medium">Select Duplicate Customer</label>
+                        <label htmlFor="duplicate-customer-search" className="text-sm font-medium">Search for Duplicate Customer</label>
+                        <Input
+                            id="duplicate-customer-search"
+                            placeholder="Search by name or ID number..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="mt-1"
+                        />
+                    </div>
+                    
+                    <ScrollArea className="h-64 border rounded-md">
                         {areCustomersLoading ? (
-                            <div className="flex items-center gap-2 mt-1 text-muted-foreground">
-                                <Loader2 className="h-4 w-4 animate-spin" />
+                             <div className="flex items-center justify-center h-full text-muted-foreground">
+                                <Loader2 className="h-4 w-4 animate-spin mr-2" />
                                 <span>Loading customers...</span>
                             </div>
                         ) : (
-                            <select
-                                id="duplicate-customer"
-                                value={selectedCustomerId || ''}
-                                onChange={(e) => setSelectedCustomerId(e.target.value)}
-                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
-                            >
-                                <option value="" disabled>Select a customer...</option>
-                                {customers?.map(c => (
-                                    <option key={c.id} value={c.id}>{c.name} ({c.idNumber || 'No ID'})</option>
-                                ))}
-                            </select>
+                            <div className="p-2">
+                                {filteredCustomers.length === 0 ? (
+                                    <p className="text-center text-sm text-muted-foreground py-4">No matching customers found.</p>
+                                ) : (
+                                    filteredCustomers.map(c => (
+                                        <button
+                                            key={c.id}
+                                            onClick={() => setSelectedCustomerId(c.id)}
+                                            className={`w-full text-left p-2 rounded-md ${selectedCustomerId === c.id ? 'bg-primary/10 text-primary' : 'hover:bg-muted'}`}
+                                        >
+                                            <p className="font-medium">{c.name}</p>
+                                            <p className="text-xs text-muted-foreground">{c.idNumber || 'No ID'}</p>
+                                        </button>
+                                    ))
+                                )}
+                            </div>
                         )}
-                    </div>
+                    </ScrollArea>
+                    
                     {selectedCustomer && (
                         <Alert variant="destructive">
                             <AlertTriangle className="h-4 w-4" />
