@@ -87,6 +87,10 @@ export interface LandingPageSettings {
   heroButtonText?: string;
   heroButtonLink?: string;
   heroImageUrl?: string;
+  aboutUsTagline?: string;
+  aboutUsHeading?: string;
+  aboutUsDescription?: string;
+  aboutUsImageUrl?: string;
 }
 
 export interface Queue {

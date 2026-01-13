@@ -349,6 +349,23 @@
           "type": "string",
           "description": "The URL for the hero section's background image.",
           "format": "uri"
+        },
+        "aboutUsTagline": {
+          "type": "string",
+          "description": "The tagline for the about us section (e.g., 'About Us')."
+        },
+        "aboutUsHeading": {
+          "type": "string",
+          "description": "The main heading for the about us section."
+        },
+        "aboutUsDescription": {
+          "type": "string",
+          "description": "The descriptive text for the about us section."
+        },
+        "aboutUsImageUrl": {
+          "type": "string",
+          "description": "The URL for the about us section's image.",
+          "format": "uri"
         }
       },
       "required": ["id"]

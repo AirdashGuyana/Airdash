@@ -18,6 +18,7 @@ import { useCollection } from "@/firebase/firestore/use-collection";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
+import { Separator } from "@/components/ui/separator";
 
 const updatePinSchema = z.object({
     currentPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/),
@@ -41,6 +42,10 @@ const landingPageSettingsSchema = z.object({
   heroButtonText: z.string().optional(),
   heroButtonLink: z.string().optional(),
   heroImageUrl: z.string().optional(),
+  aboutUsTagline: z.string().optional(),
+  aboutUsHeading: z.string().optional(),
+  aboutUsDescription: z.string().optional(),
+  aboutUsImageUrl: z.string().optional(),
 });
 
 
@@ -52,50 +57,66 @@ function LandingPageSettingsForm() {
     const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, "landing_page_settings", "main") : null, [firestore]);
     const { data: settings, isLoading } = useDoc<LandingPageSettings>(settingsRef);
 
-    const [imagePreview, setImagePreview] = useState<string | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [heroImagePreview, setHeroImagePreview] = useState<string | null>(null);
+    const [aboutUsImagePreview, setAboutUsImagePreview] = useState<string | null>(null);
+
+    const heroFileInputRef = useRef<HTMLInputElement>(null);
+    const aboutUsFileInputRef = useRef<HTMLInputElement>(null);
 
     const form = useForm<z.infer<typeof landingPageSettingsSchema>>({
         resolver: zodResolver(landingPageSettingsSchema),
-        defaultValues: { heroHeading: "", heroDescription: "", heroButtonText: "", heroButtonLink: "", heroImageUrl: "" },
+        defaultValues: { 
+            heroHeading: "", heroDescription: "", heroButtonText: "", heroButtonLink: "", heroImageUrl: "",
+            aboutUsTagline: "", aboutUsHeading: "", aboutUsDescription: "", aboutUsImageUrl: ""
+        },
     });
 
     useEffect(() => {
         if (settings) {
             form.reset(settings);
             if (settings.heroImageUrl) {
-                setImagePreview(settings.heroImageUrl);
+                setHeroImagePreview(settings.heroImageUrl);
+            }
+            if (settings.aboutUsImageUrl) {
+                setAboutUsImagePreview(settings.aboutUsImageUrl);
             }
         }
     }, [settings, form]);
     
-    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, imageType: 'hero' | 'about') => {
         const file = event.target.files?.[0];
         if (!file) return;
 
         const reader = new FileReader();
         reader.onloadend = () => {
-            setImagePreview(reader.result as string);
+            const result = reader.result as string;
+            if (imageType === 'hero') setHeroImagePreview(result);
+            else setAboutUsImagePreview(result);
         };
         reader.readAsDataURL(file);
 
-        handleUpload(file);
+        handleUpload(file, imageType);
     };
 
-    const handleUpload = async (file: File) => {
+    const handleUpload = async (file: File, imageType: 'hero' | 'about') => {
         setIsSubmitting(true);
+        const endpoint = imageType === 'hero' ? '/api/upload-banner' : '/api/upload-id';
+        const fieldToSet = imageType === 'hero' ? 'heroImageUrl' : 'aboutUsImageUrl';
+        const setImagePreview = imageType === 'hero' ? setHeroImagePreview : setAboutUsImagePreview;
+
         try {
             const formData = new FormData();
             formData.append('file', file);
-            const response = await fetch('/api/upload-banner', { method: 'POST', body: formData });
-            if (!response.ok) throw new Error('Failed to upload banner.');
+            const response = await fetch(endpoint, { method: 'POST', body: formData });
+            if (!response.ok) throw new Error('Failed to upload image.');
             const { publicUrl } = await response.json();
-            form.setValue('heroImageUrl', publicUrl);
+            form.setValue(fieldToSet, publicUrl);
             setImagePreview(publicUrl);
-            toast({ title: 'Success', description: 'Hero banner uploaded.' });
+            toast({ title: 'Success', description: `${imageType === 'hero' ? 'Hero banner' : 'About image'} uploaded.` });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-            setImagePreview(settings?.heroImageUrl || null); // Revert on failure
+            if (imageType === 'hero') setImagePreview(settings?.heroImageUrl || null);
+            else setImagePreview(settings?.aboutUsImageUrl || null);
         } finally {
             setIsSubmitting(false);
         }
@@ -143,74 +164,125 @@ function LandingPageSettingsForm() {
                         <CardTitle>Landing Page Settings</CardTitle>
                         <CardDescription>Update the content for your public-facing landing page.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <FormField
-                            control={form.control}
-                            name="heroHeading"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Hero Heading</FormLabel>
-                                    <FormControl><Input placeholder="Powerful Admin Panel" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="heroDescription"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Hero Description</FormLabel>
-                                    <FormControl><Textarea placeholder="Manage users, track activity..." {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <CardContent className="space-y-6">
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-medium">Hero Section</h3>
                             <FormField
                                 control={form.control}
-                                name="heroButtonText"
+                                name="heroHeading"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Hero Button Text</FormLabel>
-                                        <FormControl><Input placeholder="Get Started" {...field} /></FormControl>
+                                        <FormLabel>Hero Heading</FormLabel>
+                                        <FormControl><Input placeholder="Powerful Admin Panel" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )}
                             />
                             <FormField
                                 control={form.control}
-                                name="heroButtonLink"
+                                name="heroDescription"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Hero Button Link</FormLabel>
-                                        <FormControl><Input placeholder="/login" {...field} /></FormControl>
+                                        <FormLabel>Hero Description</FormLabel>
+                                        <FormControl><Textarea placeholder="Manage users, track activity..." {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )}
                             />
-                        </div>
-                         <div className="space-y-2">
-                            <FormLabel>Hero Banner Image</FormLabel>
-                            {imagePreview && (
-                                <div className="relative aspect-video w-full rounded-md border p-1">
-                                    <Image src={imagePreview} alt="Hero banner preview" fill className="rounded-md object-cover" />
-                                </div>
-                            )}
-                            <div className="flex items-center gap-4">
-                                <Input 
-                                    type="file" 
-                                    ref={fileInputRef} 
-                                    onChange={handleFileSelect} 
-                                    className="hidden" 
-                                    accept="image/png, image/jpeg, image/gif, image/svg+xml"
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="heroButtonText"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Hero Button Text</FormLabel>
+                                            <FormControl><Input placeholder="Get Started" {...field} /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
                                 />
-                                <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}>
-                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                                    {imagePreview ? 'Update Banner' : 'Upload Banner'}
-                                </Button>
+                                <FormField
+                                    control={form.control}
+                                    name="heroButtonLink"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Hero Button Link</FormLabel>
+                                            <FormControl><Input placeholder="/login" {...field} /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
                             </div>
-                         </div>
+                            <div className="space-y-2">
+                                <FormLabel>Hero Banner Image</FormLabel>
+                                {heroImagePreview && (
+                                    <div className="relative aspect-video w-full max-w-md rounded-md border p-1">
+                                        <Image src={heroImagePreview} alt="Hero banner preview" fill className="rounded-md object-cover" />
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-4">
+                                    <Input type="file" ref={heroFileInputRef} onChange={(e) => handleFileSelect(e, 'hero')} className="hidden" accept="image/*" />
+                                    <Button type="button" variant="outline" onClick={() => heroFileInputRef.current?.click()} disabled={isSubmitting}>
+                                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                        {heroImagePreview ? 'Update Banner' : 'Upload Banner'}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <Separator />
+
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-medium">About Us Section</h3>
+                             <FormField
+                                control={form.control}
+                                name="aboutUsTagline"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>About Us Tagline</FormLabel>
+                                        <FormControl><Input placeholder="About Us" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="aboutUsHeading"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>About Us Heading</FormLabel>
+                                        <FormControl><Input placeholder="Pioneering Efficiency" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="aboutUsDescription"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>About Us Description</FormLabel>
+                                        <FormControl><Textarea placeholder="We are dedicated to building solutions..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <div className="space-y-2">
+                                <FormLabel>About Us Image</FormLabel>
+                                {aboutUsImagePreview && (
+                                    <div className="relative aspect-square w-full max-w-sm rounded-md border p-1">
+                                        <Image src={aboutUsImagePreview} alt="About Us preview" fill className="rounded-md object-cover" />
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-4">
+                                    <Input type="file" ref={aboutUsFileInputRef} onChange={(e) => handleFileSelect(e, 'about')} className="hidden" accept="image/*" />
+                                    <Button type="button" variant="outline" onClick={() => aboutUsFileInputRef.current?.click()} disabled={isSubmitting}>
+                                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                        {aboutUsImagePreview ? 'Update Image' : 'Upload Image'}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
                     </CardContent>
                     <CardFooter>
                         <Button type="submit" disabled={isSubmitting}>
