@@ -1,5 +1,4 @@
 
-
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { MountainIcon, Bot, Zap, BarChart } from 'lucide-react';
@@ -73,7 +72,7 @@ export default async function LandingPage() {
         </section>
         <section className="w-full py-12 md:py-24 lg:py-32 bg-muted">
           <div className="container px-4 md:px-6">
-            <div className="mx-auto grid max-w-5xl gap-8 sm:grid-cols-1 md:grid-cols-3 lg:gap-12">
+            <div className="mx-auto grid max-w-5xl justify-center gap-8 sm:grid-cols-1 md:grid-cols-3 lg:gap-12">
               <div className="grid gap-4 text-center">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
                   <BarChart className="h-8 w-8 text-primary" />
