@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { MountainIcon, Bot, Zap, BarChart } from 'lucide-react';
+import { MountainIcon } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
 import { doc } from 'firebase/firestore';
@@ -71,6 +71,28 @@ export default async function LandingPage() {
                 </div>
             </div>
         </section>
+        
+        <section className="w-full py-12 md:py-24 lg:py-32">
+          <div className="container grid items-center gap-6 px-4 md:px-6 lg:grid-cols-2 lg:gap-10">
+            <div className="relative aspect-square w-full max-w-md mx-auto">
+              <Image
+                src="https://picsum.photos/seed/about-us/600/600"
+                alt="About Us"
+                fill
+                className="rounded-xl object-cover shadow-2xl"
+                data-ai-hint="teamwork collaboration"
+              />
+            </div>
+            <div className="space-y-4">
+              <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">About Us</div>
+              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Pioneering Efficiency</h2>
+              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
+                We are dedicated to building solutions that streamline your workflow and empower your team to achieve more. Our focus on intuitive design and powerful features sets us apart.
+              </p>
+            </div>
+          </div>
+        </section>
+
       </main>
       <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
         <p className="text-xs text-muted-foreground">&copy; {new Date().getFullYear()} Adroit Admin. All rights reserved.</p>
