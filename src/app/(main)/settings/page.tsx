@@ -39,6 +39,7 @@ const landingPageSettingsSchema = z.object({
   heroHeading: z.string().optional(),
   heroDescription: z.string().optional(),
   heroButtonText: z.string().optional(),
+  heroButtonLink: z.string().optional(),
   heroImageUrl: z.string().optional(),
 });
 
@@ -56,7 +57,7 @@ function LandingPageSettingsForm() {
 
     const form = useForm<z.infer<typeof landingPageSettingsSchema>>({
         resolver: zodResolver(landingPageSettingsSchema),
-        defaultValues: { heroHeading: "", heroDescription: "", heroButtonText: "", heroImageUrl: "" },
+        defaultValues: { heroHeading: "", heroDescription: "", heroButtonText: "", heroButtonLink: "", heroImageUrl: "" },
     });
 
     useEffect(() => {
@@ -166,17 +167,30 @@ function LandingPageSettingsForm() {
                                 </FormItem>
                             )}
                         />
-                         <FormField
-                            control={form.control}
-                            name="heroButtonText"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Hero Button Text</FormLabel>
-                                    <FormControl><Input placeholder="Get Started" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="heroButtonText"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Hero Button Text</FormLabel>
+                                        <FormControl><Input placeholder="Get Started" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="heroButtonLink"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Hero Button Link</FormLabel>
+                                        <FormControl><Input placeholder="/login" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
                          <div className="space-y-2">
                             <FormLabel>Hero Banner Image</FormLabel>
                             {imagePreview && (

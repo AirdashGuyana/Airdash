@@ -36,6 +36,7 @@ export default async function LandingPage() {
   const heroHeading = settings?.heroHeading || "Powerful Admin Panel for Your Business";
   const heroDescription = settings?.heroDescription || "Manage users, track activity, and gain insights with our intuitive and powerful admin dashboard.";
   const heroButtonText = settings?.heroButtonText || "Get Started";
+  const heroButtonLink = settings?.heroButtonLink || "/login";
   const heroImageUrl = settings?.heroImageUrl || "https://picsum.photos/seed/adroit-hero/1800/1200";
 
 
@@ -62,7 +63,7 @@ export default async function LandingPage() {
                     </p>
                     <div className="flex flex-col gap-2 min-[400px]:flex-row">
                         <Button asChild size="lg">
-                            <Link href="/login">
+                            <Link href={heroButtonLink}>
                             {heroButtonText}
                             </Link>
                         </Button>

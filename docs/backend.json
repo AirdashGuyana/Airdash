@@ -340,6 +340,11 @@
           "type": "string",
           "description": "The text for the main call-to-action button."
         },
+        "heroButtonLink": {
+          "type": "string",
+          "description": "The URL for the main call-to-action button.",
+          "format": "uri"
+        },
         "heroImageUrl": {
           "type": "string",
           "description": "The URL for the hero section's background image.",

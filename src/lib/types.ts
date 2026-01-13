@@ -85,6 +85,7 @@ export interface LandingPageSettings {
   heroHeading?: string;
   heroDescription?: string;
   heroButtonText?: string;
+  heroButtonLink?: string;
   heroImageUrl?: string;
 }
 
