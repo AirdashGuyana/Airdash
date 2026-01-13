@@ -71,41 +71,6 @@ export default async function LandingPage() {
                 </div>
             </div>
         </section>
-        <section className="w-full py-12 md:py-24 lg:py-32 bg-muted">
-          <div className="container px-4 md:px-6">
-            <div className="mx-auto grid max-w-5xl justify-center gap-8 sm:grid-cols-1 md:grid-cols-3 md:gap-12 lg:gap-16">
-              <div className="grid gap-4 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
-                  <BarChart className="h-8 w-8 text-primary" />
-                </div>
-                <h3 className="text-xl font-bold">Reporting</h3>
-                <p className="text-muted-foreground">
-                  Generate and view detailed reports on customers and
-                  transactions.
-                </p>
-              </div>
-              <div className="grid gap-4 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
-                  <Bot className="h-8 w-8 text-primary" />
-                </div>
-                <h3 className="text-xl font-bold">AI Powered</h3>
-                <p className="text-muted-foreground">
-                  Leverage generative AI to gain insights and automate tasks.
-                </p>
-              </div>
-              <div className="grid gap-4 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
-                  <Zap className="h-8 w-8 text-primary" />
-                </div>
-                <h3 className="text-xl font-bold">Fast & Efficient</h3>
-                <p className="text-muted-foreground">
-                  Built on Next.js for a lightning-fast and responsive
-                  experience.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
       <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
         <p className="text-xs text-muted-foreground">&copy; {new Date().getFullYear()} Adroit Admin. All rights reserved.</p>
