@@ -87,8 +87,7 @@ function LandingPageSettingsForm() {
         try {
             const formData = new FormData();
             formData.append('file', file);
-            // Re-using the logo uploader, but could be a different one
-            const response = await fetch('/api/upload-logo', { method: 'POST', body: formData });
+            const response = await fetch('/api/upload-banner', { method: 'POST', body: formData });
             if (!response.ok) throw new Error('Failed to upload banner.');
             const { publicUrl } = await response.json();
             form.setValue('heroImageUrl', publicUrl);
