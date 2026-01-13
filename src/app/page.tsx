@@ -73,42 +73,36 @@ export default async function LandingPage() {
         </section>
         <section className="w-full py-12 md:py-24 lg:py-32 bg-muted">
           <div className="container px-4 md:px-6">
-            <div className="flex flex-col items-center justify-center space-y-4 text-center">
-              <div className="space-y-2">
-                <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Features</h2>
-                <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
-                  Everything you need to manage your application efficiently.
+            <div className="mx-auto grid max-w-5xl items-start gap-8 sm:grid-cols-1 md:grid-cols-3 lg:gap-12">
+              <div className="grid gap-4 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
+                  <BarChart className="h-8 w-8 text-primary" />
+                </div>
+                <h3 className="text-xl font-bold">Reporting</h3>
+                <p className="text-muted-foreground">
+                  Generate and view detailed reports on customers and
+                  transactions.
                 </p>
               </div>
-            </div>
-            <div className="mx-auto grid max-w-5xl items-start gap-8 py-12 sm:grid-cols-1 md:grid-cols-3 lg:gap-12">
-                <div className="grid gap-4 text-center md:text-left">
-                    <div className="mx-auto md:mx-0 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
-                        <BarChart className="h-8 w-8 text-primary" />
-                    </div>
-                    <h3 className="text-xl font-bold">Reporting</h3>
-                    <p className="text-muted-foreground">
-                    Generate and view detailed reports on customers and transactions.
-                    </p>
+              <div className="grid gap-4 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
+                  <Bot className="h-8 w-8 text-primary" />
                 </div>
-                <div className="grid gap-4 text-center md:text-left">
-                    <div className="mx-auto md:mx-0 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
-                        <Bot className="h-8 w-8 text-primary" />
-                    </div>
-                    <h3 className="text-xl font-bold">AI Powered</h3>
-                    <p className="text-muted-foreground">
-                    Leverage generative AI to gain insights and automate tasks.
-                    </p>
+                <h3 className="text-xl font-bold">AI Powered</h3>
+                <p className="text-muted-foreground">
+                  Leverage generative AI to gain insights and automate tasks.
+                </p>
+              </div>
+              <div className="grid gap-4 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
+                  <Zap className="h-8 w-8 text-primary" />
                 </div>
-                <div className="grid gap-4 text-center md:text-left">
-                    <div className="mx-auto md:mx-0 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-2">
-                        <Zap className="h-8 w-8 text-primary" />
-                    </div>
-                    <h3 className="text-xl font-bold">Fast & Efficient</h3>
-                    <p className="text-muted-foreground">
-                    Built on Next.js for a lightning-fast and responsive experience.
-                    </p>
-                </div>
+                <h3 className="text-xl font-bold">Fast & Efficient</h3>
+                <p className="text-muted-foreground">
+                  Built on Next.js for a lightning-fast and responsive
+                  experience.
+                </p>
+              </div>
             </div>
           </div>
         </section>
