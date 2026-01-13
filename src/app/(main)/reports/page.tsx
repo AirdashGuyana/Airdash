@@ -7,13 +7,25 @@ import { collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Download } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
 import { format, parse } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { Button } from '@/components/ui/button';
 
 const SALES_THRESHOLD = 2000000;
+
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
 
 export default function ReportsPage() {
   const firestore = useFirestore();
@@ -87,6 +99,49 @@ export default function ReportsPage() {
 
     return sortedReports;
   }, [transactions, customers]);
+  
+  const handleDownloadPdf = (month: string, reportData: { customer: Customer; monthlyTotal: number }[]) => {
+    const doc = new jsPDF();
+
+    doc.setFontSize(18);
+    doc.text(`Top Customer Report - ${month}`, 14, 22);
+
+    const tableColumn = ["Account #", "Name", "TIN", "Monthly Total"];
+    const tableRows: any[][] = [];
+
+    reportData.forEach(item => {
+      const rowData = [
+        item.customer.accountNumber,
+        toTitleCase(item.customer.name),
+        item.customer.tin,
+        new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+        }).format(item.monthlyTotal),
+      ];
+      tableRows.push(rowData);
+    });
+
+    autoTable(doc, {
+      head: [tableColumn],
+      body: tableRows,
+      startY: 30,
+      theme: 'grid',
+      styles: {
+        halign: 'right',
+      },
+      headStyles: {
+        fillColor: [35, 89, 70],
+        halign: 'center'
+      },
+      columnStyles: {
+        1: { halign: 'left' },
+        2: { halign: 'left' },
+      }
+    });
+
+    doc.save(`Top_Customer_Report_${month.replace(' ', '_')}.pdf`);
+  };
 
   const isLoading = areCustomersLoading || areTransactionsLoading;
 
@@ -114,7 +169,15 @@ export default function ReportsPage() {
               {Object.entries(monthlyReports).map(([month, reportData]) => (
                   reportData.length > 0 && (
                   <AccordionItem value={month} key={month}>
-                      <AccordionTrigger className="text-lg font-medium">{month}</AccordionTrigger>
+                      <div className="flex items-center w-full">
+                        <AccordionTrigger className="text-lg font-medium flex-1">
+                          {month}
+                        </AccordionTrigger>
+                        <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(month, reportData)} className="ml-4">
+                          <Download className="mr-2 h-4 w-4" />
+                          Download PDF
+                        </Button>
+                      </div>
                       <AccordionContent>
                         <DataTable
                           columns={customerColumns}
