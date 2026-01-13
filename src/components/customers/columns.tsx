@@ -31,6 +31,8 @@ import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { logActivity } from '@/lib/activity-log';
+import { MergeCustomerDialog } from './merge-customer-dialog';
+import { useState } from 'react';
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -157,6 +159,7 @@ export const columns: ColumnDef<Customer>[] = [
     cell: ({ row }) => {
       const customer = row.original;
       const router = useRouter();
+      const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
 
       return (
         <div className="flex justify-end">
@@ -180,13 +183,18 @@ export const columns: ColumnDef<Customer>[] = [
                     >
                     <Copy className="mr-2 h-4 w-4" />Copy customer ID
                 </DropdownMenuItem>
-                 <DropdownMenuItem disabled>
+                 <DropdownMenuItem onClick={() => setIsMergeDialogOpen(true)}>
                   <GitMerge className="mr-2 h-4 w-4" />Merge Customer
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
             </DropdownMenuContent>
             </DropdownMenu>
+            <MergeCustomerDialog 
+              isOpen={isMergeDialogOpen}
+              onOpenChange={setIsMergeDialogOpen}
+              primaryCustomer={customer}
+            />
         </div>
       );
     },
