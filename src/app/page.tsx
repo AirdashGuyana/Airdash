@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { MountainIcon } from 'lucide-react';
+import { MountainIcon, BarChartIcon, BotIcon, ZapIcon } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
 import { doc } from 'firebase/firestore';
@@ -73,7 +73,7 @@ export default async function LandingPage() {
         </section>
         
         <section className="w-full py-12 md:py-24 lg:py-32">
-          <div className="container grid items-center gap-6 px-4 md:px-6 lg:grid-cols-2 lg:gap-10">
+          <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
             <div className="relative aspect-square w-full max-w-md mx-auto">
               <Image
                 src="https://picsum.photos/seed/about-us/600/600"
@@ -83,10 +83,10 @@ export default async function LandingPage() {
                 data-ai-hint="teamwork collaboration"
               />
             </div>
-            <div className="space-y-4">
+            <div className="flex flex-col items-start space-y-4 text-center lg:text-left lg:items-start">
               <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">About Us</div>
               <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Pioneering Efficiency</h2>
-              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
+              <p className="max-w-[600px] text-muted-foreground mx-auto md:text-xl/relaxed lg:mx-0 lg:text-base/relaxed xl:text-xl/relaxed">
                 We are dedicated to building solutions that streamline your workflow and empower your team to achieve more. Our focus on intuitive design and powerful features sets us apart.
               </p>
             </div>
