@@ -102,6 +102,14 @@ export function MergeCustomerDialog({ isOpen, onOpenChange, primaryCustomer }: M
                 idImageUrlFront: primaryCustomer.idImageUrlFront || duplicateCustomer.idImageUrlFront,
                 idImageUrlBack: primaryCustomer.idImageUrlBack || duplicateCustomer.idImageUrlBack,
             };
+
+            // CRITICAL: Remove undefined fields before sending to Firestore
+            Object.keys(updatedData).forEach(key => {
+                if (updatedData[key as keyof typeof updatedData] === undefined) {
+                    delete updatedData[key as keyof typeof updatedData];
+                }
+            });
+
             batch.update(primaryRef, updatedData);
 
             // 4. Delete the duplicate customer
