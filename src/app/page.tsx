@@ -9,6 +9,7 @@ import { doc } from 'firebase/firestore';
 import { LandingPageSettings } from '@/lib/types';
 import { initializeFirebase } from '@/firebase/server-init';
 import { getDoc } from 'firebase/firestore';
+import { LiveRates } from '@/components/live-rates';
 
 
 // This function can now run on the server because it uses a server-side Firebase instance.
@@ -87,10 +88,10 @@ export default async function LandingPage() {
         
         <section className="w-full py-12 md:py-24 lg:py-32">
           <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
-            <div className="order-2 lg:order-1 flex flex-col justify-center space-y-4 text-center lg:text-left items-center lg:items-start">
-              <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">{aboutUsTagline}</div>
+            <div className="order-2 lg:order-1 flex flex-col justify-center space-y-4 text-center lg:text-left">
+              <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm self-center lg:self-start">{aboutUsTagline}</div>
               <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">{aboutUsHeading}</h2>
-              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:mx-0 lg:text-base/relaxed xl:text-xl/relaxed">
+              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed mx-auto lg:mx-0 lg:text-base/relaxed xl:text-xl/relaxed">
                 {aboutUsDescription}
               </p>
             </div>
@@ -105,10 +106,12 @@ export default async function LandingPage() {
             </div>
           </div>
         </section>
+
+        <LiveRates />
         
         <section className="w-full py-12 md:py-24 lg:py-32 bg-muted">
           <div className="container px-4 md:px-6">
-            <div className="mx-auto grid max-w-5xl justify-center gap-8 sm:grid-cols-2 md:gap-12 lg:grid-cols-3">
+            <div className="mx-auto grid max-w-5xl items-center justify-center gap-8 sm:grid-cols-2 md:gap-12 lg:grid-cols-3">
               {features.map((feature, index) => {
                 const Icon = featureIcons[index];
                 return (
