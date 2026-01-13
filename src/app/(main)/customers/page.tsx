@@ -47,10 +47,9 @@ export default function CustomersPage() {
 
     const nameMap = new Map<string, string[]>();
     const idNumberMap = new Map<string, string[]>();
-    const sdNumberMap = new Map<string, string[]>();
 
     customers.forEach(customer => {
-        // Name check
+        // Name check (normalized)
         const normalizedName = customer.name.toLowerCase().trim();
         if (!nameMap.has(normalizedName)) nameMap.set(normalizedName, []);
         nameMap.get(normalizedName)!.push(customer.id);
@@ -58,16 +57,11 @@ export default function CustomersPage() {
         // ID Number check
         if (customer.idNumber) {
             const idNumber = customer.idNumber.trim();
-            if (!idNumberMap.has(idNumber)) idNumberMap.set(idNumber, []);
-            idNumberMap.get(idNumber)!.push(customer.id);
+            if (idNumber) {
+              if (!idNumberMap.has(idNumber)) idNumberMap.set(idNumber, []);
+              idNumberMap.get(idNumber)!.push(customer.id);
+            }
         }
-
-        // SD Numbers check
-        customer.sdNumbers?.forEach(sd => {
-            const sdTrimmed = sd.trim();
-            if (!sdNumberMap.has(sdTrimmed)) sdNumberMap.set(sdTrimmed, []);
-            sdNumberMap.get(sdTrimmed)!.push(customer.id);
-        });
     });
     
     const duplicateIds = new Map<string, string>();
@@ -77,9 +71,6 @@ export default function CustomersPage() {
     });
     idNumberMap.forEach((ids) => {
         if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Same ID Number'));
-    });
-    sdNumberMap.forEach((ids) => {
-        if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Shared SD Number'));
     });
 
     return customers.map(c => ({
