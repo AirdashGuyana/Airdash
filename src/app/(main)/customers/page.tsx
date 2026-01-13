@@ -42,6 +42,53 @@ export default function CustomersPage() {
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
+  const customersWithDuplicateInfo = useMemo(() => {
+    if (!customers) return [];
+
+    const nameMap = new Map<string, string[]>();
+    const idNumberMap = new Map<string, string[]>();
+    const sdNumberMap = new Map<string, string[]>();
+
+    customers.forEach(customer => {
+        // Name check
+        const normalizedName = customer.name.toLowerCase().trim();
+        if (!nameMap.has(normalizedName)) nameMap.set(normalizedName, []);
+        nameMap.get(normalizedName)!.push(customer.id);
+
+        // ID Number check
+        if (customer.idNumber) {
+            const idNumber = customer.idNumber.trim();
+            if (!idNumberMap.has(idNumber)) idNumberMap.set(idNumber, []);
+            idNumberMap.get(idNumber)!.push(customer.id);
+        }
+
+        // SD Numbers check
+        customer.sdNumbers?.forEach(sd => {
+            const sdTrimmed = sd.trim();
+            if (!sdNumberMap.has(sdTrimmed)) sdNumberMap.set(sdTrimmed, []);
+            sdNumberMap.get(sdTrimmed)!.push(customer.id);
+        });
+    });
+    
+    const duplicateIds = new Map<string, string>();
+
+    nameMap.forEach((ids) => {
+        if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Similar Name'));
+    });
+    idNumberMap.forEach((ids) => {
+        if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Same ID Number'));
+    });
+    sdNumberMap.forEach((ids) => {
+        if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Shared SD Number'));
+    });
+
+    return customers.map(c => ({
+        ...c,
+        duplicateReason: duplicateIds.get(c.id)
+    }));
+
+  }, [customers]);
+
   const customersMissingAccountNumber = useMemo(() => {
     return customers?.filter(c => !c.accountNumber).length || 0;
   }, [customers]);
@@ -121,7 +168,7 @@ export default function CustomersPage() {
       <Card>
         <CardHeader>
           <CardTitle>Customer List</CardTitle>
-          <CardDescription>A list of all customers in the system.</CardDescription>
+          <CardDescription>A list of all customers in the system. Potential duplicates are marked with a warning icon.</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -131,7 +178,7 @@ export default function CustomersPage() {
           ) : (
             <DataTable
               columns={columns}
-              data={customers || []}
+              data={customersWithDuplicateInfo || []}
               filterColumn="name"
               filterPlaceholder="Filter by name..."
             />

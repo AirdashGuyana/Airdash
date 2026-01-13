@@ -4,7 +4,7 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { Customer } from '@/lib/types';
 import { Button } from '../ui/button';
-import { ArrowUpDown, MoreHorizontal, Copy, Edit, Trash2, Eye, GitMerge } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Copy, Edit, Trash2, Eye, GitMerge, AlertTriangle } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +33,7 @@ import { useRouter } from 'next/navigation';
 import { logActivity } from '@/lib/activity-log';
 import { MergeCustomerDialog } from './merge-customer-dialog';
 import { useState } from 'react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -102,7 +103,7 @@ const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: stri
 };
 
 
-export const columns: ColumnDef<Customer>[] = [
+export const columns: ColumnDef<Customer & { duplicateReason?: string }>[] = [
     {
     accessorKey: 'accountNumber',
     header: 'Account #',
@@ -127,9 +128,23 @@ export const columns: ColumnDef<Customer>[] = [
     cell: ({ row }) => {
       const customer = row.original;
       return (
-        <Link href={`/customers/${customer.id}`} className="hover:underline font-medium text-primary">
-          {toTitleCase(customer.name)}
-        </Link>
+        <div className="flex items-center gap-2">
+            {customer.duplicateReason && (
+                 <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger>
+                            <AlertTriangle className="h-4 w-4 text-amber-500" />
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            <p>Potential Duplicate: {customer.duplicateReason}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                 </TooltipProvider>
+            )}
+            <Link href={`/customers/${customer.id}`} className="hover:underline font-medium text-primary">
+                {toTitleCase(customer.name)}
+            </Link>
+        </div>
       )
     }
   },
