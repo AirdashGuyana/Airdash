@@ -2,9 +2,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, Tooltip } from 'lucide-react';
+import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
