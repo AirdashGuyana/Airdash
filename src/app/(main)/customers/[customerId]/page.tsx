@@ -10,7 +10,7 @@ import { Customer, Transaction, CustomerDocument } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText, Trash2, Upload } from 'lucide-react';
+import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText, Trash2, Upload, Eye } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
@@ -39,6 +39,42 @@ const toTitleCase = (str: string) => {
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
+
+// New component for the document viewer
+function DocumentViewer({ document }: { document: CustomerDocument }) {
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <Button size="icon" variant="ghost">
+                    <Eye className="h-4 w-4" />
+                    <span className="sr-only">View {document.name}</span>
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-4xl w-full h-[90vh]">
+                <DialogHeader>
+                    <DialogTitle>{document.name}</DialogTitle>
+                </DialogHeader>
+                <div className="h-full w-full border rounded-md">
+                    <iframe
+                        src={document.url}
+                        title={document.name}
+                        className="w-full h-full"
+                        frameBorder="0"
+                    />
+                </div>
+                 <div className="flex justify-end">
+                    <Button asChild variant="outline">
+                        <a href={document.url} target="_blank" rel="noopener noreferrer" download>
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
+                        </a>
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
 
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();
@@ -322,12 +358,7 @@ export default function CustomerDetailsPage() {
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-1">
-                                         <Button size="icon" variant="ghost" asChild>
-                                            <a href={doc.url} target="_blank" rel="noopener noreferrer">
-                                                <Download className="h-4 w-4" />
-                                                <span className="sr-only">Download {doc.name}</span>
-                                            </a>
-                                        </Button>
+                                        <DocumentViewer document={doc} />
                                         <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveDocument(doc)} disabled={isSubmitting}>
                                             <Trash2 className="h-4 w-4 text-destructive" />
                                             <span className="sr-only">Remove {doc.name}</span>
