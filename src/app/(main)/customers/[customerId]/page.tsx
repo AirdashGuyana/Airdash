@@ -4,7 +4,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { doc, collection, query, where, updateDoc, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, query, where, updateDoc, arrayUnion, arrayRemove, Timestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction, CustomerDocument } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -92,11 +92,11 @@ export default function CustomerDetailsPage() {
         
         const { publicUrl, originalName } = await response.json();
         
-        const newDocument: CustomerDocument = {
+        const newDocument: Omit<CustomerDocument, 'id'> & { id: string } = {
             id: uuidv4(),
             name: originalName,
             url: publicUrl,
-            createdAt: serverTimestamp(),
+            createdAt: new Date(),
         };
 
         await updateDoc(customerRef, {
@@ -146,6 +146,25 @@ export default function CustomerDetailsPage() {
     }
   };
 
+  const formatDocumentDate = (createdAt: any) => {
+    if (!createdAt) return '...';
+    if (createdAt instanceof Timestamp) {
+      return format(createdAt.toDate(), 'd MMM yyyy');
+    }
+    if (createdAt instanceof Date) {
+      return format(createdAt, 'd MMM yyyy');
+    }
+    try {
+      // Fallback for string or other formats
+      const date = new Date(createdAt);
+      if (!isNaN(date.getTime())) {
+        return format(date, 'd MMM yyyy');
+      }
+    } catch (e) {
+      // Ignore
+    }
+    return '...';
+  };
 
   if (isCustomerLoading) {
     return (
@@ -298,7 +317,7 @@ export default function CustomerDetailsPage() {
                                         <div className="flex flex-col truncate">
                                             <span className="truncate font-medium">{doc.name}</span>
                                             <span className="text-xs text-muted-foreground">
-                                                {doc.createdAt?.toDate ? format(doc.createdAt.toDate(), 'd MMM yyyy') : '...'}
+                                                {formatDocumentDate(doc.createdAt)}
                                             </span>
                                         </div>
                                     </div>
