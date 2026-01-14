@@ -10,7 +10,7 @@ import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Loader2, FilePenLine, ArrowLeft, Printer } from 'lucide-react';
+import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { useEffect } from 'react';
+import { format } from 'date-fns';
 
 const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
@@ -189,6 +190,38 @@ export default function CustomerDetailsPage() {
                     )}
                 </CardContent>
             </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Documents</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                    {customer.documents && customer.documents.length > 0 ? (
+                        customer.documents.map(doc => (
+                             <div key={doc.id} className="flex items-center justify-between p-2 rounded-md border text-sm">
+                                <div className="flex items-center gap-2 truncate">
+                                    <FileText className="h-4 w-4 shrink-0" />
+                                    <div className="flex flex-col truncate">
+                                        <span className="truncate font-medium">{doc.name}</span>
+                                        <span className="text-xs text-muted-foreground">
+                                            {doc.createdAt ? format(doc.createdAt.toDate(), 'd MMM yyyy') : ''}
+                                        </span>
+                                    </div>
+                                </div>
+                                <Button size="icon" variant="ghost" asChild>
+                                    <a href={doc.url} target="_blank" rel="noopener noreferrer">
+                                        <Download className="h-4 w-4" />
+                                        <span className="sr-only">Download {doc.name}</span>
+                                    </a>
+                                </Button>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="text-center py-4 text-sm text-muted-foreground">
+                            No documents uploaded.
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
          </div>
 
         <div className="lg:col-span-2 space-y-6">
@@ -269,7 +302,3 @@ export default function CustomerDetailsPage() {
     </div>
   );
 }
-
-    
-
-    

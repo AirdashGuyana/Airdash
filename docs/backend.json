@@ -158,6 +158,20 @@
           "type": "string",
           "description": "URL for the customer's ID image (back).",
           "format": "uri"
+        },
+        "documents": {
+          "type": "array",
+          "description": "A list of uploaded documents for the customer.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "url": { "type": "string", "format": "uri" },
+              "createdAt": { "type": "string", "format": "date-time" }
+            },
+            "required": ["id", "name", "url", "createdAt"]
+          }
         }
       },
       "required": [

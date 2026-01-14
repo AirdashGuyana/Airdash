@@ -1,5 +1,12 @@
 
 
+export interface CustomerDocument {
+  id: string;
+  name: string;
+  url: string;
+  createdAt: any;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -34,6 +41,7 @@ export interface Customer {
   sdNumbers: string[];
   idImageUrlFront?: string;
   idImageUrlBack?: string;
+  documents?: CustomerDocument[];
   createdAt?: {
     seconds: number;
     nanoseconds: number;
