@@ -15,7 +15,7 @@ import { signOut } from 'firebase/auth';
 import { LogOut, User as UserIcon, Home, BarChart, Users, BookText, Receipt, UserPlus, List, Settings } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
 import { CompanyProfile } from '@/lib/types';
 import { doc } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
@@ -49,6 +49,9 @@ export function AppHeader() {
                 </Button>
             </SheetTrigger>
             <SheetContent side="left" className="sm:max-w-xs">
+                <SheetHeader className="sr-only">
+                    <SheetTitle>Navigation Menu</SheetTitle>
+                </SheetHeader>
                 <nav className="grid gap-6 text-lg font-medium">
                     <Link
                         href="/dashboard"
