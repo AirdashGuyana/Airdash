@@ -4,21 +4,25 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { doc, collection, query, where, updateDoc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
-import { Customer, Transaction } from '@/lib/types';
+import { doc, collection, query, where, updateDoc, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { Customer, Transaction, CustomerDocument } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText } from 'lucide-react';
+import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText, Trash2, Upload } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
+import { v4 as uuidv4 } from 'uuid';
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
+import { Input } from '@/components/ui/input';
 
 const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
@@ -39,7 +43,13 @@ const toTitleCase = (str: string) => {
 export default function CustomerDetailsPage() {
   const { customerId } = useParams();
   const firestore = useFirestore();
+  const { user } = useUser();
   const router = useRouter();
+  const { toast } = useToast();
+
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const docFileInputRef = useRef<HTMLInputElement>(null);
 
   const customerRef = useMemoFirebase(() => {
     if (!firestore || !customerId) return null;
@@ -62,6 +72,79 @@ export default function CustomerDetailsPage() {
         .catch(err => console.error("Failed to backfill account number:", err));
     }
   }, [customer, customerRef]);
+  
+  const handleDocumentSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    handleDocumentUpload(file);
+  };
+
+  const handleDocumentUpload = async (file: File) => {
+    if (!customerRef) return;
+    setIsUploadingDoc(true);
+
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await fetch('/api/upload-document', { method: 'POST', body: formData });
+        if (!response.ok) throw new Error('Failed to upload document.');
+        
+        const { publicUrl, originalName } = await response.json();
+        
+        const newDocument: CustomerDocument = {
+            id: uuidv4(),
+            name: originalName,
+            url: publicUrl,
+            createdAt: serverTimestamp(),
+        };
+
+        await updateDoc(customerRef, {
+            documents: arrayUnion(newDocument)
+        });
+
+        logActivity({
+            firestore,
+            user,
+            action: 'update',
+            entityType: 'Customer',
+            entityId: customerId as string,
+            details: `Uploaded document "${originalName}" to ${customer?.name}`
+        });
+
+        toast({ title: 'Success', description: `Document "${originalName}" uploaded.` });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+    } finally {
+        setIsUploadingDoc(false);
+    }
+  };
+
+  const handleRemoveDocument = async (docToRemove: CustomerDocument) => {
+    if (!customerRef) return;
+    setIsSubmitting(true);
+    try {
+      await updateDoc(customerRef, {
+        documents: arrayRemove(docToRemove)
+      });
+      
+      logActivity({
+        firestore,
+        user,
+        action: 'update',
+        entityType: 'Customer',
+        entityId: customerId as string,
+        details: `Removed document "${docToRemove.name}" from ${customer?.name}`
+      });
+
+      toast({ title: 'Document Removed', description: `Successfully removed ${docToRemove.name}.` });
+    } catch (error) {
+      console.error("Failed to remove document:", error);
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not remove document.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
 
   if (isCustomerLoading) {
@@ -194,32 +277,49 @@ export default function CustomerDetailsPage() {
                 <CardHeader>
                     <CardTitle>Documents</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2">
-                    {customer.documents && customer.documents.length > 0 ? (
-                        customer.documents.map(doc => (
-                             <div key={doc.id} className="flex items-center justify-between p-2 rounded-md border text-sm">
-                                <div className="flex items-center gap-2 truncate">
-                                    <FileText className="h-4 w-4 shrink-0" />
-                                    <div className="flex flex-col truncate">
-                                        <span className="truncate font-medium">{doc.name}</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {doc.createdAt ? format(doc.createdAt.toDate(), 'd MMM yyyy') : ''}
-                                        </span>
+                <CardContent className="space-y-4">
+                    <Input 
+                        type="file" 
+                        ref={docFileInputRef} 
+                        onChange={handleDocumentSelect} 
+                        className="hidden" 
+                    />
+                    <Button type="button" variant="outline" className="w-full" onClick={() => docFileInputRef.current?.click()} disabled={isUploadingDoc}>
+                        {isUploadingDoc ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                        Upload New Document
+                    </Button>
+                    <Separator />
+                    <div className="space-y-2">
+                         {customer.documents && customer.documents.length > 0 ? (
+                            customer.documents.map(doc => (
+                                <div key={doc.id} className="flex items-center justify-between p-2 rounded-md border text-sm">
+                                    <div className="flex items-center gap-2 truncate">
+                                        <FileText className="h-4 w-4 shrink-0" />
+                                        <div className="flex flex-col truncate">
+                                            <span className="truncate font-medium">{doc.name}</span>
+                                            <span className="text-xs text-muted-foreground">
+                                                {doc.createdAt?.toDate ? format(doc.createdAt.toDate(), 'd MMM yyyy') : '...'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                         <Button size="icon" variant="ghost" asChild>
+                                            <a href={doc.url} target="_blank" rel="noopener noreferrer">
+                                                <Download className="h-4 w-4" />
+                                                <span className="sr-only">Download {doc.name}</span>
+                                            </a>
+                                        </Button>
+                                        <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveDocument(doc)} disabled={isSubmitting}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                            <span className="sr-only">Remove {doc.name}</span>
+                                        </Button>
                                     </div>
                                 </div>
-                                <Button size="icon" variant="ghost" asChild>
-                                    <a href={doc.url} target="_blank" rel="noopener noreferrer">
-                                        <Download className="h-4 w-4" />
-                                        <span className="sr-only">Download {doc.name}</span>
-                                    </a>
-                                </Button>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="text-center py-4 text-sm text-muted-foreground">
-                            No documents uploaded.
-                        </div>
-                    )}
+                            ))
+                         ) : (
+                             <p className="text-sm text-muted-foreground text-center py-4">No documents uploaded.</p>
+                         )}
+                    </div>
                 </CardContent>
             </Card>
          </div>

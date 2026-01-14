@@ -28,7 +28,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRef, useState, useEffect } from 'react';
-import { Loader2, Save, ArrowLeft, PlusCircle, X, Upload, File, Trash2, Download } from 'lucide-react';
+import { Loader2, Save, ArrowLeft, PlusCircle, X, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -41,7 +41,6 @@ import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'fireba
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
-import { Separator } from '@/components/ui/separator';
 import { v4 as uuidv4 } from 'uuid';
 
 const customerFormSchema = z.object({
@@ -76,14 +75,12 @@ export default function EditCustomerPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingFront, setIsUploadingFront] = useState(false);
   const [isUploadingBack, setIsUploadingBack] = useState(false);
-  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [imagePreviewFront, setImagePreviewFront] = useState<string | null>(null);
   const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
   const [newSdNumber, setNewSdNumber] = useState('');
   
   const fileInputFrontRef = useRef<HTMLInputElement>(null);
   const fileInputBackRef = useRef<HTMLInputElement>(null);
-  const docFileInputRef = useRef<HTMLInputElement>(null);
   
   const customerRef = useMemoFirebase(() => {
     if (!firestore || !customerId) return null;
@@ -177,79 +174,6 @@ export default function EditCustomerPage() {
     }
   };
 
-  const handleDocumentSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    handleDocumentUpload(file);
-  };
-
-  const handleDocumentUpload = async (file: File) => {
-    if (!customerRef) return;
-    setIsUploadingDoc(true);
-
-    try {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const response = await fetch('/api/upload-document', { method: 'POST', body: formData });
-        if (!response.ok) throw new Error('Failed to upload document.');
-        
-        const { publicUrl, originalName } = await response.json();
-        
-        const newDocument: CustomerDocument = {
-            id: uuidv4(),
-            name: originalName,
-            url: publicUrl,
-            createdAt: serverTimestamp(),
-        };
-
-        await updateDoc(customerRef, {
-            documents: arrayUnion(newDocument)
-        });
-
-        logActivity({
-            firestore,
-            user,
-            action: 'update',
-            entityType: 'Customer',
-            entityId: customerId as string,
-            details: `Uploaded document "${originalName}" to ${customer?.name}`
-        });
-
-        toast({ title: 'Success', description: `Document "${originalName}" uploaded.` });
-    } catch (error) {
-        toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-    } finally {
-        setIsUploadingDoc(false);
-    }
-  };
-
-  const handleRemoveDocument = async (docToRemove: CustomerDocument) => {
-    if (!customerRef) return;
-    setIsSubmitting(true);
-    try {
-      await updateDoc(customerRef, {
-        documents: arrayRemove(docToRemove)
-      });
-      
-      logActivity({
-        firestore,
-        user,
-        action: 'update',
-        entityType: 'Customer',
-        entityId: customerId as string,
-        details: `Removed document "${docToRemove.name}" from ${customer?.name}`
-      });
-
-      toast({ title: 'Document Removed', description: `Successfully removed ${docToRemove.name}.` });
-    } catch (error) {
-      console.error("Failed to remove document:", error);
-      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not remove document.' });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-  
   const handleAddSdNumber = async () => {
     if (!newSdNumber.trim() || !customerRef) return;
     setIsSubmitting(true);
@@ -378,7 +302,7 @@ export default function EditCustomerPage() {
     );
   }
 
-  const isUploading = isUploadingFront || isUploadingBack || isUploadingDoc;
+  const isUploading = isUploadingFront || isUploadingBack;
 
   return (
     <Form {...form}>
@@ -531,48 +455,6 @@ export default function EditCustomerPage() {
                             <PlusCircle className="h-4 w-4" />
                             <span className="sr-only">Add SD Number</span>
                             </Button>
-                        </div>
-                    </CardContent>
-                 </Card>
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Documents</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                         <Input 
-                            type="file" 
-                            ref={docFileInputRef} 
-                            onChange={handleDocumentSelect} 
-                            className="hidden" 
-                        />
-                        <Button type="button" variant="outline" className="w-full" onClick={() => docFileInputRef.current?.click()} disabled={isUploading}>
-                            {isUploadingDoc ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                            Upload New Document
-                        </Button>
-                        <Separator />
-                        <div className="space-y-2">
-                             {customer.documents && customer.documents.length > 0 ? (
-                                customer.documents.map(doc => (
-                                    <div key={doc.id} className="flex items-center justify-between p-2 rounded-md border text-sm">
-                                        <div className="flex items-center gap-2 truncate">
-                                            <File className="h-4 w-4 shrink-0" />
-                                            <span className="truncate">{doc.name}</span>
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                            <Button type="button" variant="ghost" size="icon" asChild>
-                                                <a href={doc.url} target="_blank" rel="noopener noreferrer">
-                                                    <Download className="h-4 w-4" />
-                                                </a>
-                                            </Button>
-                                            <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveDocument(doc)} disabled={isSubmitting}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ))
-                             ) : (
-                                 <p className="text-sm text-muted-foreground text-center py-4">No documents uploaded.</p>
-                             )}
                         </div>
                     </CardContent>
                  </Card>
