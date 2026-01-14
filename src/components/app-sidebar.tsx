@@ -15,26 +15,25 @@ export function AppSidebar() {
   const { data: companyProfile, isLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   return (
-    <aside className="hidden md:flex flex-col w-[220px] lg:w-[280px] fixed inset-y-0 z-40 border-r bg-background">
-      <div className="flex h-full max-h-screen flex-col">
-        <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-          <Link href="/dashboard" className="flex items-center gap-3 font-semibold">
-            {isLoading ? (
-              <Skeleton className="h-8 w-8 rounded-full" />
-            ) : (
-              companyProfile?.logoUrl && (
-                <div className="relative h-8 w-8">
-                  <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
-                </div>
-              )
-            )}
-            <span className="">{isLoading ? <Skeleton className="h-5 w-24" /> : (companyProfile?.name || 'Adroit Admin')}</span>
-          </Link>
-        </div>
-        <div className="flex-1 overflow-y-auto">
-         <AppSidebarNav />
-        </div>
-      </div>
+    <aside className="fixed inset-y-0 left-0 z-10 hidden w-14 flex-col border-r bg-background sm:flex">
+        <nav className="flex flex-col items-center gap-4 px-2 sm:py-5">
+             <Link
+                href="/dashboard"
+                className="group flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
+                >
+                {isLoading ? (
+                <Skeleton className="h-8 w-8 rounded-full" />
+                ) : (
+                companyProfile?.logoUrl && (
+                    <div className="relative h-8 w-8">
+                    <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+                    </div>
+                )
+                )}
+                <span className="sr-only">{companyProfile?.name || 'Adroit Admin'}</span>
+            </Link>
+            <AppSidebarNav />
+        </nav>
     </aside>
   );
 }

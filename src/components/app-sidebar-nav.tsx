@@ -2,9 +2,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List } from 'lucide-react';
+import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, Tooltip } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
+import { TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
@@ -20,35 +20,39 @@ const bottomItems = [
     { href: '/settings', icon: Settings, label: 'Settings' },
 ]
 
-export function AppSidebarNav({ isMobile = false }: { isMobile?: boolean }) {
+export function AppSidebarNav() {
   const pathname = usePathname();
 
   const renderLink = (item: { href: string; icon: React.ElementType; label: string }) => {
     const Icon = item.icon;
-    const isActive = pathname.startsWith(item.href) && (item.href !== '/' || pathname === '/');
+    const isActive = pathname.startsWith(item.href) && (item.href !== '/dashboard' || pathname === '/dashboard');
     return (
-      <Link
-        key={item.href}
-        href={item.href}
-        className={cn(
-          'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
-          isActive && 'bg-muted text-primary'
-        )}
-      >
-        <Icon className="h-4 w-4" />
-        {item.label}
-      </Link>
+        <TooltipProvider key={item.href}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Link
+                        href={item.href}
+                        className={cn(
+                        'flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground md:h-8 md:w-8',
+                        isActive && 'bg-accent text-accent-foreground'
+                        )}
+                    >
+                        <Icon className="h-5 w-5" />
+                        <span className="sr-only">{item.label}</span>
+                    </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">{item.label}</TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
     );
   };
   
   return (
-     <div className="flex h-full flex-col">
-        <nav className={cn("grid items-start gap-1 p-2 text-sm font-medium lg:p-4", isMobile && "p-4")}>
-          {navItems.map(renderLink)}
+     <>
+        {navItems.map(renderLink)}
+        <nav className="mt-auto flex flex-col items-center gap-4 px-2 sm:py-5">
+            {bottomItems.map(renderLink)}
         </nav>
-        <nav className={cn("mt-auto grid items-start gap-1 p-2 text-sm font-medium lg:p-4", isMobile && "p-4")}>
-          {bottomItems.map(renderLink)}
-        </nav>
-    </div>
+    </>
   );
 }
