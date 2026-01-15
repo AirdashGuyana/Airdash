@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { format, isValid } from 'date-fns';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { QRCode } from '@/components/qrcode';
 

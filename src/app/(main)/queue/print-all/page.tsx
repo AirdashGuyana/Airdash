@@ -50,7 +50,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
         }
     };
     
-    const fullName = `${customer.firstName} ${customer.lastName}`;
+    const fullName = `${customer.name}`;
 
     return (
         <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
