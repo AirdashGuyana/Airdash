@@ -1,10 +1,25 @@
-
 'use client';
-
-import { ColumnDef } from '@tanstack/react-table';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection, writeBatch, doc } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
-import { Button } from '../ui/button';
-import { ArrowUpDown, MoreHorizontal, Copy, Edit, Trash2, Eye, GitMerge, AlertTriangle } from 'lucide-react';
+import { Loader2, Wand2, MoreHorizontal, Eye, Edit, Copy, GitMerge, Trash2, AlertTriangle } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { Button } from '@/components/ui/button';
+import { useState, useMemo } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
+import { Input } from '@/components/ui/input';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +27,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../ui/dropdown-menu';
+} from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,17 +38,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { useFirestore, useUser } from '@/firebase';
-import { doc } from 'firebase/firestore';
+} from "@/components/ui/alert-dialog";
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { logActivity } from '@/lib/activity-log';
-import { MergeCustomerDialog } from './merge-customer-dialog';
-import { useState } from 'react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { MergeCustomerDialog } from '@/components/customers/merge-customer-dialog';
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Badge } from '@/components/ui/badge';
+
+const AddCustomerDialog = dynamic(
+  () => import('@/components/customers/add-customer-dialog').then(mod => mod.AddCustomerDialog),
+  { 
+    ssr: false,
+    loading: () => <div className="h-10 w-32 rounded-md bg-muted animate-pulse" />
+  }
+);
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -102,116 +119,248 @@ const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: stri
   );
 };
 
+const CustomerActions = ({ customer }: { customer: Customer & { duplicateReason?: string } }) => {
+    const router = useRouter();
+    const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
 
-export const columns: ColumnDef<Customer & { duplicateReason?: string }>[] = [
-    {
-    accessorKey: 'accountNumber',
-    header: 'Account #',
-    cell: ({ row }) => {
-        const accountNumber = row.getValue("accountNumber") as string | undefined;
-        return accountNumber ? <span>{accountNumber}</span> : <span className="text-muted-foreground">N/A</span>;
-    },
-  },
-  {
-    accessorKey: 'name',
-    header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          >
-            Name
-            <ArrowUpDown className="ml-2 h-4 w-4" />
-          </Button>
-        )
-    },
-    cell: ({ row }) => {
-      const customer = row.original;
-      return (
-        <div className="flex items-center gap-2">
-            {customer.duplicateReason && (
-                 <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger>
-                            <AlertTriangle className="h-4 w-4 text-amber-500" />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>Potential Duplicate: {customer.duplicateReason}</p>
-                        </TooltipContent>
-                    </Tooltip>
-                 </TooltipProvider>
-            )}
-            <Link href={`/customers/${customer.id}`} className="hover:underline font-medium text-primary">
-                {toTitleCase(customer.name)}
-            </Link>
-        </div>
-      )
-    }
-  },
-  {
-    accessorKey: 'address',
-    header: 'Address',
-    cell: ({ row }) => <div className="truncate max-w-xs">{row.getValue("address")}</div>
-  },
-  {
-    accessorKey: 'idNumber',
-    header: 'ID Number',
-  },
-  {
-    accessorKey: 'tin',
-    header: 'TIN',
-  },
-    {
-    accessorKey: 'sdNumbers',
-    header: 'SD#',
-    cell: ({ row }) => {
-        const sdNumbers = row.original.sdNumbers || [];
-        return <div className="truncate max-w-xs">{sdNumbers.join(', ')}</div>;
-    },
-  },
-  {
-    id: 'actions',
-    cell: ({ row }) => {
-      const customer = row.original;
-      const router = useRouter();
-      const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
-
-      return (
-        <div className="flex justify-end">
+    return (
+        <>
             <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem asChild>
-                    <Link href={`/customers/${customer.id}`}><Eye className="mr-2 h-4 w-4" />View details</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push(`/customers/${customer.id}/edit`)}>
-                  <Edit className="mr-2 h-4 w-4" />Edit customer
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                    onClick={() => navigator.clipboard.writeText(customer.id)}
-                    >
-                    <Copy className="mr-2 h-4 w-4" />Copy customer ID
-                </DropdownMenuItem>
-                 <DropdownMenuItem onClick={() => setIsMergeDialogOpen(true)}>
-                  <GitMerge className="mr-2 h-4 w-4" />Merge Customer
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
-            </DropdownMenuContent>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                        <span className="sr-only">Open menu</span>
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                        <Link href={`/customers/${customer.id}`}><Eye className="mr-2 h-4 w-4" />View details</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push(`/customers/${customer.id}/edit`)}>
+                        <Edit className="mr-2 h-4 w-4" />Edit customer
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigator.clipboard.writeText(customer.id)}>
+                        <Copy className="mr-2 h-4 w-4" />Copy customer ID
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setIsMergeDialogOpen(true)}>
+                        <GitMerge className="mr-2 h-4 w-4" />Merge Customer
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
+                </DropdownMenuContent>
             </DropdownMenu>
             <MergeCustomerDialog 
               isOpen={isMergeDialogOpen}
               onOpenChange={setIsMergeDialogOpen}
               primaryCustomer={customer}
             />
+        </>
+    );
+};
+
+export default function CustomersPage() {
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [isBackfilling, setIsBackfilling] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const customersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'customers');
+  }, [firestore]);
+
+  const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
+
+  const customersWithDuplicateInfo = useMemo(() => {
+    if (!customers) return [];
+
+    const nameMap = new Map<string, string[]>();
+    const idNumberMap = new Map<string, string[]>();
+
+    customers.forEach(customer => {
+        const normalizedName = customer.name.toLowerCase().trim();
+        if (!nameMap.has(normalizedName)) nameMap.set(normalizedName, []);
+        nameMap.get(normalizedName)!.push(customer.id);
+        if (customer.idNumber) {
+            const idNumber = customer.idNumber.trim();
+            if (idNumber) {
+              if (!idNumberMap.has(idNumber)) idNumberMap.set(idNumber, []);
+              idNumberMap.get(idNumber)!.push(customer.id);
+            }
+        }
+    });
+    
+    const duplicateIds = new Map<string, string>();
+    nameMap.forEach((ids) => { if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Similar Name')); });
+    idNumberMap.forEach((ids) => { if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Same ID Number')); });
+
+    return customers.map(c => ({ ...c, duplicateReason: duplicateIds.get(c.id) }));
+  }, [customers]);
+
+  const filteredCustomers = useMemo(() => {
+    const lowercasedFilter = searchTerm.toLowerCase();
+    if (!lowercasedFilter) return customersWithDuplicateInfo;
+    
+    return customersWithDuplicateInfo.filter(customer => {
+        return (
+          customer.name?.toLowerCase().includes(lowercasedFilter) ||
+          customer.accountNumber?.toLowerCase().includes(lowercasedFilter) ||
+          customer.idNumber?.toLowerCase().includes(lowercasedFilter) ||
+          customer.tin?.toLowerCase().includes(lowercasedFilter) ||
+          customer.address?.toLowerCase().includes(lowercasedFilter) ||
+          (customer.sdNumbers && customer.sdNumbers.some((sd: string) => sd.toLowerCase().includes(lowercasedFilter)))
+        );
+      });
+  }, [customersWithDuplicateInfo, searchTerm]);
+
+  const customersMissingAccountNumber = useMemo(() => {
+    return customers?.filter(c => !c.accountNumber).length || 0;
+  }, [customers]);
+  
+  const generateAccountNumber = (fullName: string) => {
+    const names = fullName.split(' ').filter(Boolean);
+    const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
+    const uniqueId = Math.random().toString().slice(2, 8);
+    return `${firstInitial}${lastInitial}-${uniqueId}`;
+  };
+
+  const handleBackfill = async () => {
+    if (!firestore || !customers) return;
+    
+    const customersToUpdate = customers.filter(c => !c.accountNumber);
+    if (customersToUpdate.length === 0) {
+      toast({ title: 'No Action Needed', description: 'All customers already have an account number.' });
+      return;
+    }
+    
+    setIsBackfilling(true);
+    const batch = writeBatch(firestore);
+
+    customersToUpdate.forEach(customer => {
+      const customerRef = doc(firestore, 'customers', customer.id);
+      const newAccountNumber = generateAccountNumber(customer.name);
+      batch.update(customerRef, { accountNumber: newAccountNumber });
+    });
+
+    try {
+      await batch.commit();
+      
+      logActivity({
+        firestore,
+        user,
+        action: 'update',
+        entityType: 'Customer',
+        entityId: 'batch',
+        details: `Generated account numbers for ${customersToUpdate.length} customers.`
+      });
+      
+      toast({ title: 'Success', description: `Generated account numbers for ${customersToUpdate.length} customers.` });
+    } catch (error) {
+      console.error("Error backfilling account numbers:", error);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not generate account numbers.' });
+    } finally {
+      setIsBackfilling(false);
+    }
+  };
+
+  const isLoading = isUserLoading || areCustomersLoading;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Customers</h1>
+          <p className="text-muted-foreground">View, manage, and add customers.</p>
         </div>
-      );
-    },
-  },
-];
+        <div className="w-full md:w-auto flex flex-col-reverse sm:flex-row gap-2">
+         {customersMissingAccountNumber > 0 && (
+            <Button variant="outline" onClick={handleBackfill} disabled={isBackfilling || isLoading}>
+              {isBackfilling ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Wand2 className="mr-2 h-4 w-4" />
+              )}
+              Generate Missing Account #s ({customersMissingAccountNumber})
+            </Button>
+          )}
+         <AddCustomerDialog />
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Customer List</CardTitle>
+          <CardDescription>A list of all customers in the system. Potential duplicates are marked with a warning icon.</CardDescription>
+            <div className="pt-4">
+                <Input
+                    placeholder="Search by name, ID, TIN, SD#, etc..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="max-w-sm"
+                />
+            </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center p-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+             <>
+                {filteredCustomers.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        {filteredCustomers.map(customer => (
+                            <Card key={customer.id} className="flex flex-col">
+                                <CardHeader className="flex flex-row items-start justify-between pb-2">
+                                    <div>
+                                        <CardTitle className="text-lg">
+                                            <div className="flex items-center gap-2">
+                                                {customer.duplicateReason && (
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger>
+                                                                <AlertTriangle className="h-4 w-4 text-amber-500" />
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <p>Potential Duplicate: {customer.duplicateReason}</p>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
+                                                )}
+                                                <Link href={`/customers/${customer.id}`} className="hover:underline">
+                                                    {toTitleCase(customer.name)}
+                                                </Link>
+                                            </div>
+                                        </CardTitle>
+                                        <CardDescription>{customer.accountNumber || 'No Account #'}</CardDescription>
+                                    </div>
+                                    <CustomerActions customer={customer} />
+                                </CardHeader>
+                                <CardContent className="space-y-2 text-sm flex-grow pt-2">
+                                    <p className="text-muted-foreground"><span className="font-medium">ID:</span> {customer.idNumber || 'N/A'}</p>
+                                    <p className="text-muted-foreground"><span className="font-medium">TIN:</span> {customer.tin || 'N/A'}</p>
+                                    <div className="flex flex-wrap gap-1 pt-2">
+                                        {customer.sdNumbers?.map(sd => (
+                                            <Badge key={sd} variant="secondary">{sd}</Badge>
+                                        ))}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-center py-16 border-2 border-dashed rounded-lg">
+                        <h3 className="text-xl font-semibold">No Customers Found</h3>
+                        <p className="text-muted-foreground mt-2">Try adjusting your search or add a new customer.</p>
+                    </div>
+                )}
+             </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

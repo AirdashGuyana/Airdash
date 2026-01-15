@@ -8,17 +8,42 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, writeBatch, doc, getDocs, query, where } from 'firebase/firestore';
+import { collection, writeBatch, doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
-import { columns } from '@/components/customers/columns';
-import { DataTable } from '@/components/data-table';
-import { Loader2, Wand2 } from 'lucide-react';
+import { Loader2, Wand2, MoreHorizontal, Eye, Edit, Copy, GitMerge, Trash2, AlertTriangle } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { useState, useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
+import { Input } from '@/components/ui/input';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { MergeCustomerDialog } from '@/components/customers/merge-customer-dialog';
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Badge } from '@/components/ui/badge';
 
 const AddCustomerDialog = dynamic(
   () => import('@/components/customers/add-customer-dialog').then(mod => mod.AddCustomerDialog),
@@ -28,12 +53,119 @@ const AddCustomerDialog = dynamic(
   }
 );
 
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
+const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: string, customerName: string }) => {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const { user } = useUser();
+
+  const handleDelete = () => {
+    if (!firestore) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Firestore is not available.',
+        });
+        return;
+    }
+    const customerDocRef = doc(firestore, 'customers', customerId);
+    deleteDocumentNonBlocking(customerDocRef);
+    
+    logActivity({
+      firestore,
+      user,
+      action: 'delete',
+      entityType: 'Customer',
+      entityId: customerId,
+      details: `Deleted customer: ${customerName}`
+    });
+
+    toast({
+        title: 'Customer Deleted',
+        description: `Successfully deleted ${customerName}.`,
+    });
+  };
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
+           <Trash2 className="mr-2 h-4 w-4" />
+          Delete customer
+        </div>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This action cannot be undone. This will permanently delete the customer
+            &quot;{customerName}&quot; and remove their data from our servers.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
+
+const CustomerActions = ({ customer }: { customer: Customer & { duplicateReason?: string } }) => {
+    const router = useRouter();
+    const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
+
+    return (
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                        <span className="sr-only">Open menu</span>
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                        <Link href={`/customers/${customer.id}`}><Eye className="mr-2 h-4 w-4" />View details</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push(`/customers/${customer.id}/edit`)}>
+                        <Edit className="mr-2 h-4 w-4" />Edit customer
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigator.clipboard.writeText(customer.id)}>
+                        <Copy className="mr-2 h-4 w-4" />Copy customer ID
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setIsMergeDialogOpen(true)}>
+                        <GitMerge className="mr-2 h-4 w-4" />Merge Customer
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DeleteCustomerMenuItem customerId={customer.id} customerName={customer.name} />
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <MergeCustomerDialog 
+              isOpen={isMergeDialogOpen}
+              onOpenChange={setIsMergeDialogOpen}
+              primaryCustomer={customer}
+            />
+        </>
+    );
+};
 
 export default function CustomersPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isBackfilling, setIsBackfilling] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -49,12 +181,9 @@ export default function CustomersPage() {
     const idNumberMap = new Map<string, string[]>();
 
     customers.forEach(customer => {
-        // Name check (normalized)
         const normalizedName = customer.name.toLowerCase().trim();
         if (!nameMap.has(normalizedName)) nameMap.set(normalizedName, []);
         nameMap.get(normalizedName)!.push(customer.id);
-
-        // ID Number check
         if (customer.idNumber) {
             const idNumber = customer.idNumber.trim();
             if (idNumber) {
@@ -65,20 +194,27 @@ export default function CustomersPage() {
     });
     
     const duplicateIds = new Map<string, string>();
+    nameMap.forEach((ids) => { if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Similar Name')); });
+    idNumberMap.forEach((ids) => { if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Same ID Number')); });
 
-    nameMap.forEach((ids) => {
-        if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Similar Name'));
-    });
-    idNumberMap.forEach((ids) => {
-        if (ids.length > 1) ids.forEach(id => duplicateIds.set(id, 'Same ID Number'));
-    });
-
-    return customers.map(c => ({
-        ...c,
-        duplicateReason: duplicateIds.get(c.id)
-    }));
-
+    return customers.map(c => ({ ...c, duplicateReason: duplicateIds.get(c.id) }));
   }, [customers]);
+
+  const filteredCustomers = useMemo(() => {
+    const lowercasedFilter = searchTerm.toLowerCase();
+    if (!lowercasedFilter) return customersWithDuplicateInfo;
+    
+    return customersWithDuplicateInfo.filter(customer => {
+        return (
+          customer.name?.toLowerCase().includes(lowercasedFilter) ||
+          customer.accountNumber?.toLowerCase().includes(lowercasedFilter) ||
+          customer.idNumber?.toLowerCase().includes(lowercasedFilter) ||
+          customer.tin?.toLowerCase().includes(lowercasedFilter) ||
+          customer.address?.toLowerCase().includes(lowercasedFilter) ||
+          (customer.sdNumbers && customer.sdNumbers.some((sd: string) => sd.toLowerCase().includes(lowercasedFilter)))
+        );
+      });
+  }, [customersWithDuplicateInfo, searchTerm]);
 
   const customersMissingAccountNumber = useMemo(() => {
     return customers?.filter(c => !c.accountNumber).length || 0;
@@ -131,31 +267,7 @@ export default function CustomersPage() {
     }
   };
 
-
   const isLoading = isUserLoading || areCustomersLoading;
-
-  // Custom global filter function
-  const globalFilterFn = (row: any, columnId: string, filterValue: string) => {
-    const search = filterValue.toLowerCase();
-    const rowValue = row.original;
-    
-    return (
-      rowValue.name?.toLowerCase().includes(search) ||
-      rowValue.accountNumber?.toLowerCase().includes(search) ||
-      rowValue.idNumber?.toLowerCase().includes(search) ||
-      rowValue.tin?.toLowerCase().includes(search) ||
-      rowValue.address?.toLowerCase().includes(search) ||
-      (rowValue.sdNumbers && rowValue.sdNumbers.some((sd: string) => sd.toLowerCase().includes(search)))
-    );
-  };
-  
-  const tableColumns = useMemo(() => columns.map(col => {
-    if (col.id === 'name') { // Assuming 'name' is the accessorKey/id for the global search
-        return { ...col, filterFn: globalFilterFn };
-    }
-    return col;
-  }), []);
-
 
   return (
     <div className="space-y-6">
@@ -183,6 +295,14 @@ export default function CustomersPage() {
         <CardHeader>
           <CardTitle>Customer List</CardTitle>
           <CardDescription>A list of all customers in the system. Potential duplicates are marked with a warning icon.</CardDescription>
+            <div className="pt-4">
+                <Input
+                    placeholder="Search by name, ID, TIN, SD#, etc..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="max-w-sm"
+                />
+            </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -190,12 +310,55 @@ export default function CustomersPage() {
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <DataTable
-              columns={tableColumns}
-              data={customersWithDuplicateInfo || []}
-              globalFilter={true}
-              filterPlaceholder="Search by name, ID, TIN, SD#, etc..."
-            />
+             <>
+                {filteredCustomers.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        {filteredCustomers.map(customer => (
+                            <Card key={customer.id} className="flex flex-col">
+                                <CardHeader className="flex flex-row items-start justify-between pb-2">
+                                    <div>
+                                        <CardTitle className="text-lg">
+                                            <div className="flex items-center gap-2">
+                                                {customer.duplicateReason && (
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger>
+                                                                <AlertTriangle className="h-4 w-4 text-amber-500" />
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <p>Potential Duplicate: {customer.duplicateReason}</p>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
+                                                )}
+                                                <Link href={`/customers/${customer.id}`} className="hover:underline">
+                                                    {toTitleCase(customer.name)}
+                                                </Link>
+                                            </div>
+                                        </CardTitle>
+                                        <CardDescription>{customer.accountNumber || 'No Account #'}</CardDescription>
+                                    </div>
+                                    <CustomerActions customer={customer} />
+                                </CardHeader>
+                                <CardContent className="space-y-2 text-sm flex-grow pt-2">
+                                    <p className="text-muted-foreground"><span className="font-medium">ID:</span> {customer.idNumber || 'N/A'}</p>
+                                    <p className="text-muted-foreground"><span className="font-medium">TIN:</span> {customer.tin || 'N/A'}</p>
+                                    <div className="flex flex-wrap gap-1 pt-2">
+                                        {customer.sdNumbers?.map(sd => (
+                                            <Badge key={sd} variant="secondary">{sd}</Badge>
+                                        ))}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-center py-16 border-2 border-dashed rounded-lg">
+                        <h3 className="text-xl font-semibold">No Customers Found</h3>
+                        <p className="text-muted-foreground mt-2">Try adjusting your search or add a new customer.</p>
+                    </div>
+                )}
+             </>
           )}
         </CardContent>
       </Card>
