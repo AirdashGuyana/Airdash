@@ -14,6 +14,8 @@ import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { format, isValid } from 'date-fns';
 import Image from 'next/image';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -23,7 +25,7 @@ const toTitleCase = (str: string) => {
   );
 };
 
-function ReceiptCopy({ transaction, customer, companyProfile, copyType }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office' }) {
+function ReceiptCopy({ transaction, customer, companyProfile, copyType, qrCodeUrl }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office', qrCodeUrl: string | null }) {
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
         if (!dateStr) return 'N/A';
@@ -139,14 +141,20 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType }: { tran
                 </div>
 
                 <Separator />
-
-                 <div className="grid grid-cols-2 gap-12 pt-16">
-                    <div className="border-t border-foreground pt-2 text-center">
-                        <p className="font-medium">Managing Director</p>
+                 <div className="flex justify-between items-end gap-4 pt-8">
+                    <div className="grid grid-cols-2 gap-12 flex-1 pt-8">
+                        <div className="border-t border-foreground pt-2 text-center">
+                            <p className="font-medium">Managing Director</p>
+                        </div>
+                        <div className="border-t border-foreground pt-2 text-center">
+                            <p className="font-medium">Received by</p>
+                        </div>
                     </div>
-                    <div className="border-t border-foreground pt-2 text-center">
-                        <p className="font-medium">Received by</p>
-                    </div>
+                    {qrCodeUrl && (
+                        <div className="relative h-24 w-24">
+                            <Image src={qrCodeUrl} alt="Receipt QR Code" fill className="object-contain"/>
+                        </div>
+                    )}
                 </div>
                 
                 <div className="flex justify-end pt-8">
@@ -171,6 +179,7 @@ export default function PrintReceiptPage() {
   const { transactionId } = useParams();
   const firestore = useFirestore();
   const router = useRouter();
+  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
 
   const transactionRef = useMemoFirebase(() => {
     if (!firestore || !transactionId) return null;
@@ -189,6 +198,18 @@ export default function PrintReceiptPage() {
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+        const url = window.location.href;
+        QRCode.toDataURL(url, { errorCorrectionLevel: 'H' }, (err, url) => {
+            if (err) {
+                console.error('Failed to generate QR code:', err);
+                return;
+            }
+            setQrCodeUrl(url);
+        });
+    }
+  }, []);
 
   const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
 
@@ -246,15 +267,13 @@ export default function PrintReceiptPage() {
             
             <div className="space-y-8">
                 <div className="page-break">
-                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Customer" />
+                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Customer" qrCodeUrl={qrCodeUrl} />
                 </div>
                  <div>
-                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Office" />
+                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Office" qrCodeUrl={qrCodeUrl} />
                 </div>
             </div>
         </div>
     </div>
   );
 }
-
-    

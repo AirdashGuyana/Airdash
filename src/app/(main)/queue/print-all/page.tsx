@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -16,8 +17,24 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
+import QRCode from 'qrcode';
 
 function SingleReceipt({ transaction, customer, companyProfile }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null }) {
+    const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const url = `${window.location.origin}/transactions/${transaction.id}/print`;
+            QRCode.toDataURL(url, { errorCorrectionLevel: 'H' }, (err, url) => {
+                if (err) {
+                    console.error('Failed to generate QR code:', err);
+                    return;
+                }
+                setQrCodeUrl(url);
+            });
+        }
+    }, [transaction.id]);
+
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
         if (!dateStr) return 'N/A';
@@ -134,14 +151,20 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 </div>
 
                 <Separator />
-
-                    <div className="grid grid-cols-2 gap-12 pt-16">
-                    <div className="border-t border-foreground pt-2 text-center">
-                        <p className="font-medium">Managing Director</p>
+                <div className="flex justify-between items-end gap-4 pt-8">
+                    <div className="grid grid-cols-2 gap-12 flex-1 pt-8">
+                        <div className="border-t border-foreground pt-2 text-center">
+                            <p className="font-medium">Managing Director</p>
+                        </div>
+                        <div className="border-t border-foreground pt-2 text-center">
+                            <p className="font-medium">Received by</p>
+                        </div>
                     </div>
-                    <div className="border-t border-foreground pt-2 text-center">
-                        <p className="font-medium">Received by</p>
-                    </div>
+                     {qrCodeUrl && (
+                        <div className="relative h-24 w-24">
+                            <Image src={qrCodeUrl} alt="Receipt QR Code" fill className="object-contain"/>
+                        </div>
+                    )}
                 </div>
                 
                 <div className="flex justify-end pt-8">
