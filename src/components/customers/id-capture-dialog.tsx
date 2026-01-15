@@ -11,25 +11,39 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Camera, RefreshCcw, Loader2, AlertTriangle, CircleUserRound } from 'lucide-react';
+import { Camera, RefreshCcw, Loader2, AlertTriangle, CircleUserRound, Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 interface IdCaptureDialogProps {
-  onImageCapture: (dataUrl: string) => void;
+  onCaptureComplete: (images: { front: string, back: string }) => void;
   isUploading: boolean;
-  buttonText?: string;
+  children: React.ReactNode;
 }
 
-export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Take Photo" }: IdCaptureDialogProps) {
+export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: IdCaptureDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [frontImage, setFrontImage] = useState<string | null>(null);
+  const [step, setStep] = useState<'front' | 'back'>('front');
+  
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
 
+  // Reset state when dialog opens/closes
+  useEffect(() => {
+    if (!isOpen) {
+      setCapturedImage(null);
+      setFrontImage(null);
+      setStep('front');
+      setHasCameraPermission(null);
+    }
+  }, [isOpen]);
+
+  // Manage camera stream
   useEffect(() => {
     let stream: MediaStream | null = null;
     const getCameraPermission = async () => {
@@ -37,7 +51,7 @@ export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Tak
 
         try {
             stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { facingMode: 'environment' } // Prefer the rear camera
+                video: { facingMode: 'environment' }
             });
             setHasCameraPermission(true);
             if (videoRef.current) {
@@ -56,7 +70,6 @@ export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Tak
 
     getCameraPermission();
 
-    // Cleanup function to stop the video stream when the component unmounts or the dialog closes
     return () => {
         if (stream) {
             stream.getTracks().forEach(track => track.stop());
@@ -74,14 +87,9 @@ export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Tak
       const context = canvas.getContext('2d');
       
       if (context) {
-        // Match canvas dimensions to the video's intrinsic dimensions
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
-        
-        // Draw the current video frame onto the canvas
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        
-        // Get the image data from the canvas
         const dataUrl = canvas.toDataURL('image/jpeg');
         setCapturedImage(dataUrl);
       }
@@ -93,34 +101,30 @@ export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Tak
   };
 
   const handleConfirm = () => {
-    if (capturedImage) {
-      onImageCapture(capturedImage);
-      setIsOpen(false);
-      setCapturedImage(null);
+    if (!capturedImage) return;
+
+    if (step === 'front') {
+        setFrontImage(capturedImage);
+        setCapturedImage(null); // Clear temp image to show video again
+        setStep('back');
+    } else { // step === 'back'
+        if (frontImage) {
+            onCaptureComplete({ front: frontImage, back: capturedImage });
+            setIsOpen(false);
+        }
     }
   };
   
-  const handleOpenChange = (open: boolean) => {
-    setIsOpen(open);
-    if (!open) {
-      setCapturedImage(null);
-      setHasCameraPermission(null);
-    }
-  }
-
   return (
-    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="flex-1">
-            <Camera className="mr-2 h-4 w-4" />
-            {buttonText}
-        </Button>
+        {children}
       </DialogTrigger>
       <DialogContent className="max-w-2xl w-full">
         <DialogHeader>
-          <DialogTitle>Capture ID</DialogTitle>
+          <DialogTitle>Capture ID Card ({step === 'front' ? 'Front' : 'Back'})</DialogTitle>
           <DialogDescription>
-            Align the ID card within the overlay and capture the image.
+            Align the {step} of the ID card within the overlay and capture the image.
           </DialogDescription>
         </DialogHeader>
         
@@ -138,14 +142,13 @@ export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Tak
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Camera Access Required</AlertTitle>
                         <AlertDescription>
-                            Please allow camera access in your browser to use this feature. You may need to refresh the page.
+                            Please allow camera access in your browser settings. You may need to refresh the page.
                         </AlertDescription>
                     </Alert>
                 )}
                {hasCameraPermission && (
                   <>
                      <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
-                     {/* Overlay */}
                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                         <div className="w-[85%] h-[85%] border-4 border-dashed border-white/70 rounded-lg shadow-2xl relative">
                            <div className="absolute -top-3 -left-3 h-12 w-12 border-t-8 border-l-8 border-white rounded-tl-lg"></div>
@@ -174,8 +177,8 @@ export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Tak
                 Retake
               </Button>
               <Button onClick={handleConfirm} disabled={isUploading}>
-                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2" />}
-                Confirm & Use Image
+                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2" />}
+                {step === 'front' ? 'Confirm Front' : 'Confirm & Finish'}
               </Button>
             </div>
           ) : (

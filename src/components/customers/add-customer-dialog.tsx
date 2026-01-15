@@ -30,8 +30,8 @@ import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useRef, useState } from 'react';
-import { Loader2, Plus, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { Loader2, Plus, Camera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -66,9 +66,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
   const { user } = useUser();
-  const [isUploadingFront, setIsUploadingFront] = useState(false);
-  const [isUploadingBack, setIsUploadingBack] = useState(false);
-
+  const [isUploading, setIsUploading] = useState(false);
   const [imagePreviewFront, setImagePreviewFront] = useState<string | null>(null);
   const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
 
@@ -87,38 +85,39 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     },
   });
   
-  const handleUpload = async (file: File | string, side: 'front' | 'back') => {
-    if (side === 'front') setIsUploadingFront(true);
-    else setIsUploadingBack(true);
-
-    try {
+  const handleCaptureComplete = async (images: { front: string, back: string }) => {
+    setIsUploading(true);
+    
+    const uploadImage = async (dataUrl: string, side: 'front' | 'back') => {
+        const blob = await(await fetch(dataUrl)).blob();
         const formData = new FormData();
-        if (typeof file === 'string') {
-            const blob = await (await fetch(file)).blob();
-            formData.append('file', blob, 'captured-id.jpg');
-        } else {
-            formData.append('file', file);
-        }
+        formData.append('file', blob, 'captured-id.jpg');
 
         const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
-        if (!response.ok) throw new Error('Failed to upload.');
-        const { publicUrl } = await response.json();
-        
-        if (side === 'front') {
-            form.setValue('idImageUrlFront', publicUrl);
-            setImagePreviewFront(publicUrl);
-        } else {
-            form.setValue('idImageUrlBack', publicUrl);
-            setImagePreviewBack(publicUrl);
+        if (!response.ok) {
+            throw new Error(`Failed to upload ${side} image.`);
         }
-        toast({ title: 'Success', description: `ID image (${side}) uploaded.` });
+        const { publicUrl } = await response.json();
+        return { publicUrl, side };
+    };
+    
+    try {
+        const [frontResult, backResult] = await Promise.all([
+            uploadImage(images.front, 'front'),
+            uploadImage(images.back, 'back')
+        ]);
+        
+        setImagePreviewFront(frontResult.publicUrl);
+        form.setValue('idImageUrlFront', frontResult.publicUrl);
+        
+        setImagePreviewBack(backResult.publicUrl);
+        form.setValue('idImageUrlBack', backResult.publicUrl);
+        
+        toast({ title: 'Upload Complete', description: 'Both ID images have been uploaded.' });
     } catch (error) {
         toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-        if (side === 'front') setImagePreviewFront(null);
-        else setImagePreviewBack(null);
     } finally {
-        if (side === 'front') setIsUploadingFront(false);
-        else setIsUploadingBack(false);
+        setIsUploading(false);
     }
   };
   
@@ -179,8 +178,6 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
         setIsSubmitting(false);
     }
   }
-
-  const isUploading = isUploadingFront || isUploadingBack;
 
   return (
     <Form {...form}>
@@ -290,46 +287,37 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
             />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-             <Card>
-                <CardHeader className="p-4"><CardTitle className="text-base">ID Image (Front)</CardTitle></CardHeader>
-                <CardContent className="p-4 space-y-2">
+        <Card>
+            <CardHeader className="p-4"><CardTitle className="text-base">ID Images (Front & Back)</CardTitle></CardHeader>
+            <CardContent className="p-4 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
                     <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
                         {imagePreviewFront ? (
                             <Image src={imagePreviewFront} alt="ID front preview" fill className="rounded-md object-cover" />
                         ) : (
-                            <span className="text-sm text-muted-foreground">No Image</span>
+                            <span className="text-sm text-muted-foreground">Front</span>
                         )}
                     </div>
-                    <div className="flex items-center gap-2 justify-center">
-                        <IdCaptureDialog 
-                            onImageCapture={(dataUrl) => handleUpload(dataUrl, 'front')} 
-                            isUploading={isUploadingFront}
-                            buttonText={imagePreviewFront ? 'Change Photo' : 'Take Photo'}
-                        />
-                    </div>
-                </CardContent>
-            </Card>
-             <Card>
-                <CardHeader className="p-4"><CardTitle className="text-base">ID Image (Back)</CardTitle></CardHeader>
-                <CardContent className="p-4 space-y-2">
                     <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
                         {imagePreviewBack ? (
                             <Image src={imagePreviewBack} alt="ID back preview" fill className="rounded-md object-cover" />
                         ) : (
-                            <span className="text-sm text-muted-foreground">No Image</span>
+                            <span className="text-sm text-muted-foreground">Back</span>
                         )}
                     </div>
-                    <div className="flex items-center gap-2 justify-center">
-                        <IdCaptureDialog 
-                            onImageCapture={(dataUrl) => handleUpload(dataUrl, 'back')} 
-                            isUploading={isUploadingBack}
-                            buttonText={imagePreviewBack ? 'Change Photo' : 'Take Photo'}
-                        />
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
+                </div>
+                <IdCaptureDialog 
+                    onCaptureComplete={handleCaptureComplete}
+                    isUploading={isUploading}
+                >
+                    <Button type="button" variant="outline" className="w-full" disabled={isUploading}>
+                        {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                        Capture ID Card
+                    </Button>
+                </IdCaptureDialog>
+            </CardContent>
+        </Card>
+
         <DialogFooter>
           <Button type="submit" disabled={isSubmitting || isUploading} className="w-full">
               {(isSubmitting || isUploading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
