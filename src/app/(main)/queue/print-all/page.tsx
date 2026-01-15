@@ -23,17 +23,28 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
     const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
 
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const url = `${window.location.origin}/transactions/${transaction.id}/print`;
-            QRCode.toDataURL(url, { errorCorrectionLevel: 'H' }, (err, url) => {
-                if (err) {
-                    console.error('Failed to generate QR code:', err);
-                    return;
-                }
-                setQrCodeUrl(url);
-            });
-        }
-    }, [transaction.id]);
+    if (typeof window !== 'undefined' && transaction.id) {
+        const url = `${window.location.origin}/transactions/${transaction.id}/print`;
+        const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary');
+        const color = `hsl(${primaryColor})`;
+
+        QRCode.toDataURL(url, { 
+            errorCorrectionLevel: 'H',
+            width: 256,
+            margin: 2,
+            color: {
+                dark: color,
+                light: '#00000000' // Transparent background
+            }
+        }, (err, url) => {
+            if (err) {
+                console.error('Failed to generate QR code:', err);
+                return;
+            }
+            setQrCodeUrl(url);
+        });
+    }
+  }, [transaction.id]);
 
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
@@ -151,24 +162,22 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 </div>
 
                 <Separator />
-                <div className="flex justify-between items-end gap-4 pt-8">
-                    <div className="grid grid-cols-2 gap-12 flex-1 pt-8">
-                        <div className="border-t border-foreground pt-2 text-center">
-                            <p className="font-medium">Managing Director</p>
-                        </div>
-                        <div className="border-t border-foreground pt-2 text-center">
-                            <p className="font-medium">Received by</p>
-                        </div>
+                <div className="grid grid-cols-2 gap-12 flex-1 pt-8">
+                    <div className="border-t border-foreground pt-2 text-center">
+                        <p className="font-medium">Managing Director</p>
                     </div>
-                     {qrCodeUrl && (
+                    <div className="border-t border-foreground pt-2 text-center">
+                        <p className="font-medium">Received by</p>
+                    </div>
+                </div>
+                
+                 <div className="flex justify-between items-center gap-4 pt-8">
+                    {qrCodeUrl && (
                         <div className="relative h-24 w-24">
                             <Image src={qrCodeUrl} alt="Receipt QR Code" fill className="object-contain"/>
                         </div>
                     )}
-                </div>
-                
-                <div className="flex justify-end pt-8">
-                    <div className="w-48 h-24 border-2 border-dashed flex items-center justify-center">
+                    <div className="w-48 h-24 border-2 border-dashed flex items-center justify-center ml-auto">
                         <span className="text-muted-foreground text-sm">Official Stamp</span>
                     </div>
                 </div>
