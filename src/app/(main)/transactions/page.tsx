@@ -269,6 +269,14 @@ export default function TransactionsPage() {
           form.setValue(fieldToSet, publicUrl);
           setImagePreview(publicUrl);
 
+          // If it's an existing customer, update their profile directly
+          if (existingCustomer && (uploadType === 'id-front' || uploadType === 'id-back')) {
+              const customerRef = doc(firestore, 'customers', existingCustomer.id);
+              await updateDoc(customerRef, { [fieldToSet]: publicUrl });
+              // Update local state to reflect the change immediately
+              setExistingCustomer(prev => prev ? { ...prev, [fieldToSet]: publicUrl } : null);
+          }
+
           toast({ title: 'Success', description: `${uploadType} uploaded.` });
       } catch (error) {
           toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
@@ -575,161 +583,154 @@ export default function TransactionsPage() {
                  </div>
 
               </div>
-               
-              {isNewCustomer && customerNameInput && (
+
+              {(existingCustomer || isNewCustomer) && (
                   <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
                       <AccordionItem value="item-1">
                           <AccordionTrigger>
-                              <p className="text-sm font-medium text-foreground">New Customer Details for {toTitleCase(form.getValues('customerName'))}</p>
+                              <p className="text-sm font-medium text-foreground">Customer Details</p>
                           </AccordionTrigger>
                           <AccordionContent>
                               <div className="space-y-4 pt-4">
-                                  <FormField
-                                      control={form.control}
-                                      name="phoneNumber"
-                                      render={({ field }) => (
-                                          <FormItem>
-                                              <FormLabel>Contact Number</FormLabel>
-                                              <FormControl>
-                                              <Input placeholder="e.g. 592-123-4567" {...field} />
-                                              </FormControl>
-                                              <FormMessage />
-                                          </FormItem>
-                                      )}
-                                  />
-                                  <FormField
-                                      control={form.control}
-                                      name="address"
-                                      render={({ field }) => (
-                                      <FormItem>
-                                          <FormLabel>Address</FormLabel>
-                                          <FormControl>
-                                          <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
-                                          </FormControl>
-                                          <FormMessage />
-                                      </FormItem>
-                                      )}
-                                  />
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                  {isNewCustomer ? (
+                                    <>
+                                        <FormField
+                                            control={form.control}
+                                            name="phoneNumber"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Contact Number</FormLabel>
+                                                    <FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={form.control}
+                                            name="address"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Address</FormLabel>
+                                                <FormControl><Textarea placeholder="123 Main St, Anytown, USA" {...field} /></FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                            <FormField
+                                                control={form.control}
+                                                name="idType"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                    <FormLabel>ID Type</FormLabel>
+                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Select ID type" /></SelectTrigger></FormControl>
+                                                        <SelectContent>
+                                                            <SelectItem value="ID">ID</SelectItem>
+                                                            <SelectItem value="PASSPORT">Passport</SelectItem>
+                                                            <SelectItem value="DRIVERS">Driver's License</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                            <FormField
+                                                control={form.control}
+                                                name="idNumber"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                    <FormLabel>ID Number</FormLabel>
+                                                    <FormControl><Input placeholder="Enter ID number" {...field} /></FormControl>
+                                                    <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                            <FormField
+                                                control={form.control}
+                                                name="tin"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                    <FormLabel>TIN</FormLabel>
+                                                    <FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl>
+                                                    <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                            <FormField
+                                                control={form.control}
+                                                name="sdNumber"
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                    <FormLabel>SD Number</FormLabel>
+                                                    <FormControl><Input placeholder="Initial SD#" {...field} /></FormControl>
+                                                    <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </div>
+                                    </>
+                                  ) : (
+                                    existingCustomer && !existingCustomer.phoneNumber && (
                                       <FormField
                                           control={form.control}
-                                          name="idType"
+                                          name="phoneNumber"
                                           render={({ field }) => (
                                               <FormItem>
-                                              <FormLabel>ID Type</FormLabel>
-                                              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                  <FormControl>
-                                                  <SelectTrigger>
-                                                      <SelectValue placeholder="Select ID type" />
-                                                  </SelectTrigger>
-                                                  </FormControl>
-                                                  <SelectContent>
-                                                  <SelectItem value="ID">ID</SelectItem>
-                                                  <SelectItem value="PASSPORT">Passport</SelectItem>
-                                                  <SelectItem value="DRIVERS">Driver's License</SelectItem>
-                                                  </SelectContent>
-                                              </Select>
-                                              <FormMessage />
+                                                  <FormLabel>Add Contact Number</FormLabel>
+                                                  <FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl>
+                                                  <FormMessage />
                                               </FormItem>
                                           )}
                                       />
-                                      <FormField
-                                          control={form.control}
-                                          name="idNumber"
-                                          render={({ field }) => (
-                                              <FormItem>
-                                              <FormLabel>ID Number</FormLabel>
-                                              <FormControl>
-                                                  <Input placeholder="Enter ID number" {...field} />
-                                              </FormControl>
-                                              <FormMessage />
-                                              </FormItem>
-                                          )}
-                                      />
-                                  </div>
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                      <FormField
-                                          control={form.control}
-                                          name="tin"
-                                          render={({ field }) => (
-                                              <FormItem>
-                                              <FormLabel>TIN</FormLabel>
-                                              <FormControl>
-                                                  <Input placeholder="Taxpayer ID Number" {...field} />
-                                              </FormControl>
-                                              <FormMessage />
-                                              </FormItem>
-                                          )}
-                                      />
-                                      <FormField
-                                          control={form.control}
-                                          name="sdNumber"
-                                          render={({ field }) => (
-                                              <FormItem>
-                                              <FormLabel>SD Number</FormLabel>
-                                              <FormControl>
-                                                  <Input placeholder="Initial SD#" {...field} />
-                                              </FormControl>
-                                              <FormMessage />
-                                              </FormItem>
-                                          )}
-                                      />
-                                  </div>
+                                    )
+                                  )}
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <FormLabel>Attach ID Image (Front)</FormLabel>
-                                        {capturedIdImageFront && (
-                                            <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
-                                                <Image src={capturedIdImageFront} alt="ID front preview" fill className="object-cover" />
+                                      {(isNewCustomer || (existingCustomer && !existingCustomer.idImageUrlFront)) && (
+                                        <div>
+                                            <FormLabel>Attach ID Image (Front)</FormLabel>
+                                            {capturedIdImageFront && (
+                                                <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
+                                                    <Image src={capturedIdImageFront} alt="ID front preview" fill className="object-cover" />
+                                                </div>
+                                            )}
+                                            <div className="flex items-center gap-2 mt-2">
+                                                <Input type="file" ref={idFrontFileInputRef} onChange={(e) => handleFileSelect(e, 'id-front')} className="hidden" accept="image/png, image/jpeg" />
+                                                <Button type="button" variant="outline" size="sm" onClick={() => idFrontFileInputRef.current?.click()} disabled={isUploadingIdFront}>
+                                                    {isUploadingIdFront ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
+                                                    {capturedIdImageFront ? 'Change' : 'Upload'}
+                                                </Button>
+                                                <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'id-front')} isUploading={isUploadingIdFront} />
                                             </div>
-                                        )}
-                                        <div className="flex items-center gap-2 mt-2">
-                                            <Input type="file" ref={idFrontFileInputRef} onChange={(e) => handleFileSelect(e, 'id-front')} className="hidden" accept="image/png, image/jpeg" />
-                                            <Button type="button" variant="outline" size="sm" onClick={() => idFrontFileInputRef.current?.click()} disabled={isUploadingIdFront}>
-                                                {isUploadingIdFront ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
-                                                {capturedIdImageFront ? 'Change' : 'Upload'}
-                                            </Button>
-                                            <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'id-front')} isUploading={isUploadingIdFront} />
                                         </div>
-                                    </div>
-                                    <div>
-                                        <FormLabel>Attach ID Image (Back)</FormLabel>
-                                        {capturedIdImageBack && (
-                                            <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
-                                                <Image src={capturedIdImageBack} alt="ID back preview" fill className="object-cover" />
+                                      )}
+                                      {(isNewCustomer || (existingCustomer && !existingCustomer.idImageUrlBack)) && (
+                                        <div>
+                                            <FormLabel>Attach ID Image (Back)</FormLabel>
+                                            {capturedIdImageBack && (
+                                                <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
+                                                    <Image src={capturedIdImageBack} alt="ID back preview" fill className="object-cover" />
+                                                </div>
+                                            )}
+                                            <div className="flex items-center gap-2 mt-2">
+                                                <Input type="file" ref={idBackFileInputRef} onChange={(e) => handleFileSelect(e, 'id-back')} className="hidden" accept="image/png, image/jpeg" />
+                                                <Button type="button" variant="outline" size="sm" onClick={() => idBackFileInputRef.current?.click()} disabled={isUploadingIdBack}>
+                                                    {isUploadingIdBack ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
+                                                    {capturedIdImageBack ? 'Change' : 'Upload'}
+                                                </Button>
+                                                <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'id-back')} isUploading={isUploadingIdBack} />
                                             </div>
-                                        )}
-                                        <div className="flex items-center gap-2 mt-2">
-                                            <Input type="file" ref={idBackFileInputRef} onChange={(e) => handleFileSelect(e, 'id-back')} className="hidden" accept="image/png, image/jpeg" />
-                                            <Button type="button" variant="outline" size="sm" onClick={() => idBackFileInputRef.current?.click()} disabled={isUploadingIdBack}>
-                                                {isUploadingIdBack ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
-                                                {capturedIdImageBack ? 'Change' : 'Upload'}
-                                            </Button>
-                                            <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'id-back')} isUploading={isUploadingIdBack} />
                                         </div>
-                                    </div>
+                                      )}
                                   </div>
                               </div>
                           </AccordionContent>
                       </AccordionItem>
                   </Accordion>
               )}
-
-              {existingCustomer && !existingCustomer.phoneNumber && (
-                  <FormField
-                      control={form.control}
-                      name="phoneNumber"
-                      render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>Add Contact Number</FormLabel>
-                              <FormControl>
-                              <Input placeholder="e.g. 592-123-4567" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                          </FormItem>
-                      )}
-                  />
-              )}
+              
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                    <FormField
@@ -929,3 +930,4 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
