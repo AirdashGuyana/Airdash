@@ -48,7 +48,8 @@ export function QRCode({ url, logoUrl, size = 128 }: QRCodeProps) {
                 },
                 imageOptions: {
                     crossOrigin: 'anonymous',
-                    margin: 4
+                    margin: 4,
+                    hideBackgroundDots: true,
                 },
                  backgroundOptions: {
                     color: 'transparent'
@@ -65,8 +66,11 @@ export function QRCode({ url, logoUrl, size = 128 }: QRCodeProps) {
     }, [url, logoUrl, size]);
     
     useEffect(() => {
-        if (qrCode.current && ref.current) {
-            qrCode.current.append(ref.current);
+        if (ref.current) {
+            ref.current.innerHTML = '';
+            if (qrCode.current) {
+                 qrCode.current.append(ref.current);
+            }
         }
     }, [options]);
 
