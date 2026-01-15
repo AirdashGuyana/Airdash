@@ -17,49 +17,17 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
-import QRCode from 'qrcode';
-
-const hslToHex = (h: number, s: number, l: number): string => {
-  l /= 100;
-  const a = (s * Math.min(l, 1 - l)) / 100;
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-    return Math.round(255 * color)
-      .toString(16)
-      .padStart(2, '0');
-  };
-  return `#${f(0)}${f(8)}${f(4)}`;
-};
+import { QRCode } from '@/components/qrcode';
 
 
 function SingleReceipt({ transaction, customer, companyProfile }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null }) {
     const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
 
     useEffect(() => {
-    if (typeof window !== 'undefined' && transaction.id) {
-        const url = `${window.location.origin}/transactions/${transaction.id}/print`;
-        const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
-        const [h, s, l] = primaryColorValue.split(' ').map(val => parseFloat(val));
-        const hexColor = hslToHex(h, s, l);
-
-        QRCode.toDataURL(url, { 
-            errorCorrectionLevel: 'H',
-            width: 256,
-            margin: 2,
-            color: {
-                dark: hexColor,
-                light: '#00000000' // Transparent background
-            }
-        }, (err, url) => {
-            if (err) {
-                console.error('Failed to generate QR code:', err);
-                return;
-            }
-            setQrCodeUrl(url);
-        });
-    }
-  }, [transaction.id]);
+        if (typeof window !== 'undefined' && transaction.id) {
+            setQrCodeUrl(`${window.location.origin}/transactions/${transaction.id}/print`);
+        }
+    }, [transaction.id]);
 
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
@@ -188,9 +156,10 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 
                  <div className="flex justify-between items-center gap-4 pt-8">
                     {qrCodeUrl && (
-                        <div className="relative h-24 w-24">
-                            <Image src={qrCodeUrl} alt="Receipt QR Code" fill className="object-contain"/>
-                        </div>
+                        <QRCode
+                            url={qrCodeUrl}
+                            logoUrl={companyProfile?.logoUrl}
+                        />
                     )}
                     <div className="w-48 h-24 border-2 border-dashed flex items-center justify-center ml-auto">
                         <span className="text-muted-foreground text-sm">Official Stamp</span>

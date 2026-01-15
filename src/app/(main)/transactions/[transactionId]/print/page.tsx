@@ -13,9 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { format, isValid } from 'date-fns';
-import Image from 'next/image';
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
+import { QRCode } from '@/components/qrcode';
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -25,21 +24,8 @@ const toTitleCase = (str: string) => {
   );
 };
 
-const hslToHex = (h: number, s: number, l: number): string => {
-  l /= 100;
-  const a = (s * Math.min(l, 1 - l)) / 100;
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-    return Math.round(255 * color)
-      .toString(16)
-      .padStart(2, '0');
-  };
-  return `#${f(0)}${f(8)}${f(4)}`;
-};
 
-
-function ReceiptCopy({ transaction, customer, companyProfile, copyType, qrCodeUrl }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office', qrCodeUrl: string | null }) {
+function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office', url: string | null }) {
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
         if (!dateStr) return 'N/A';
@@ -165,10 +151,11 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, qrCodeUr
                 </div>
                 
                  <div className="flex justify-between items-center gap-4 pt-8">
-                    {qrCodeUrl && (
-                        <div className="relative h-24 w-24">
-                            <Image src={qrCodeUrl} alt="Receipt QR Code" fill className="object-contain"/>
-                        </div>
+                    {url && (
+                       <QRCode
+                            url={url}
+                            logoUrl={companyProfile?.logoUrl}
+                        />
                     )}
                     <div className="w-48 h-24 border-2 border-dashed flex items-center justify-center ml-auto">
                         <span className="text-muted-foreground text-sm">Official Stamp</span>
@@ -191,7 +178,7 @@ export default function PrintReceiptPage() {
   const { transactionId } = useParams();
   const firestore = useFirestore();
   const router = useRouter();
-  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
 
   const transactionRef = useMemoFirebase(() => {
     if (!firestore || !transactionId) return null;
@@ -212,27 +199,7 @@ export default function PrintReceiptPage() {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && transactionId) {
-        const url = `${window.location.origin}/transactions/${transactionId as string}/print`;
-        
-        const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
-        const [h, s, l] = primaryColorValue.split(' ').map(val => parseFloat(val));
-        const hexColor = hslToHex(h, s, l);
-
-        QRCode.toDataURL(url, { 
-            errorCorrectionLevel: 'H',
-            width: 256,
-            margin: 2,
-            color: {
-                dark: hexColor,
-                light: '#00000000' // Transparent background
-            }
-        }, (err, url) => {
-            if (err) {
-                console.error('Failed to generate QR code:', err);
-                return;
-            }
-            setQrCodeUrl(url);
-        });
+        setUrl(`${window.location.origin}/transactions/${transactionId as string}/print`);
     }
   }, [transactionId]);
 
@@ -292,10 +259,10 @@ export default function PrintReceiptPage() {
             
             <div className="space-y-8">
                 <div className="page-break">
-                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Customer" qrCodeUrl={qrCodeUrl} />
+                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Customer" url={url} />
                 </div>
                  <div>
-                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Office" qrCodeUrl={qrCodeUrl} />
+                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Office" url={url} />
                 </div>
             </div>
         </div>
