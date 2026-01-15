@@ -19,21 +19,36 @@ import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import QRCode from 'qrcode';
 
+const hslToHex = (h: number, s: number, l: number): string => {
+  l /= 100;
+  const a = (s * Math.min(l, 1 - l)) / 100;
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+};
+
+
 function SingleReceipt({ transaction, customer, companyProfile }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null }) {
     const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
 
     useEffect(() => {
     if (typeof window !== 'undefined' && transaction.id) {
         const url = `${window.location.origin}/transactions/${transaction.id}/print`;
-        const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary');
-        const color = `hsl(${primaryColor})`;
+        const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+        const [h, s, l] = primaryColorValue.split(' ').map(val => parseFloat(val));
+        const hexColor = hslToHex(h, s, l);
 
         QRCode.toDataURL(url, { 
             errorCorrectionLevel: 'H',
             width: 256,
             margin: 2,
             color: {
-                dark: color,
+                dark: hexColor,
                 light: '#00000000' // Transparent background
             }
         }, (err, url) => {

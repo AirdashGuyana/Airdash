@@ -25,6 +25,20 @@ const toTitleCase = (str: string) => {
   );
 };
 
+const hslToHex = (h: number, s: number, l: number): string => {
+  l /= 100;
+  const a = (s * Math.min(l, 1 - l)) / 100;
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+};
+
+
 function ReceiptCopy({ transaction, customer, companyProfile, copyType, qrCodeUrl }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office', qrCodeUrl: string | null }) {
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
@@ -199,15 +213,17 @@ export default function PrintReceiptPage() {
   useEffect(() => {
     if (typeof window !== 'undefined' && transactionId) {
         const url = `${window.location.origin}/transactions/${transactionId as string}/print`;
-        const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary');
-        const color = `hsl(${primaryColor})`;
+        
+        const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+        const [h, s, l] = primaryColorValue.split(' ').map(val => parseFloat(val));
+        const hexColor = hslToHex(h, s, l);
 
         QRCode.toDataURL(url, { 
             errorCorrectionLevel: 'H',
             width: 256,
             margin: 2,
             color: {
-                dark: color,
+                dark: hexColor,
                 light: '#00000000' // Transparent background
             }
         }, (err, url) => {
