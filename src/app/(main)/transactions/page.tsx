@@ -46,6 +46,7 @@ import Link from 'next/link';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 import { CalculatorDialog } from '@/components/calculator-dialog';
 import Image from 'next/image';
+import { format } from 'date-fns';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
