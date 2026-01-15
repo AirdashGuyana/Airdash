@@ -7,7 +7,7 @@ import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, arrayRemove } from 'firebase/firestore';
 import { Loader2, Printer } from 'lucide-react';
-import { format, isValid } from 'date-fns';
+import { format, isValid, parse } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
@@ -92,9 +92,27 @@ function QueueItem({ transactionId }: { transactionId: string }) {
         return null; // Or some placeholder for a transaction that couldn't be fetched
     }
     
+    const formatDate = (dateStr: string) => {
+        if (!dateStr) return 'No date';
+        try {
+            let date: Date;
+            if (dateStr.includes('.')) {
+                date = parse(dateStr, 'dd.MM.yyyy', new Date());
+            } else {
+                date = new Date(dateStr);
+            }
+            if (!isValid(date)) {
+                return dateStr;
+            }
+            return format(date, 'd MMMM yyyy');
+        } catch {
+            return dateStr;
+        }
+    };
+
     const transactionDate = transaction.createdAt?.seconds 
         ? format(new Date(transaction.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a')
-        : (isValid(new Date(transaction.date)) ? format(new Date(transaction.date), 'd MMM yyyy') : transaction.date);
+        : formatDate(transaction.date);
 
 
     return (
@@ -178,5 +196,3 @@ export default function QueuePage() {
     </div>
   );
 }
-
-    

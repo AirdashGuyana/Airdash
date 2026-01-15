@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -43,7 +44,7 @@ import Link from 'next/link';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 import { CalculatorDialog } from '@/components/calculator-dialog';
 import Image from 'next/image';
-import { format } from 'date-fns';
+import { format, parse } from 'date-fns';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -584,6 +585,24 @@ export default function TransactionsPage() {
         setIsSubmitting(false);
     }
   }
+
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'No date';
+    try {
+      let date: Date;
+      if (dateStr.includes('.')) {
+        date = parse(dateStr, 'dd.MM.yyyy', new Date());
+      } else {
+        date = new Date(dateStr);
+      }
+      if (isNaN(date.getTime())) {
+        return dateStr;
+      }
+      return format(date, 'd MMMM yyyy');
+    } catch {
+      return dateStr;
+    }
+  };
   
   const isLoading = isUserLoading || areCustomersLoading;
   const isUploading = isUploadingReceipt || isUploadingIdFront || isUploadingIdBack;
@@ -1057,7 +1076,7 @@ export default function TransactionsPage() {
                                                         {toTitleCase(transaction.customerName)}
                                                     </Link>
                                                 </CardTitle>
-                                                <CardDescription>{transaction.date}</CardDescription>
+                                                <CardDescription>{formatDate(transaction.date)}</CardDescription>
                                             </div>
                                             <TransactionActions transaction={transaction} />
                                         </div>

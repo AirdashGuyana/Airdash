@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
-import { format, isValid } from 'date-fns';
+import { format, isValid, parse } from 'date-fns';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { QRCode } from '@/components/qrcode';
@@ -31,20 +31,18 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
     const formatDate = (dateStr: string) => {
         if (!dateStr) return 'N/A';
         try {
-          if (dateStr.includes('.')) {
-            const [day, month, year] = dateStr.split('.');
-            const parsedDate = new Date(`${year}-${month}-${day}`);
-            if (isValid(parsedDate)) {
-              return format(parsedDate, 'd MMMM yyyy');
+            let date: Date;
+            if (dateStr.includes('.')) {
+                date = parse(dateStr, 'dd.MM.yyyy', new Date());
+            } else {
+                date = new Date(dateStr);
             }
-          }
-          const parsedDate = new Date(dateStr);
-          if (isValid(parsedDate)) {
-            return format(parsedDate, 'd MMMM yyyy');
-          }
-          return dateStr;
+            if (!isValid(date)) {
+                return dateStr;
+            }
+            return format(date, 'd MMMM yyyy');
         } catch (e) {
-          return dateStr;
+            return dateStr;
         }
     };
     
