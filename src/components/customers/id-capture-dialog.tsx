@@ -19,9 +19,10 @@ import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 interface IdCaptureDialogProps {
   onImageCapture: (dataUrl: string) => void;
   isUploading: boolean;
+  buttonText?: string;
 }
 
-export function IdCaptureDialog({ onImageCapture, isUploading }: IdCaptureDialogProps) {
+export function IdCaptureDialog({ onImageCapture, isUploading, buttonText = "Take Photo" }: IdCaptureDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
@@ -110,9 +111,9 @@ export function IdCaptureDialog({ onImageCapture, isUploading }: IdCaptureDialog
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="icon">
-            <Camera className="h-5 w-5" />
-            <span className="sr-only">Take Photo</span>
+        <Button type="button" variant="outline" className="flex-1">
+            <Camera className="mr-2 h-4 w-4" />
+            {buttonText}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl w-full">
@@ -188,4 +189,3 @@ export function IdCaptureDialog({ onImageCapture, isUploading }: IdCaptureDialog
     </Dialog>
   );
 }
-

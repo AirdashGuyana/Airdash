@@ -79,9 +79,6 @@ export default function EditCustomerPage() {
   const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
   const [newSdNumber, setNewSdNumber] = useState('');
   
-  const fileInputFrontRef = useRef<HTMLInputElement>(null);
-  const fileInputBackRef = useRef<HTMLInputElement>(null);
-  
   const customerRef = useMemoFirebase(() => {
     if (!firestore || !customerId) return null;
     return doc(firestore, 'customers', customerId as string);
@@ -123,21 +120,6 @@ export default function EditCustomerPage() {
       }
     }
   }, [customer, form]);
-
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, side: 'front' | 'back') => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result as string;
-      if (side === 'front') setImagePreviewFront(result);
-      else setImagePreviewBack(result);
-    };
-    reader.readAsDataURL(file);
-
-    handleImageUpload(file, side);
-  };
   
   const handleImageUpload = async (file: File | string, side: 'front' | 'back') => {
     if (side === 'front') setIsUploadingFront(true);
@@ -470,19 +452,12 @@ export default function EditCustomerPage() {
                                 <span className="text-sm text-muted-foreground">No Image</span>
                             )}
                         </div>
-                        <Input 
-                            type="file" 
-                            ref={fileInputFrontRef} 
-                            onChange={(e) => handleFileSelect(e, 'front')} 
-                            className="hidden" 
-                            accept="image/png, image/jpeg"
-                        />
-                         <div className="flex justify-center gap-2">
-                            <Button type="button" variant="outline" className="flex-1" onClick={() => fileInputFrontRef.current?.click()} disabled={isUploading}>
-                                {isUploadingFront ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                               {imagePreviewFront ? 'Change' : 'Upload'}
-                            </Button>
-                            <IdCaptureDialog onImageCapture={(dataUrl) => handleImageUpload(dataUrl, 'front')} isUploading={isUploadingFront} />
+                        <div className="flex justify-center">
+                            <IdCaptureDialog 
+                                onImageCapture={(dataUrl) => handleImageUpload(dataUrl, 'front')} 
+                                isUploading={isUploadingFront}
+                                buttonText={imagePreviewFront ? 'Change Photo' : 'Take Photo'}
+                            />
                         </div>
                     </CardContent>
                 </Card>
@@ -496,19 +471,12 @@ export default function EditCustomerPage() {
                                 <span className="text-sm text-muted-foreground">No Image</span>
                             )}
                         </div>
-                        <Input 
-                            type="file" 
-                            ref={fileInputBackRef} 
-                            onChange={(e) => handleFileSelect(e, 'back')} 
-                            className="hidden" 
-                            accept="image/png, image/jpeg"
-                        />
-                         <div className="flex justify-center gap-2">
-                            <Button type="button" variant="outline" className="flex-1" onClick={() => fileInputBackRef.current?.click()} disabled={isUploading}>
-                                {isUploadingBack ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                               {imagePreviewBack ? 'Change' : 'Upload'}
-                            </Button>
-                            <IdCaptureDialog onImageCapture={(dataUrl) => handleImageUpload(dataUrl, 'back')} isUploading={isUploadingBack} />
+                        <div className="flex justify-center">
+                            <IdCaptureDialog 
+                                onImageCapture={(dataUrl) => handleImageUpload(dataUrl, 'back')} 
+                                isUploading={isUploadingBack}
+                                buttonText={imagePreviewBack ? 'Change Photo' : 'Take Photo'}
+                            />
                         </div>
                     </CardContent>
                 </Card>

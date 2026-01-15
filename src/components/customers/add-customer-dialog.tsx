@@ -71,8 +71,6 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
 
   const [imagePreviewFront, setImagePreviewFront] = useState<string | null>(null);
   const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
-  const fileInputFrontRef = useRef<HTMLInputElement>(null);
-  const fileInputBackRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<z.infer<typeof customerFormSchema>>({
     resolver: zodResolver(customerFormSchema),
@@ -88,21 +86,6 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       idImageUrlBack: '',
     },
   });
-
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, side: 'front' | 'back') => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result as string;
-      if (side === 'front') setImagePreviewFront(result);
-      else setImagePreviewBack(result);
-    };
-    reader.readAsDataURL(file);
-
-    handleUpload(file, side);
-  };
   
   const handleUpload = async (file: File | string, side: 'front' | 'back') => {
     if (side === 'front') setIsUploadingFront(true);
@@ -319,18 +302,11 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                         )}
                     </div>
                     <div className="flex items-center gap-2 justify-center">
-                        <Input 
-                        type="file" 
-                        ref={fileInputFrontRef} 
-                        onChange={(e) => handleFileSelect(e, 'front')} 
-                        className="hidden" 
-                        accept="image/png, image/jpeg"
+                        <IdCaptureDialog 
+                            onImageCapture={(dataUrl) => handleUpload(dataUrl, 'front')} 
+                            isUploading={isUploadingFront}
+                            buttonText={imagePreviewFront ? 'Change Photo' : 'Take Photo'}
                         />
-                        <Button type="button" variant="outline" onClick={() => fileInputFrontRef.current?.click()} disabled={isUploadingFront}>
-                            {isUploadingFront ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                            {imagePreviewFront ? 'Change' : 'Upload'}
-                        </Button>
-                        <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'front')} isUploading={isUploadingFront} />
                     </div>
                 </CardContent>
             </Card>
@@ -345,18 +321,11 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                         )}
                     </div>
                     <div className="flex items-center gap-2 justify-center">
-                        <Input 
-                        type="file" 
-                        ref={fileInputBackRef} 
-                        onChange={(e) => handleFileSelect(e, 'back')} 
-                        className="hidden" 
-                        accept="image/png, image/jpeg"
+                        <IdCaptureDialog 
+                            onImageCapture={(dataUrl) => handleUpload(dataUrl, 'back')} 
+                            isUploading={isUploadingBack}
+                            buttonText={imagePreviewBack ? 'Change Photo' : 'Take Photo'}
                         />
-                        <Button type="button" variant="outline" onClick={() => fileInputBackRef.current?.click()} disabled={isUploadingBack}>
-                            {isUploadingBack ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                            {imagePreviewBack ? 'Change' : 'Upload'}
-                        </Button>
-                        <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'back')} isUploading={isUploadingBack} />
                     </div>
                 </CardContent>
             </Card>
@@ -397,5 +366,3 @@ export function AddCustomerDialog() {
     </Dialog>
   );
 }
-
-    
