@@ -25,8 +25,8 @@ export function AppSidebar() {
                 <Skeleton className="h-8 w-8 rounded-full" />
                 ) : (
                 companyProfile?.logoUrl && (
-                    <div className="relative h-8 w-8">
-                    <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+                    <div className="relative h-8 w-8 rounded-full overflow-hidden">
+                    <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                     </div>
                 )
                 )}

@@ -60,8 +60,8 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                 </div>
                  <div className="flex items-center gap-3 pt-4">
                     {companyProfile?.logoUrl ? (
-                        <div className="relative h-20 w-20">
-                          <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+                        <div className="relative h-20 w-20 rounded-full overflow-hidden">
+                          <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                         </div>
                     ) : null}
                     <div>

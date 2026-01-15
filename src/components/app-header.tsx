@@ -58,8 +58,8 @@ export function AppHeader() {
                         className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:text-base"
                     >
                          {companyProfile?.logoUrl ? (
-                            <div className="relative h-10 w-10">
-                                <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
+                            <div className="relative h-10 w-10 rounded-full overflow-hidden">
+                                <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                             </div>
                         ) : null}
                         <span className="sr-only">{companyProfile?.name || 'Adroit Admin'}</span>
