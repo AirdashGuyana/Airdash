@@ -135,8 +135,8 @@ const CustomerActions = ({ customer }: { customer: Customer & { duplicateReason?
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                    <DropdownMenuItem asChild>
-                        <Link href={`/customers/${customer.id}`}><Eye className="mr-2 h-4 w-4" />View details</Link>
+                    <DropdownMenuItem onClick={() => router.push(`/customers/${customer.id}`)}>
+                        <Eye className="mr-2 h-4 w-4" />View details
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => router.push(`/customers/${customer.id}/edit`)}>
                         <Edit className="mr-2 h-4 w-4" />Edit customer

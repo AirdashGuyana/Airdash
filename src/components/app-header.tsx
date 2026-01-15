@@ -76,17 +76,12 @@ export function AppHeader() {
             </SheetContent>
         </Sheet>
       
-      <div className="relative ml-auto flex-1 md:grow-0">
-         <div className="sm:hidden"> 
-             <GoldPriceChart />
-         </div>
-      </div>
-      <div className="relative ml-auto flex-1 md:grow-0">
-          <div className="sm:hidden">
-              <GydUsdRate />
-          </div>
-      </div>
+      <div className="flex-1" />
 
+      <div className="hidden items-center gap-6 sm:flex">
+          <GoldPriceChart />
+          <GydUsdRate />
+      </div>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
