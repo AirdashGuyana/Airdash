@@ -53,6 +53,12 @@ export default async function LandingPage() {
   const features = settings?.features && settings.features.every(f => f.title && f.description) ? settings.features : defaultFeatures;
   const featureIcons = [BarChartIcon, BotIcon, ZapIcon];
 
+  const copyrightText = settings?.copyrightText || `© ${new Date().getFullYear()} Adroit Admin. All rights reserved.`;
+  const poweredByText = settings?.poweredByText;
+  const poweredByLogoUrl = settings?.poweredByLogoUrl;
+  const poweredByLink = settings?.poweredByLink;
+
+
   return (
     <div className="flex flex-col min-h-dvh bg-background">
       <LandingHeader />
@@ -127,9 +133,17 @@ export default async function LandingPage() {
         </section>
 
       </main>
-      <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
-        <p className="text-xs text-muted-foreground">&copy; {new Date().getFullYear()} Adroit Admin. All rights reserved.</p>
-        <nav className="sm:ml-auto flex gap-4 sm:gap-6">
+      <footer className="flex flex-col gap-4 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
+        <p className="text-xs text-muted-foreground">{copyrightText}</p>
+        <nav className="sm:ml-auto flex items-center gap-4 sm:gap-6">
+          {poweredByLogoUrl && (
+            <Link href={poweredByLink || '#'} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs text-muted-foreground hover:underline">
+              {poweredByText && <span>{poweredByText}</span>}
+              <div className="relative h-6 w-24">
+                <Image src={poweredByLogoUrl} alt="Powered by logo" fill className="object-contain" />
+              </div>
+            </Link>
+          )}
           <Link href="#" className="text-xs hover:underline underline-offset-4" prefetch={false}>
             Terms of Service
           </Link>
@@ -141,3 +155,5 @@ export default async function LandingPage() {
     </div>
   );
 }
+
+    

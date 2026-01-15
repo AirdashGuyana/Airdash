@@ -398,6 +398,24 @@
                 },
                 "required": ["title", "description"]
             }
+        },
+        "copyrightText": {
+          "type": "string",
+          "description": "The copyright text displayed in the footer."
+        },
+        "poweredByText": {
+            "type": "string",
+            "description": "Text for the 'Powered by' section in the footer."
+        },
+        "poweredByLogoUrl": {
+          "type": "string",
+          "description": "URL for the 'Powered by' logo in the footer.",
+          "format": "uri"
+        },
+        "poweredByLink": {
+          "type": "string",
+          "description": "URL for the 'Powered by' link in the footer.",
+          "format": "uri"
         }
       },
       "required": ["id"]
@@ -543,3 +561,5 @@
     "reasoning": "The Firestore structure is designed for an internal CMS where all authenticated users have full access. The concept of roles and admin-specific access is removed to simplify the system. All collections are accessible for read and write by any signed-in user."
   }
 }
+
+    

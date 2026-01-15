@@ -105,9 +105,15 @@ export interface LandingPageSettings {
   aboutUsDescription?: string;
   aboutUsImageUrl?: string;
   features?: FeatureSetting[];
+  copyrightText?: string;
+  poweredByText?: string;
+  poweredByLogoUrl?: string;
+  poweredByLink?: string;
 }
 
 export interface Queue {
   id: string;
   transactionIds: string[];
 }
+
+    

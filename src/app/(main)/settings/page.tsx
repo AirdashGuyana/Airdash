@@ -51,6 +51,10 @@ const landingPageSettingsSchema = z.object({
     title: z.string().optional(),
     description: z.string().optional(),
   })).optional(),
+  copyrightText: z.string().optional(),
+  poweredByText: z.string().optional(),
+  poweredByLogoUrl: z.string().optional(),
+  poweredByLink: z.string().optional(),
 });
 
 
@@ -64,16 +68,19 @@ function LandingPageSettingsForm() {
 
     const [heroImagePreview, setHeroImagePreview] = useState<string | null>(null);
     const [aboutUsImagePreview, setAboutUsImagePreview] = useState<string | null>(null);
+    const [poweredByLogoPreview, setPoweredByLogoPreview] = useState<string | null>(null);
 
     const heroFileInputRef = useRef<HTMLInputElement>(null);
     const aboutUsFileInputRef = useRef<HTMLInputElement>(null);
+    const poweredByLogoInputRef = useRef<HTMLInputElement>(null);
 
     const form = useForm<z.infer<typeof landingPageSettingsSchema>>({
         resolver: zodResolver(landingPageSettingsSchema),
         defaultValues: { 
             heroHeading: "", heroDescription: "", heroButtonText: "", heroButtonLink: "", heroImageUrl: "",
             aboutUsTagline: "", aboutUsHeading: "", aboutUsDescription: "", aboutUsImageUrl: "",
-            features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},]
+            features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},],
+            copyrightText: "", poweredByText: "", poweredByLogoUrl: "", poweredByLink: ""
         },
     });
 
@@ -82,16 +89,13 @@ function LandingPageSettingsForm() {
             const features = settings.features && settings.features.length === 3 ? settings.features : [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},];
             form.reset({ ...settings, features });
 
-            if (settings.heroImageUrl) {
-                setHeroImagePreview(settings.heroImageUrl);
-            }
-            if (settings.aboutUsImageUrl) {
-                setAboutUsImagePreview(settings.aboutUsImageUrl);
-            }
+            if (settings.heroImageUrl) setHeroImagePreview(settings.heroImageUrl);
+            if (settings.aboutUsImageUrl) setAboutUsImagePreview(settings.aboutUsImageUrl);
+            if (settings.poweredByLogoUrl) setPoweredByLogoPreview(settings.poweredByLogoUrl);
         }
     }, [settings, form]);
     
-    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, imageType: 'hero' | 'about') => {
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, imageType: 'hero' | 'about' | 'poweredBy') => {
         const file = event.target.files?.[0];
         if (!file) return;
 
@@ -99,18 +103,34 @@ function LandingPageSettingsForm() {
         reader.onloadend = () => {
             const result = reader.result as string;
             if (imageType === 'hero') setHeroImagePreview(result);
-            else setAboutUsImagePreview(result);
+            else if (imageType === 'about') setAboutUsImagePreview(result);
+            else setPoweredByLogoPreview(result);
         };
         reader.readAsDataURL(file);
 
         handleUpload(file, imageType);
     };
 
-    const handleUpload = async (file: File, imageType: 'hero' | 'about') => {
+    const handleUpload = async (file: File, imageType: 'hero' | 'about' | 'poweredBy') => {
         setIsSubmitting(true);
-        const endpoint = imageType === 'hero' ? '/api/upload-banner' : '/api/upload-id';
-        const fieldToSet = imageType === 'hero' ? 'heroImageUrl' : 'aboutUsImageUrl';
-        const setImagePreview = imageType === 'hero' ? setHeroImagePreview : setAboutUsImagePreview;
+        let endpoint = '/api/upload-id';
+        let fieldToSet: keyof LandingPageSettings = 'heroImageUrl';
+        let setImagePreview = setHeroImagePreview;
+
+        if (imageType === 'hero') {
+            endpoint = '/api/upload-banner';
+            fieldToSet = 'heroImageUrl';
+            setImagePreview = setHeroImagePreview;
+        } else if (imageType === 'about') {
+            endpoint = '/api/upload-id';
+            fieldToSet = 'aboutUsImageUrl';
+            setImagePreview = setAboutUsImagePreview;
+        } else if (imageType === 'poweredBy') {
+            endpoint = '/api/upload-logo';
+            fieldToSet = 'poweredByLogoUrl';
+            setImagePreview = setPoweredByLogoPreview;
+        }
+
 
         try {
             const formData = new FormData();
@@ -120,11 +140,12 @@ function LandingPageSettingsForm() {
             const { publicUrl } = await response.json();
             form.setValue(fieldToSet, publicUrl);
             setImagePreview(publicUrl);
-            toast({ title: 'Success', description: `${imageType === 'hero' ? 'Hero banner' : 'About image'} uploaded.` });
+            toast({ title: 'Success', description: `Image uploaded successfully.` });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-            if (imageType === 'hero') setImagePreview(settings?.heroImageUrl || null);
-            else setImagePreview(settings?.aboutUsImageUrl || null);
+             if (imageType === 'hero') setImagePreview(settings?.heroImageUrl || null);
+            else if (imageType === 'about') setImagePreview(settings?.aboutUsImageUrl || null);
+            else setImagePreview(settings?.poweredByLogoUrl || null);
         } finally {
             setIsSubmitting(false);
         }
@@ -320,6 +341,58 @@ function LandingPageSettingsForm() {
                                         />
                                     </div>
                                 ))}
+                            </div>
+                        </div>
+                        
+                        <div className="space-y-4 p-4 border rounded-lg">
+                            <h3 className="text-lg font-medium">Footer Settings</h3>
+                             <FormField
+                                control={form.control}
+                                name="copyrightText"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Copyright Text</FormLabel>
+                                        <FormControl><Input placeholder={`© ${new Date().getFullYear()} Your Company. All rights reserved.`} {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="poweredByText"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Powered By Text</FormLabel>
+                                        <FormControl><Input placeholder="Powered By" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="poweredByLink"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Powered By Link</FormLabel>
+                                        <FormControl><Input placeholder="https://example.com" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <div className="space-y-2">
+                                <FormLabel>Powered By Logo</FormLabel>
+                                {poweredByLogoPreview && (
+                                    <div className="relative w-32 h-16 rounded-md border p-1 bg-muted">
+                                        <Image src={poweredByLogoPreview} alt="Powered by logo preview" fill className="rounded-md object-contain" />
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-4">
+                                    <Input type="file" ref={poweredByLogoInputRef} onChange={(e) => handleFileSelect(e, 'poweredBy')} className="hidden" accept="image/*" />
+                                    <Button type="button" variant="outline" onClick={() => poweredByLogoInputRef.current?.click()} disabled={isSubmitting}>
+                                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                        {poweredByLogoPreview ? 'Update Logo' : 'Upload Logo'}
+                                    </Button>
+                                </div>
                             </div>
                         </div>
 
@@ -640,3 +713,5 @@ export default function SettingsPage() {
         </div>
     )
 }
+
+    
