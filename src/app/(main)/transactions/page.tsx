@@ -1,5 +1,3 @@
-
-
 'use client';
 import {
   Card,
@@ -7,6 +5,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from '@/components/ui/card';
 import {
   Form,
@@ -28,8 +27,8 @@ import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect, useRef, useState } from 'react';
-import { Loader2, Plus, PlusCircle, Printer, Upload, Camera } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, Plus, PlusCircle, Printer, Upload, Camera, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc } from 'firebase/firestore';
@@ -38,8 +37,6 @@ import { Customer, Transaction } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { DataTable } from '@/components/data-table';
-import { allTransactionColumns } from './all-transaction-columns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { logActivity } from '@/lib/activity-log';
 import Link from 'next/link';
@@ -47,6 +44,29 @@ import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 import { CalculatorDialog } from '@/components/calculator-dialog';
 import Image from 'next/image';
 import { format } from 'date-fns';
+import { useRouter } from 'next/navigation';
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Separator } from '@/components/ui/separator';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -79,6 +99,90 @@ const toTitleCase = (str: string) => {
   );
 };
 
+const DeleteTransactionAction = ({ transactionId, customerName }: { transactionId: string; customerName: string }) => {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const { user } = useUser();
+
+  const handleDelete = () => {
+    if (!firestore) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Firestore is not available.',
+      });
+      return;
+    }
+    const transactionDocRef = doc(firestore, 'transactions', transactionId);
+    deleteDocumentNonBlocking(transactionDocRef);
+
+    logActivity({
+      firestore,
+      user,
+      action: 'delete',
+      entityType: 'Transaction',
+      entityId: transactionId,
+      details: `Deleted transaction for ${customerName}`,
+    });
+
+    toast({
+      title: 'Transaction Deleted',
+      description: `Successfully deleted transaction.`,
+    });
+  };
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
+          <Trash2 className="mr-2 h-4 w-4" />
+          Delete
+        </div>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This action cannot be undone. This will permanently delete this transaction record.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
+
+const TransactionActions = ({ transaction }: { transaction: Transaction }) => {
+  const router = useRouter();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-8 w-8 p-0">
+          <span className="sr-only">Open menu</span>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuItem onClick={() => router.push(`/transactions/${transaction.id}/edit`)}>
+          Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push(`/transactions/${transaction.id}/print`)}>
+          <Printer className="mr-2 h-4 w-4" />
+          Print Receipt
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DeleteTransactionAction transactionId={transaction.id} customerName={transaction.customerName} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
 
 export default function TransactionsPage() {
   const { user, isUserLoading } = useUser();
@@ -98,6 +202,7 @@ export default function TransactionsPage() {
   const [capturedIdImageFront, setCapturedIdImageFront] = useState<string | null>(null);
   const [capturedIdImageBack, setCapturedIdImageBack] = useState<string | null>(null);
   const [customerNameInput, setCustomerNameInput] = useState('');
+  const [transactionSearchTerm, setTransactionSearchTerm] = useState('');
   
   const receiptFileInputRef = useRef<HTMLInputElement>(null);
   const idFrontFileInputRef = useRef<HTMLInputElement>(null);
@@ -117,6 +222,22 @@ export default function TransactionsPage() {
   }, [firestore]);
 
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+  
+  const filteredTransactions = useMemo(() => {
+    if (!transactions) return [];
+    const lowercasedFilter = transactionSearchTerm.toLowerCase();
+    if (!lowercasedFilter) return transactions;
+    
+    return transactions.filter(transaction => {
+      return (
+        transaction.customerName?.toLowerCase().includes(lowercasedFilter) ||
+        transaction.date?.toLowerCase().includes(lowercasedFilter) ||
+        transaction.district?.toLowerCase().includes(lowercasedFilter) ||
+        transaction.sdNumber?.toLowerCase().includes(lowercasedFilter) ||
+        transaction.total?.toString().toLowerCase().includes(lowercasedFilter)
+      );
+    });
+  }, [transactions, transactionSearchTerm]);
 
 
   const form = useForm<z.infer<typeof transactionFormSchema>>({
@@ -908,6 +1029,14 @@ export default function TransactionsPage() {
                       <CardHeader>
                         <CardTitle>All Transactions</CardTitle>
                         <CardDescription>A complete list of all transactions recorded in the system.</CardDescription>
+                         <div className="pt-4">
+                            <Input
+                                placeholder="Filter by customer, date, district, etc..."
+                                value={transactionSearchTerm}
+                                onChange={(e) => setTransactionSearchTerm(e.target.value)}
+                                className="max-w-sm"
+                            />
+                        </div>
                       </CardHeader>
                       <CardContent>
                           {areTransactionsLoading ? (
@@ -915,12 +1044,57 @@ export default function TransactionsPage() {
                                   <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                               </div>
                           ) : (
-                              <DataTable
-                                  columns={allTransactionColumns}
-                                  data={transactions || []}
-                                  filterColumn="customerName"
-                                  filterPlaceholder="Filter by customer name..."
-                              />
+                            <>
+                              {filteredTransactions.length > 0 ? (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                  {filteredTransactions.map(transaction => (
+                                    <Card key={transaction.id} className="flex flex-col">
+                                      <CardHeader>
+                                        <div className="flex items-start justify-between">
+                                            <div>
+                                                <CardTitle className="text-lg">
+                                                    <Link href={`/customers/${transaction.customerId}`} className="hover:underline">
+                                                        {toTitleCase(transaction.customerName)}
+                                                    </Link>
+                                                </CardTitle>
+                                                <CardDescription>{transaction.date}</CardDescription>
+                                            </div>
+                                            <TransactionActions transaction={transaction} />
+                                        </div>
+                                      </CardHeader>
+                                      <CardContent className="space-y-3 flex-grow">
+                                        <Separator />
+                                         <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Total</span>
+                                            <span className="font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(transaction.total)}</span>
+                                        </div>
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">District</span>
+                                            <span className="font-medium">{transaction.district}</span>
+                                        </div>
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">SD Number</span>
+                                            <span className="font-medium">{transaction.sdNumber}</span>
+                                        </div>
+                                      </CardContent>
+                                      <CardFooter>
+                                         <Button variant="outline" size="sm" className="w-full" asChild>
+                                            <Link href={`/transactions/${transaction.id}/print`} target="_blank">
+                                                <Printer className="mr-2 h-4 w-4" />
+                                                Print Receipt
+                                            </Link>
+                                         </Button>
+                                      </CardFooter>
+                                    </Card>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="text-center py-16 border-2 border-dashed rounded-lg">
+                                    <h3 className="text-xl font-semibold">No Transactions Found</h3>
+                                    <p className="text-muted-foreground mt-2">Try adjusting your search or add a new transaction.</p>
+                                </div>
+                              )}
+                            </>
                           )}
                       </CardContent>
                   </Card>
@@ -930,4 +1104,3 @@ export default function TransactionsPage() {
     </div>
   );
 }
-
