@@ -56,6 +56,7 @@ const landingPageSettingsSchema = z.object({
   poweredByLogoUrl: z.string().optional(),
   poweredByLink: z.string().optional(),
   contactPersons: z.array(z.object({
+    id: z.string(),
     name: z.string().min(1, "Name is required"),
     number: z.string().min(1, "Number is required"),
     location: z.string().optional(),
@@ -69,6 +70,8 @@ const landingPageSettingsSchema = z.object({
   developerName: z.string().optional(),
   developerLink: z.string().url().optional().or(z.literal('')),
   developerLogoUrl: z.string().optional(),
+  developerEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')),
+  developerPhone: z.string().optional(),
 });
 
 
@@ -100,7 +103,7 @@ function LandingPageSettingsForm() {
             contactPersons: [],
             contactEmail: "", businessHours: "",
             facebookUrl: "", instagramUrl: "", twitterUrl: "", linkedinUrl: "",
-            developerName: "", developerLink: "", developerLogoUrl: ""
+            developerName: "", developerLink: "", developerLogoUrl: "", developerEmail: "", developerPhone: ""
         },
     });
 
@@ -141,7 +144,7 @@ function LandingPageSettingsForm() {
     const handleUpload = async (file: File, imageType: 'hero' | 'about' | 'poweredBy' | 'developer') => {
         setIsSubmitting(true);
         let endpoint = '/api/upload-id';
-        let fieldToSet: keyof LandingPageSettings | 'developerLogoUrl' = 'heroImageUrl';
+        let fieldToSet: keyof LandingPageSettings | 'developerLogoUrl' | 'developerEmail' | 'developerPhone' = 'heroImageUrl';
         let setImagePreview: React.Dispatch<React.SetStateAction<string | null>> = setHeroImagePreview;
 
         if (imageType === 'hero') {
@@ -274,7 +277,7 @@ function LandingPageSettingsForm() {
                                 <FormLabel>Hero Banner Image</FormLabel>
                                 {heroImagePreview && (
                                     <div className="relative aspect-video w-full max-w-md rounded-md border p-1">
-                                        <Image src={heroImagePreview} alt="Hero banner preview" fill className="rounded-md object-cover" />
+                                        <Image src={heroImagePreview} alt="Hero banner preview" fill className="rounded-md object-cover" unoptimized />
                                     </div>
                                 )}
                                 <div className="flex items-center gap-4">
@@ -420,7 +423,7 @@ function LandingPageSettingsForm() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={() => append({ name: "", number: "", location: "" })}
+                                onClick={() => append({ id: crypto.randomUUID(), name: "", number: "", location: "" })}
                                 >
                                 <PlusCircle className="mr-2 h-4 w-4" />
                                 Add Contact Person
@@ -511,28 +514,12 @@ function LandingPageSettingsForm() {
                             </div>
                             <Separator />
                             <h4 className="text-md font-medium">Developer Credit</h4>
-                            <FormField
-                                control={form.control}
-                                name="developerName"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Developer Name</FormLabel>
-                                        <FormControl><Input placeholder="Developer Name" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="developerLink"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Developer Link</FormLabel>
-                                        <FormControl><Input placeholder="https://developer.com" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField control={form.control} name="developerName" render={({ field }) => ( <FormItem> <FormLabel>Developer Name</FormLabel> <FormControl><Input placeholder="Developer Name" {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                                <FormField control={form.control} name="developerPhone" render={({ field }) => ( <FormItem> <FormLabel>Developer Phone</FormLabel> <FormControl><Input placeholder="+1 234 567 890" {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                                <FormField control={form.control} name="developerEmail" render={({ field }) => ( <FormItem className="md:col-span-2"> <FormLabel>Developer Email</FormLabel> <FormControl><Input placeholder="dev@example.com" {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                                <FormField control={form.control} name="developerLink" render={({ field }) => ( <FormItem className="md:col-span-2"> <FormLabel>Developer Link</FormLabel> <FormControl><Input placeholder="https://developer.com" {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                            </div>
                             <div className="space-y-2">
                                 <FormLabel>Developer Logo</FormLabel>
                                 {developerLogoPreview && (
@@ -867,7 +854,5 @@ export default function SettingsPage() {
         </div>
     )
 }
-
-    
 
     

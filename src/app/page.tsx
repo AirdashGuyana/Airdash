@@ -190,8 +190,8 @@ export default async function LandingPage() {
             </div>
             <div className="mx-auto grid max-w-5xl items-start gap-8 md:grid-cols-2 lg:grid-cols-3 md:gap-12">
               <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-8">
-                {settings?.contactPersons && settings.contactPersons.map((person, index) => (
-                   <div key={index} className="flex items-start gap-4">
+                {settings?.contactPersons && settings.contactPersons.map((person) => (
+                   <div key={person.id} className="flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                       <Phone className="h-6 w-6" />
                     </div>
@@ -242,25 +242,47 @@ export default async function LandingPage() {
                 </div>
               </div>
             </div>
-             {(settings?.developerName || settings?.developerLink) && (
+            {(settings?.developerName || settings?.developerLink) && (
               <>
               <Separator className="my-12" />
-              <a href={settings.developerLink || '#'} target="_blank" rel="noopener noreferrer" className="block w-full max-w-5xl mx-auto group">
-                <Card className="bg-gradient-to-br from-card to-secondary/50 hover:to-secondary transition-all">
-                  <CardContent className="p-6 flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-                    {settings.developerLogoUrl && (
-                      <div className="relative h-16 w-16 shrink-0 rounded-full overflow-hidden border-2 border-primary/50">
-                        <Image src={settings.developerLogoUrl} alt="Developer Logo" fill className="object-cover" />
-                      </div>
-                    )}
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-lg">{settings.developerName || 'Website Developed By'}</h4>
-                      <p className="text-sm text-muted-foreground group-hover:text-primary transition-colors">Click to see more work</p>
-                    </div>
-                    <Code className="h-8 w-8 text-muted-foreground group-hover:text-primary transition-colors" />
-                  </CardContent>
-                </Card>
-              </a>
+               <div className="w-full max-w-5xl mx-auto">
+                  <Card className="bg-gradient-to-br from-card to-secondary/50">
+                      <CardContent className="p-6">
+                          <div className="flex flex-col sm:flex-row items-center gap-6">
+                              {settings.developerLogoUrl && (
+                              <a href={settings.developerLink || '#'} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                                  <div className="relative h-20 w-20 rounded-full overflow-hidden border-2 border-primary/50 group-hover:scale-105 transition-transform">
+                                      <Image src={settings.developerLogoUrl} alt="Developer Logo" fill className="object-cover" />
+                                  </div>
+                              </a>
+                              )}
+                              <div className="flex-1 text-center sm:text-left">
+                                  <h4 className="font-semibold text-lg text-muted-foreground">Built by</h4>
+                                  <p className="text-2xl font-bold">{settings.developerName}</p>
+                                  {settings.developerLink && (
+                                    <a href={settings.developerLink} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline underline-offset-4 inline-flex items-center gap-1">
+                                          View Portfolio <ArrowRight className="h-3 w-3" />
+                                    </a>
+                                  )}
+                              </div>
+                              <div className="flex flex-col gap-2 text-sm text-center sm:text-left">
+                                {settings.developerPhone && (
+                                    <div className="flex items-center gap-2">
+                                        <Phone className="h-4 w-4 text-muted-foreground"/>
+                                        <a href={`tel:${settings.developerPhone}`} className="text-foreground hover:underline">{settings.developerPhone}</a>
+                                    </div>
+                                )}
+                                {settings.developerEmail && (
+                                    <div className="flex items-center gap-2">
+                                        <Mail className="h-4 w-4 text-muted-foreground"/>
+                                        <a href={`mailto:${settings.developerEmail}`} className="text-foreground hover:underline">{settings.developerEmail}</a>
+                                    </div>
+                                )}
+                              </div>
+                          </div>
+                      </CardContent>
+                  </Card>
+              </div>
               </>
             )}
           </div>
@@ -291,6 +313,5 @@ export default async function LandingPage() {
     </div>
   );
 }
-
 
     

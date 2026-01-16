@@ -94,6 +94,7 @@ export interface FeatureSetting {
 }
 
 export interface ContactPerson {
+  id: string;
   name: string;
   number: string;
   location?: string;
@@ -125,13 +126,13 @@ export interface LandingPageSettings {
   developerName?: string;
   developerLink?: string;
   developerLogoUrl?: string;
+  developerEmail?: string;
+  developerPhone?: string;
 }
 
 export interface Queue {
   id: string;
   transactionIds: string[];
 }
-
-    
 
     

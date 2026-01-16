@@ -423,11 +423,12 @@
           "items": {
             "type": "object",
             "properties": {
+              "id": { "type": "string" },
               "name": { "type": "string" },
               "number": { "type": "string" },
               "location": { "type": "string" }
             },
-            "required": ["name", "number"]
+            "required": ["id", "name", "number"]
           }
         },
         "contactEmail": {
@@ -472,6 +473,15 @@
             "type": "string",
             "description": "URL for the developer's logo.",
             "format": "uri"
+        },
+        "developerEmail": {
+            "type": "string",
+            "description": "Developer's contact email.",
+            "format": "email"
+        },
+        "developerPhone": {
+            "type": "string",
+            "description": "Developer's contact phone number."
         }
       },
       "required": ["id"]
@@ -617,7 +627,5 @@
     "reasoning": "The Firestore structure is designed for an internal CMS where all authenticated users have full access. The concept of roles and admin-specific access is removed to simplify the system. All collections are accessible for read and write by any signed-in user."
   }
 }
-
-    
 
     
