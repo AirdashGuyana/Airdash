@@ -35,7 +35,7 @@ export function LandingHeader() {
   return (
     <header className={cn(
         "sticky top-0 z-50 px-4 lg:px-6 h-16 flex items-center transition-all duration-300",
-        isScrolled ? 'bg-background/80 backdrop-blur-lg border-b border-border' : 'bg-transparent'
+        isScrolled ? 'bg-background/50 backdrop-blur-lg border-b border-white/10' : 'bg-transparent'
     )}>
       <Link href="#" className="flex items-center justify-center gap-2" prefetch={false}>
         {isLoading ? (
