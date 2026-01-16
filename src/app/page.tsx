@@ -1,5 +1,3 @@
-
-
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Workflow, ShieldCheck, TrendingUp } from 'lucide-react';
@@ -37,7 +35,7 @@ export default async function LandingPage() {
   const heroDescription = settings?.heroDescription || "Adroit provides a powerful, intuitive, and AI-enhanced admin panel to streamline your business, from customer management to real-time analytics.";
   const heroButtonText = settings?.heroButtonText || "Access Your Dashboard";
   const heroButtonLink = settings?.heroButtonLink || "/login";
-  const heroImageUrl = settings?.heroImageUrl || "https://picsum.photos/seed/adroit-hero/1200/600";
+  const heroImageUrl = settings?.heroImageUrl || "https://picsum.photos/seed/adroit-hero/1920/1080";
 
   const aboutUsTagline = settings?.aboutUsTagline || "WHO WE ARE";
   const aboutUsHeading = settings?.aboutUsHeading || "Engineered for Excellence";
@@ -66,36 +64,33 @@ export default async function LandingPage() {
       <main className="flex-1">
         
         {/* Hero Section */}
-        <section className="relative w-full pt-24 pb-12 md:pt-32 md:pb-20 lg:pt-40 lg:pb-24">
-           <div className="absolute top-0 left-0 -z-10 h-full w-full bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.3),rgba(255,255,255,0))]"></div>
-            <div className="container px-4 md:px-6">
-                <div className="flex flex-col items-center space-y-6 text-center">
-                    <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
+        <section className="relative w-full h-[80vh] min-h-[600px] flex items-center justify-center text-center overflow-hidden">
+            <div className="absolute inset-0 z-0">
+                <Image
+                    src={heroImageUrl}
+                    alt="Hero Background"
+                    fill
+                    className="object-cover"
+                    priority
+                    data-ai-hint="dashboard analytics"
+                />
+                 <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
+            </div>
+            <div className="relative z-10 container px-4 md:px-6">
+                <div className="flex flex-col items-center space-y-6">
+                    <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none text-white drop-shadow-2xl">
                         {heroHeading}
                     </h1>
-                    <p className="max-w-[700px] text-lg text-muted-foreground md:text-xl">
+                    <p className="max-w-[700px] text-lg text-gray-200 md:text-xl drop-shadow-lg">
                         {heroDescription}
                     </p>
                     <div className="flex flex-col gap-4 min-[400px]:flex-row">
-                        <Button asChild size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 transition-transform hover:scale-105">
+                        <Button asChild size="lg" className="bg-primary text-primary-foreground shadow-lg shadow-primary/20 transition-transform hover:scale-105">
                             <Link href={heroButtonLink}>
                                {heroButtonText} <ArrowRight className="ml-2 h-5 w-5" />
                             </Link>
                         </Button>
-                    </div>
-                </div>
-                 <div className="relative mt-12 md:mt-20 lg:mt-24 mx-auto max-w-5xl">
-                    <div className="relative rounded-xl border border-border/20 shadow-2xl shadow-primary/10">
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent rounded-xl"></div>
-                        <Image
-                            src={heroImageUrl}
-                            alt="Adroit Dashboard Preview"
-                            width={1200}
-                            height={675}
-                            className="rounded-xl object-cover"
-                            priority
-                            data-ai-hint="dashboard analytics"
-                        />
                     </div>
                 </div>
             </div>
@@ -118,7 +113,7 @@ export default async function LandingPage() {
               {features.map((feature, index) => {
                 const Icon = feature.icon;
                 return (
-                  <div key={index} className="flex h-full flex-col items-start gap-4 rounded-lg bg-card p-6 shadow-sm transition-all hover:shadow-primary/20 hover:-translate-y-1">
+                  <div key={index} className="flex h-full flex-col items-start gap-4 rounded-lg bg-card p-6 shadow-sm transition-all hover:shadow-lg hover:-translate-y-1 border border-transparent hover:border-primary/50">
                       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                         <Icon className="h-6 w-6" />
                       </div>
@@ -134,7 +129,7 @@ export default async function LandingPage() {
         </section>
         
         {/* About Section */}
-         <section className="w-full py-12 md:py-24 lg:py-32 bg-secondary/30">
+         <section className="w-full py-12 md:py-24 lg:py-32 bg-card/50">
           <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
             <div className="space-y-4">
               <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">{aboutUsTagline}</div>
