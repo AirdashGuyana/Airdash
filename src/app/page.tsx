@@ -37,6 +37,7 @@ export default async function LandingPage() {
   const heroDescription = settings?.heroDescription || "Adroit provides a powerful, intuitive, and AI-enhanced admin panel to streamline your business, from customer management to real-time analytics.";
   const heroButtonText = settings?.heroButtonText || "Access Your Dashboard";
   const heroButtonLink = settings?.heroButtonLink || "/login";
+  const heroImageUrl = settings?.heroImageUrl || "https://picsum.photos/seed/adroit-hero/1200/600";
 
   const aboutUsTagline = settings?.aboutUsTagline || "WHO WE ARE";
   const aboutUsHeading = settings?.aboutUsHeading || "Engineered for Excellence";
@@ -65,10 +66,10 @@ export default async function LandingPage() {
       <main className="flex-1">
         
         {/* Hero Section */}
-        <section className="relative w-full py-24 lg:py-32 xl:py-48 text-center overflow-hidden">
-           <div className="absolute inset-0 z-0 opacity-10 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.3),rgba(255,255,255,0))]"></div>
-            <div className="container relative z-10 px-4 md:px-6">
-                <div className="flex flex-col items-center space-y-6">
+        <section className="relative w-full pt-24 pb-12 md:pt-32 md:pb-20 lg:pt-40 lg:pb-24">
+           <div className="absolute top-0 left-0 -z-10 h-full w-full bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.3),rgba(255,255,255,0))]"></div>
+            <div className="container px-4 md:px-6">
+                <div className="flex flex-col items-center space-y-6 text-center">
                     <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
                         {heroHeading}
                     </h1>
@@ -76,11 +77,25 @@ export default async function LandingPage() {
                         {heroDescription}
                     </p>
                     <div className="flex flex-col gap-4 min-[400px]:flex-row">
-                        <Button asChild size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20">
+                        <Button asChild size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 transition-transform hover:scale-105">
                             <Link href={heroButtonLink}>
                                {heroButtonText} <ArrowRight className="ml-2 h-5 w-5" />
                             </Link>
                         </Button>
+                    </div>
+                </div>
+                 <div className="relative mt-12 md:mt-20 lg:mt-24 mx-auto max-w-5xl">
+                    <div className="relative rounded-xl border border-border/20 shadow-2xl shadow-primary/10">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent rounded-xl"></div>
+                        <Image
+                            src={heroImageUrl}
+                            alt="Adroit Dashboard Preview"
+                            width={1200}
+                            height={675}
+                            className="rounded-xl object-cover"
+                            priority
+                            data-ai-hint="dashboard analytics"
+                        />
                     </div>
                 </div>
             </div>
@@ -93,7 +108,7 @@ export default async function LandingPage() {
         <section className="w-full py-12 md:py-24 lg:py-32">
           <div className="container px-4 md:px-6">
              <div className="flex flex-col items-center justify-center space-y-4 text-center mb-12">
-              <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm text-secondary-foreground">Key Features</div>
+              <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">Key Features</div>
               <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Why Adroit is Different</h2>
               <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
                 Our platform is packed with features designed to give you complete control and insight.
@@ -103,14 +118,15 @@ export default async function LandingPage() {
               {features.map((feature, index) => {
                 const Icon = feature.icon;
                 return (
-                  <Card key={index} className="bg-card/50 border-border/50 hover:border-primary/50 hover:bg-card transition-all transform hover:-translate-y-1">
-                    <CardHeader className="flex flex-row items-center gap-4">
-                      <div className="grid gap-1">
-                        <CardTitle className="flex items-center gap-2"><Icon className="h-6 w-6 text-primary" /> {feature.title}</CardTitle>
-                        <CardDescription>{feature.description}</CardDescription>
+                  <div key={index} className="flex h-full flex-col items-start gap-4 rounded-lg bg-card p-6 shadow-sm transition-all hover:shadow-primary/20 hover:-translate-y-1">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <Icon className="h-6 w-6" />
                       </div>
-                    </CardHeader>
-                  </Card>
+                      <div className="space-y-2">
+                        <h3 className="text-xl font-bold">{feature.title}</h3>
+                        <p className="text-muted-foreground">{feature.description}</p>
+                      </div>
+                  </div>
                 )
               })}
             </div>
@@ -121,7 +137,7 @@ export default async function LandingPage() {
          <section className="w-full py-12 md:py-24 lg:py-32 bg-secondary/30">
           <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
             <div className="space-y-4">
-              <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm">{aboutUsTagline}</div>
+              <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">{aboutUsTagline}</div>
               <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">{aboutUsHeading}</h2>
               <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
                 {aboutUsDescription}
