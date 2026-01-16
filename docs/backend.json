@@ -416,6 +416,43 @@
           "type": "string",
           "description": "URL for the 'Powered by' link in the footer.",
           "format": "uri"
+        },
+        "contactPersonName": {
+          "type": "string",
+          "description": "Name of the main contact person."
+        },
+        "contactPersonNumber": {
+          "type": "string",
+          "description": "Phone number of the main contact person."
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "The main contact email address.",
+          "format": "email"
+        },
+        "businessHours": {
+          "type": "string",
+          "description": "Text describing business open days and hours."
+        },
+        "facebookUrl": {
+          "type": "string",
+          "description": "URL for the Facebook page.",
+          "format": "uri"
+        },
+        "instagramUrl": {
+          "type": "string",
+          "description": "URL for the Instagram page.",
+          "format": "uri"
+        },
+        "twitterUrl": {
+          "type": "string",
+          "description": "URL for the Twitter/X page.",
+          "format": "uri"
+        },
+        "linkedinUrl": {
+          "type": "string",
+          "description": "URL for the LinkedIn page.",
+          "format": "uri"
         }
       },
       "required": ["id"]

@@ -109,6 +109,14 @@ export interface LandingPageSettings {
   poweredByText?: string;
   poweredByLogoUrl?: string;
   poweredByLink?: string;
+  contactPersonName?: string;
+  contactPersonNumber?: string;
+  contactEmail?: string;
+  businessHours?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  twitterUrl?: string;
+  linkedinUrl?: string;
 }
 
 export interface Queue {

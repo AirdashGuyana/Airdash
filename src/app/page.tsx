@@ -1,12 +1,15 @@
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Workflow, ShieldCheck, TrendingUp } from 'lucide-react';
+import { ArrowRight, Workflow, ShieldCheck, TrendingUp, Facebook, Instagram, Twitter, Linkedin, Phone, Mail, Clock } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
 import { doc, getDoc } from 'firebase/firestore';
 import { LandingPageSettings, CompanyProfile } from '@/lib/types';
 import { initializeFirebase } from '@/firebase/server-init';
 import { LiveRates } from '@/components/live-rates';
+import { cn } from '@/lib/utils';
+import { Card } from '@/components/ui/card';
 
 // This function can now run on the server because it uses a server-side Firebase instance.
 async function getLandingPageSettings() {
@@ -45,17 +48,17 @@ async function getCompanyProfile() {
 export default async function LandingPage() {
   const settings = await getLandingPageSettings();
   const companyProfile = await getCompanyProfile();
-  const companyName = companyProfile?.name || 'Adroit Admin';
+  const companyName = companyProfile?.name || 'Your Company';
 
   const heroHeading = settings?.heroHeading || "The Command Center for Your Operations";
-  const heroDescription = settings?.heroDescription || ` ${companyName} provides a powerful, intuitive, and AI-enhanced admin panel to streamline your business, from customer management to real-time analytics.`;
+  const heroDescription = settings?.heroDescription || `Our platform provides a powerful, intuitive, and AI-enhanced admin panel to streamline your business, from customer management to real-time analytics.`;
   const heroButtonText = settings?.heroButtonText || "Access Your Dashboard";
   const heroButtonLink = settings?.heroButtonLink || "/login";
   const heroImageUrl = settings?.heroImageUrl || "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
 
   const aboutUsTagline = settings?.aboutUsTagline || "WHO WE ARE";
   const aboutUsHeading = settings?.aboutUsHeading || "Engineered for Excellence";
-  const aboutUsDescription = settings?.aboutUsDescription || `We are a team of forward-thinkers dedicated to building robust and scalable solutions. ${companyName} is the culmination of our expertise in creating systems that not only solve problems but also drive growth and efficiency.`;
+  const aboutUsDescription = settings?.aboutUsDescription || `We are a team of forward-thinkers dedicated to building robust and scalable solutions. Our platform is the culmination of our expertise in creating systems that not only solve problems but also drive growth and efficiency.`;
   const aboutUsImageUrl = settings?.aboutUsImageUrl || "https://images.unsplash.com/photo-1552664730-d307ca884978?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
   
   const defaultFeatures = [
@@ -72,6 +75,13 @@ export default async function LandingPage() {
   const poweredByText = settings?.poweredByText;
   const poweredByLogoUrl = settings?.poweredByLogoUrl;
   const poweredByLink = settings?.poweredByLink;
+
+  const socialLinks = [
+    { name: 'Facebook', url: settings?.facebookUrl, icon: Facebook },
+    { name: 'Instagram', url: settings?.instagramUrl, icon: Instagram },
+    { name: 'Twitter', url: settings?.twitterUrl, icon: Twitter },
+    { name: 'LinkedIn', url: settings?.linkedinUrl, icon: Linkedin },
+  ].filter(link => link.url);
 
 
   return (
@@ -166,6 +176,73 @@ export default async function LandingPage() {
           </div>
         </section>
 
+        {/* Contact Us Section */}
+        <section id="contact" className="w-full py-12 md:py-24 lg:py-32">
+          <div className="container px-4 md:px-6">
+            <div className="flex flex-col items-center justify-center space-y-4 text-center mb-12">
+              <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">Contact Us</div>
+              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Get in Touch</h2>
+              <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
+                We're here to help. Reach out to us through any of the channels below.
+              </p>
+            </div>
+            <div className="mx-auto grid max-w-5xl items-start gap-8 md:grid-cols-2 md:gap-12">
+              <div className="space-y-8">
+                {settings?.contactPersonName && (
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Phone className="h-6 w-6" />
+                    </div>
+                    <div className="grid gap-1">
+                      <h3 className="text-lg font-bold">Contact Person</h3>
+                      <p className="text-muted-foreground">{settings.contactPersonName}</p>
+                      <p className="text-muted-foreground">{settings.contactPersonNumber}</p>
+                    </div>
+                  </div>
+                )}
+                {settings?.contactEmail && (
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Mail className="h-6 w-6" />
+                    </div>
+                    <div className="grid gap-1">
+                      <h3 className="text-lg font-bold">Email Us</h3>
+                      <p className="text-muted-foreground break-all">{settings.contactEmail}</p>
+                    </div>
+                  </div>
+                )}
+                {settings?.businessHours && (
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Clock className="h-6 w-6" />
+                    </div>
+                    <div className="grid gap-1">
+                      <h3 className="text-lg font-bold">Business Hours</h3>
+                      <p className="text-muted-foreground whitespace-pre-line">{settings.businessHours}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="space-y-4">
+                <h3 className="text-lg font-bold text-center md:text-left">Follow Us</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {socialLinks.map((link) => {
+                    const Icon = link.icon;
+                    return (
+                      <a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer">
+                        <Card className="h-full flex flex-col items-center justify-center p-6 bg-card hover:bg-accent hover:border-primary/50 border border-transparent transition-all hover:-translate-y-1">
+                          <Icon className="h-10 w-10 text-primary mb-2" />
+                          <p className="text-sm font-medium text-foreground">{link.name}</p>
+                        </Card>
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
       </main>
       <footer className="flex flex-col gap-4 py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
         <p className="text-xs text-muted-foreground text-center sm:text-left">{copyrightText}</p>
@@ -191,3 +268,5 @@ export default async function LandingPage() {
     </div>
   );
 }
+
+    

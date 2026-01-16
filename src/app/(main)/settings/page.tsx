@@ -55,6 +55,14 @@ const landingPageSettingsSchema = z.object({
   poweredByText: z.string().optional(),
   poweredByLogoUrl: z.string().optional(),
   poweredByLink: z.string().optional(),
+  contactPersonName: z.string().optional(),
+  contactPersonNumber: z.string().optional(),
+  contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')),
+  businessHours: z.string().optional(),
+  facebookUrl: z.string().url().optional().or(z.literal('')),
+  instagramUrl: z.string().url().optional().or(z.literal('')),
+  twitterUrl: z.string().url().optional().or(z.literal('')),
+  linkedinUrl: z.string().url().optional().or(z.literal('')),
 });
 
 
@@ -80,7 +88,9 @@ function LandingPageSettingsForm() {
             heroHeading: "", heroDescription: "", heroButtonText: "", heroButtonLink: "", heroImageUrl: "",
             aboutUsTagline: "", aboutUsHeading: "", aboutUsDescription: "", aboutUsImageUrl: "",
             features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},],
-            copyrightText: "", poweredByText: "", poweredByLogoUrl: "", poweredByLink: ""
+            copyrightText: "", poweredByText: "", poweredByLogoUrl: "", poweredByLink: "",
+            contactPersonName: "", contactPersonNumber: "", contactEmail: "", businessHours: "",
+            facebookUrl: "", instagramUrl: "", twitterUrl: "", linkedinUrl: ""
         },
     });
 
@@ -342,6 +352,64 @@ function LandingPageSettingsForm() {
                                     </div>
                                 ))}
                             </div>
+                        </div>
+
+                        <div className="space-y-4 p-4 border rounded-lg">
+                          <h3 className="text-lg font-medium">Contact & Social Media</h3>
+                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <FormField
+                                  control={form.control}
+                                  name="contactPersonName"
+                                  render={({ field }) => (
+                                      <FormItem>
+                                          <FormLabel>Contact Person Name</FormLabel>
+                                          <FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl>
+                                          <FormMessage />
+                                      </FormItem>
+                                  )}
+                              />
+                               <FormField
+                                  control={form.control}
+                                  name="contactPersonNumber"
+                                  render={({ field }) => (
+                                      <FormItem>
+                                          <FormLabel>Contact Person Number</FormLabel>
+                                          <FormControl><Input placeholder="e.g. +1 555-1234" {...field} /></FormControl>
+                                          <FormMessage />
+                                      </FormItem>
+                                  )}
+                              />
+                           </div>
+                           <FormField
+                              control={form.control}
+                              name="contactEmail"
+                              render={({ field }) => (
+                                  <FormItem>
+                                      <FormLabel>Contact Email</FormLabel>
+                                      <FormControl><Input placeholder="e.g. contact@yourcompany.com" {...field} /></FormControl>
+                                      <FormMessage />
+                                  </FormItem>
+                              )}
+                          />
+                           <FormField
+                              control={form.control}
+                              name="businessHours"
+                              render={({ field }) => (
+                                  <FormItem>
+                                      <FormLabel>Business Hours</FormLabel>
+                                      <FormControl><Textarea placeholder="e.g. Monday - Friday, 9am - 5pm" {...field} /></FormControl>
+                                      <FormMessage />
+                                  </FormItem>
+                              )}
+                          />
+                          <Separator className="my-4" />
+                          <h4 className="text-md font-medium">Social Media Links</h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <FormField control={form.control} name="facebookUrl" render={({ field }) => ( <FormItem> <FormLabel>Facebook URL</FormLabel> <FormControl><Input placeholder="https://facebook.com/..." {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                              <FormField control={form.control} name="instagramUrl" render={({ field }) => ( <FormItem> <FormLabel>Instagram URL</FormLabel> <FormControl><Input placeholder="https://instagram.com/..." {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                              <FormField control={form.control} name="twitterUrl" render={({ field }) => ( <FormItem> <FormLabel>Twitter (X) URL</FormLabel> <FormControl><Input placeholder="https://twitter.com/..." {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                              <FormField control={form.control} name="linkedinUrl" render={({ field }) => ( <FormItem> <FormLabel>LinkedIn URL</FormLabel> <FormControl><Input placeholder="https://linkedin.com/in/..." {...field} /></FormControl> <FormMessage /> </FormItem> )}/>
+                          </div>
                         </div>
                         
                         <div className="space-y-4 p-4 border rounded-lg">
@@ -713,3 +781,5 @@ export default function SettingsPage() {
         </div>
     )
 }
+
+    
