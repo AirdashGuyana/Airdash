@@ -12,8 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText, Trash2, Upload, Eye } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
-import { transactionColumns } from './transaction-columns';
 import Image from 'next/image';
+import { transactionColumns } from './transaction-columns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
@@ -209,21 +209,16 @@ export default function CustomerDetailsPage() {
             <Skeleton className="h-10 w-10" />
             <Skeleton className="h-8 w-48" />
         </div>
-        <div className="grid gap-6 md:grid-cols-3">
-             <Skeleton className="h-64 w-full md:h-auto md:aspect-video" />
-             <div className="md:col-span-2 space-y-4">
-                <Skeleton className="h-32 w-full" />
-                <Skeleton className="h-32 w-full" />
-             </div>
-        </div>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-8 w-48" />
-          </CardHeader>
-          <CardContent>
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+          <div className="xl:col-span-3 space-y-6">
+            <Skeleton className="h-64 w-full" />
+            <Skeleton className="h-96 w-full" />
+          </div>
+          <div className="xl:col-span-2 space-y-6">
             <Skeleton className="h-48 w-full" />
-          </CardContent>
-        </Card>
+            <Skeleton className="h-64 w-full" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -270,62 +265,131 @@ export default function CustomerDetailsPage() {
             </div>
         </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-         <div className="lg:col-span-1 space-y-6">
-             <Card>
-                <CardHeader>
-                    <CardTitle>Customer ID (Front)</CardTitle>
-                </CardHeader>
-                <CardContent>
-                     {customer.idImageUrlFront ? (
-                         <Dialog>
-                            <DialogTrigger asChild>
-                               <div className="relative aspect-[16/9] w-full max-w-sm mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
-                                   <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-cover" />
-                               </div>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-2xl w-full">
-                                <DialogHeader>
-                                    <DialogTitle>Customer ID (Front): {customer.idNumber}</DialogTitle>
-                                </DialogHeader>
-                                <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
-                                   <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-contain" />
-                                </div>
-                            </DialogContent>
-                         </Dialog>
-                    ) : (
-                        <div className="aspect-[16/9] w-full max-w-sm flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
-                            <span>No ID Image (Front)</span>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+         <div className="xl:col-span-3 space-y-6">
             <Card>
                 <CardHeader>
-                    <CardTitle>Customer ID (Back)</CardTitle>
+                    <CardTitle>Customer Information</CardTitle>
+                    <CardDescription>Personal and identification details.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                     <div className="grid gap-4 text-sm sm:grid-cols-2">
+                        <div className="grid gap-1.5">
+                           <p className="text-muted-foreground">Account Number</p>
+                           <p className="font-medium">{customer.accountNumber}</p>
+                        </div>
+                        <div className="grid gap-1.5">
+                           <p className="text-muted-foreground">Contact Number</p>
+                           <p className="font-medium">{customer.phoneNumber || 'N/A'}</p>
+                        </div>
+                         <div className="grid gap-1.5 sm:col-span-2">
+                           <p className="text-muted-foreground">Address</p>
+                           <p className="font-medium">{customer.address}</p>
+                        </div>
+                     </div>
+                    <Separator />
+                     <div className="grid gap-4 text-sm sm:grid-cols-2">
+                        <div className="grid gap-1.5">
+                           <p className="text-muted-foreground">ID Type</p>
+                           <p className="font-medium">{customer.idType}</p>
+                        </div>
+                        <div className="grid gap-1.5">
+                           <p className="text-muted-foreground">ID Number</p>
+                           <p className="font-medium">{customer.idNumber}</p>
+                        </div>
+                         <div className="grid gap-1.5 sm:col-span-2">
+                           <p className="text-muted-foreground">TIN</p>
+                           <p className="font-medium">{customer.tin}</p>
+                        </div>
+                     </div>
+                    <Separator />
+                    <div className="grid gap-2 text-sm">
+                        <p className="text-muted-foreground">SD Numbers</p>
+                        <div className="flex flex-wrap gap-2">
+                            {customer.sdNumbers?.map(sd => (
+                                <Badge key={sd} variant="secondary">{sd}</Badge>
+                            ))}
+                             {(!customer.sdNumbers || customer.sdNumbers.length === 0) && (
+                                <p className="text-sm text-muted-foreground">No SD numbers assigned.</p>
+                            )}
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader>
+                <CardTitle>Transaction History</CardTitle>
+                <CardDescription>A list of all transactions for {toTitleCase(customer.name)}.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                     {customer.idImageUrlBack ? (
-                         <Dialog>
-                            <DialogTrigger asChild>
-                               <div className="relative aspect-[16/9] w-full max-w-sm mx-auto cursor-pointer overflow-hidden rounded-lg border shadow-sm">
-                                   <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-cover" />
-                               </div>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-2xl w-full">
-                                <DialogHeader>
-                                    <DialogTitle>Customer ID (Back): {customer.idNumber}</DialogTitle>
-                                </DialogHeader>
-                                <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
-                                   <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-contain" />
+                {areTransactionsLoading ? (
+                    <div className="flex items-center justify-center p-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    </div>
+                ) : (
+                    <DataTable
+                    columns={transactionColumns}
+                    data={transactions || []}
+                    filterColumn="date"
+                    filterPlaceholder="Filter by date..."
+                    />
+                )}
+                </CardContent>
+            </Card>
+         </div>
+
+        <div className="xl:col-span-2 space-y-6">
+            <Card>
+                <CardHeader><CardTitle>ID Images</CardTitle></CardHeader>
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4">
+                     <div className="space-y-2">
+                        <p className="text-sm font-medium">Front</p>
+                        {customer.idImageUrlFront ? (
+                            <Dialog>
+                                <DialogTrigger asChild>
+                                <div className="relative aspect-[16/9] w-full cursor-pointer overflow-hidden rounded-lg border shadow-sm">
+                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-cover" />
                                 </div>
-                            </DialogContent>
-                         </Dialog>
-                    ) : (
-                        <div className="aspect-[16/9] w-full max-w-sm flex items-center justify-center rounded-lg bg-muted text-muted-foreground mx-auto">
-                            <span>No ID Image (Back)</span>
-                        </div>
-                    )}
+                                </DialogTrigger>
+                                <DialogContent className="max-w-2xl w-full">
+                                    <DialogHeader>
+                                        <DialogTitle>Customer ID (Front): {customer.idNumber}</DialogTitle>
+                                    </DialogHeader>
+                                    <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
+                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-contain" />
+                                    </div>
+                                </DialogContent>
+                            </Dialog>
+                        ) : (
+                            <div className="aspect-[16/9] w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                <span>No Image</span>
+                            </div>
+                        )}
+                     </div>
+                     <div className="space-y-2">
+                        <p className="text-sm font-medium">Back</p>
+                         {customer.idImageUrlBack ? (
+                            <Dialog>
+                                <DialogTrigger asChild>
+                                <div className="relative aspect-[16/9] w-full cursor-pointer overflow-hidden rounded-lg border shadow-sm">
+                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-cover" />
+                                </div>
+                                </DialogTrigger>
+                                <DialogContent className="max-w-2xl w-full">
+                                    <DialogHeader>
+                                        <DialogTitle>Customer ID (Back): {customer.idNumber}</DialogTitle>
+                                    </DialogHeader>
+                                    <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
+                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-contain" />
+                                    </div>
+                                </DialogContent>
+                            </Dialog>
+                        ) : (
+                            <div className="aspect-[16/9] w-full flex items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                <span>No Image</span>
+                            </div>
+                        )}
+                     </div>
                 </CardContent>
             </Card>
             <Card>
@@ -372,83 +436,10 @@ export default function CustomerDetailsPage() {
                     </div>
                 </CardContent>
             </Card>
-         </div>
-
-        <div className="lg:col-span-2 space-y-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Customer Information</CardTitle>
-                    <CardDescription>Personal and identification details.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                        <div className="grid gap-2">
-                           <p className="font-medium text-muted-foreground">Account Number</p>
-                           <p>{customer.accountNumber}</p>
-                        </div>
-                        <div className="grid gap-2">
-                           <p className="font-medium text-muted-foreground">Contact Number</p>
-                           <p>{customer.phoneNumber || 'N/A'}</p>
-                        </div>
-                         <div className="grid gap-2">
-                           <p className="font-medium text-muted-foreground">Address</p>
-                           <p>{customer.address}</p>
-                        </div>
-                     </div>
-                    <Separator />
-                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                        <div className="grid gap-2">
-                           <p className="font-medium text-muted-foreground">ID Type</p>
-                           <p>{customer.idType}</p>
-                        </div>
-                        <div className="grid gap-2">
-                           <p className="font-medium text-muted-foreground">ID Number</p>
-                           <p>{customer.idNumber}</p>
-                        </div>
-                     </div>
-                    <Separator />
-                    <div className="grid gap-2 text-sm">
-                        <p className="font-medium text-muted-foreground">TIN</p>
-                        <p>{customer.tin}</p>
-                    </div>
-                    <Separator />
-                    <div className="grid gap-2 text-sm">
-                        <p className="font-medium text-muted-foreground">SD Numbers</p>
-                        <div className="flex flex-wrap gap-2">
-                            {customer.sdNumbers?.map(sd => (
-                                <Badge key={sd} variant="secondary">{sd}</Badge>
-                            ))}
-                             {(!customer.sdNumbers || customer.sdNumbers.length === 0) && (
-                                <p className="text-sm text-muted-foreground">No SD numbers assigned.</p>
-                            )}
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
         </div>
       </div>
-
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Transaction History</CardTitle>
-          <CardDescription>A list of all transactions for {toTitleCase(customer.name)}.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {areTransactionsLoading ? (
-            <div className="flex items-center justify-center p-8">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <DataTable
-              columns={transactionColumns}
-              data={transactions || []}
-              filterColumn="date"
-              filterPlaceholder="Filter by date..."
-            />
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }
+
+    
