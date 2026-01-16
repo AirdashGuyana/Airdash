@@ -98,6 +98,7 @@ export default async function LandingPage() {
                     fill
                     className="object-cover"
                     priority
+                    unoptimized={true}
                     data-ai-hint="office team background"
                 />
                  <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
