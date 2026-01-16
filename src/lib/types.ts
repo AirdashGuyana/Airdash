@@ -1,6 +1,5 @@
 
 
-
 export interface CustomerDocument {
   id: string;
   name: string;
@@ -92,6 +91,7 @@ export interface CompanyProfile {
 export interface FeatureSetting {
   title: string;
   description: string;
+  icon?: string;
 }
 
 export interface ContactPerson {

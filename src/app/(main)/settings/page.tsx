@@ -7,7 +7,7 @@ import { Loader2, Save, Upload, PlusCircle, Trash2, User as UserIcon } from "luc
 import { z } from "zod";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -30,7 +30,7 @@ const companyProfileSchema = z.object({ name: z.string().min(1, "Company name is
 const updatePinSchema = z.object({ currentPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), newPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), confirmPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/) }).refine((data) => data.newPin === data.confirmPin, { message: "New PINs do not match.", path: ["confirmPin"] });
 const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDescription: z.string().optional(), heroButtonText: z.string().optional(), heroButtonLink: z.string().optional(), heroImageUrl: z.string().optional() });
 const aboutUsSettingsSchema = z.object({ aboutUsTagline: z.string().optional(), aboutUsHeading: z.string().optional(), aboutUsDescription: z.string().optional(), aboutUsImageUrl: z.string().optional() });
-const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.string().optional(), description: z.string().optional() })).optional() });
+const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.string().min(1, "Title is required."), description: z.string().min(1, "Description is required."), icon: z.string().min(1, "Icon name is required.") })).optional() });
 const testimonialsSettingsSchema = z.object({ testimonials: z.array(z.object({ id: z.string(), quote: z.string().min(1, "Quote is required."), author: z.string().min(1, "Author is required."), authorTitle: z.string().optional(), avatarUrl: z.string().optional() })).optional() });
 const contactSettingsSchema = z.object({ contactPersons: z.array(z.object({ id: z.string(), name: z.string().min(1, "Name is required"), number: z.string().min(1, "Number is required"), location: z.string().optional() })).optional(), contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), businessHours: z.string().optional(), facebookUrl: z.string().url().optional().or(z.literal('')), instagramUrl: z.string().url().optional().or(z.literal('')), twitterUrl: z.string().url().optional().or(z.literal('')), linkedinUrl: z.string().url().optional().or(z.literal('')) });
 const footerSettingsSchema = z.object({ copyrightText: z.string().optional(), poweredByText: z.string().optional(), poweredByLogoUrl: z.string().optional(), poweredByLink: z.string().optional(), developerName: z.string().optional(), developerLink: z.string().url().optional().or(z.literal('')), developerLogoUrl: z.string().optional(), developerEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), developerPhone: z.string().optional() });
@@ -210,7 +210,12 @@ function FeaturesSettingsForm() {
 
     const form = useForm<z.infer<typeof featuresSettingsSchema>>({
         resolver: zodResolver(featuresSettingsSchema),
-        defaultValues: { features: [{ title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }] },
+        defaultValues: { features: [] },
+    });
+
+    const { fields, append, remove } = useFieldArray({
+      control: form.control,
+      name: "features"
     });
 
     useEffect(() => {
@@ -223,7 +228,7 @@ function FeaturesSettingsForm() {
         if (!settingsRef) return;
         setIsSubmitting(true);
         try {
-            await setDoc(settingsRef, values, { merge: true });
+            await setDoc(settingsRef, { features: values.features || [] }, { merge: true });
             toast({ title: 'Features Section Updated' });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Update Failed' });
@@ -238,15 +243,49 @@ function FeaturesSettingsForm() {
         <Card>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)}>
-                    <CardHeader><CardTitle>Features Section</CardTitle></CardHeader>
-                    <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {[0, 1, 2].map(index => (
-                            <div key={index} className="space-y-4 p-4 border rounded-lg">
-                                <h4 className="font-semibold">Feature {index + 1}</h4>
-                                <FormField control={form.control} name={`features.${index}.title`} render={({ field }) => (<FormItem><FormLabel>Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name={`features.${index}.description`} render={({ field }) => (<FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <CardHeader>
+                        <CardTitle>Features Section</CardTitle>
+                        <CardDescription>Add, remove, and edit the features shown on your landing page.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {fields.map((item, index) => (
+                            <div key={item.id} className="p-4 border rounded-md space-y-4 relative">
+                                <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => remove(index)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                                <FormField
+                                    control={form.control}
+                                    name={`features.${index}.title`}
+                                    render={({ field }) => (<FormItem><FormLabel>Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name={`features.${index}.description`}
+                                    render={({ field }) => (<FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name={`features.${index}.icon`}
+                                    render={({ field }) => (<FormItem>
+                                        <FormLabel>Icon Name</FormLabel>
+                                        <FormControl><Input {...field} placeholder="e.g. ShieldCheck" /></FormControl>
+                                        <FormDescription>
+                                            Enter any valid icon name from the <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer" className="underline text-primary">Lucide icon library</a>.
+                                        </FormDescription>
+                                        <FormMessage />
+                                    </FormItem>)}
+                                />
                             </div>
                         ))}
+                         <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => append({ title: '', description: '', icon: '' })}
+                        >
+                            <PlusCircle className="mr-2" />
+                            Add Feature
+                        </Button>
                     </CardContent>
                     <CardFooter><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}Save Section</Button></CardFooter>
                 </form>
@@ -433,7 +472,17 @@ function FooterSettingsForm() {
 
     useEffect(() => {
         if (settings) {
-            form.reset({ copyrightText: settings.copyrightText, poweredByText: settings.poweredByText, poweredByLogoUrl: settings.poweredByLogoUrl, poweredByLink: settings.poweredByLink, developerName: settings.developerName, developerLink: settings.developerLink, developerLogoUrl: settings.developerLogoUrl, developerEmail: settings.developerEmail, developerPhone: settings.developerPhone });
+            form.reset({
+                copyrightText: settings.copyrightText || '',
+                poweredByText: settings.poweredByText || '',
+                poweredByLogoUrl: settings.poweredByLogoUrl || '',
+                poweredByLink: settings.poweredByLink || '',
+                developerName: settings.developerName || '',
+                developerLink: settings.developerLink || '',
+                developerLogoUrl: settings.developerLogoUrl || '',
+                developerEmail: settings.developerEmail || '',
+                developerPhone: settings.developerPhone || '',
+            });
             setPoweredByLogoPreview(settings.poweredByLogoUrl || null);
             setDeveloperLogoPreview(settings.developerLogoUrl || null);
         }

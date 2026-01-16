@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Workflow, ShieldCheck, TrendingUp, Facebook, Instagram, Twitter, Linkedin, Phone, Mail, Clock, MapPin, Code, MessageSquareQuote, User as UserIcon } from 'lucide-react';
+import { ArrowRight, MountainIcon, Facebook, Instagram, Twitter, Linkedin, Phone, Mail, Clock, MapPin, Code, MessageSquareQuote, User as UserIcon } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
 import { doc, getDoc } from 'firebase/firestore';
@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Separator } from '@/components/ui/separator';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { DynamicIcon } from '@/components/dynamic-icon';
 
 
 // This function can now run on the server because it uses a server-side Firebase instance.
@@ -66,16 +67,6 @@ export default async function LandingPage() {
   const aboutUsDescription = settings?.aboutUsDescription || `We are a team of forward-thinkers dedicated to building robust and scalable solutions. Our platform is the culmination of our expertise in creating systems that not only solve problems but also drive growth and efficiency.`;
   const aboutUsImageUrl = settings?.aboutUsImageUrl || "https://images.unsplash.com/photo-1552664730-d307ca884978?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
   
-  const defaultFeatures = [
-    { title: "Streamlined Workflow", description: "Manage customers, transactions, and users with a unified and intuitive interface.", icon: Workflow },
-    { title: "Secure & Reliable", description: "Built on a robust and secure foundation to protect your data and ensure uptime.", icon: ShieldCheck },
-    { title: "Data-Driven Insights", description: "Leverage real-time analytics and reporting to make informed business decisions.", icon: TrendingUp },
-  ];
-
-  const features = settings?.features && settings.features.length === 3 && settings.features.every(f => f.title && f.description) 
-    ? settings.features.map((f, i) => ({ ...f, icon: defaultFeatures[i].icon })) 
-    : defaultFeatures;
-
   const copyrightText = settings?.copyrightText || `© ${new Date().getFullYear()} ${companyName}. All rights reserved.`;
   const poweredByText = settings?.poweredByText;
   const poweredByLogoUrl = settings?.poweredByLogoUrl;
@@ -163,22 +154,21 @@ export default async function LandingPage() {
                 Our platform is packed with features designed to give you complete control and insight.
               </p>
             </div>
-            <div className="mx-auto grid items-start gap-8 sm:max-w-4xl sm:grid-cols-2 md:gap-12 lg:max-w-5xl lg:grid-cols-3">
-              {features.map((feature, index) => {
-                const Icon = feature.icon;
-                return (
+            {settings?.features && settings.features.length > 0 && (
+              <div className="mx-auto grid items-start gap-8 sm:max-w-4xl sm:grid-cols-2 md:gap-12 lg:max-w-5xl lg:grid-cols-3">
+                {settings.features.map((feature, index) => (
                   <div key={index} className="flex h-full flex-col items-start gap-4 rounded-lg bg-card p-6 shadow-sm transition-all hover:shadow-lg hover:-translate-y-1 border border-transparent hover:border-primary/50">
                       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Icon className="h-6 w-6" />
+                        <DynamicIcon name={feature.icon} className="h-6 w-6" />
                       </div>
                       <div className="space-y-2">
                         <h3 className="text-xl font-bold">{feature.title}</h3>
                         <p className="text-muted-foreground">{feature.description}</p>
                       </div>
                   </div>
-                )
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
