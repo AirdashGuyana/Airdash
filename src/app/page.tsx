@@ -3,12 +3,10 @@ import { Button } from '@/components/ui/button';
 import { ArrowRight, Workflow, ShieldCheck, TrendingUp } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
-import { doc } from 'firebase/firestore';
-import { LandingPageSettings } from '@/lib/types';
+import { doc, getDoc } from 'firebase/firestore';
+import { LandingPageSettings, CompanyProfile } from '@/lib/types';
 import { initializeFirebase } from '@/firebase/server-init';
-import { getDoc } from 'firebase/firestore';
 import { LiveRates } from '@/components/live-rates';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 // This function can now run on the server because it uses a server-side Firebase instance.
 async function getLandingPageSettings() {
@@ -27,20 +25,38 @@ async function getLandingPageSettings() {
     }
 }
 
+async function getCompanyProfile() {
+    try {
+        const { firestore } = initializeFirebase();
+        if (!firestore) return null;
+        const profileRef = doc(firestore, "company_profile", "main");
+        const docSnap = await getDoc(profileRef);
+        if (docSnap.exists()) {
+            return docSnap.data() as CompanyProfile;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error fetching company profile on server:", error);
+        return null;
+    }
+}
+
 
 export default async function LandingPage() {
   const settings = await getLandingPageSettings();
+  const companyProfile = await getCompanyProfile();
+  const companyName = companyProfile?.name || 'Adroit Admin';
 
   const heroHeading = settings?.heroHeading || "The Command Center for Your Operations";
-  const heroDescription = settings?.heroDescription || "Adroit provides a powerful, intuitive, and AI-enhanced admin panel to streamline your business, from customer management to real-time analytics.";
+  const heroDescription = settings?.heroDescription || ` ${companyName} provides a powerful, intuitive, and AI-enhanced admin panel to streamline your business, from customer management to real-time analytics.`;
   const heroButtonText = settings?.heroButtonText || "Access Your Dashboard";
   const heroButtonLink = settings?.heroButtonLink || "/login";
-  const heroImageUrl = settings?.heroImageUrl || "https://picsum.photos/seed/adroit-hero/1920/1080";
+  const heroImageUrl = settings?.heroImageUrl || "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
 
   const aboutUsTagline = settings?.aboutUsTagline || "WHO WE ARE";
   const aboutUsHeading = settings?.aboutUsHeading || "Engineered for Excellence";
-  const aboutUsDescription = settings?.aboutUsDescription || "We are a team of forward-thinkers dedicated to building robust and scalable solutions. Adroit is the culmination of our expertise in creating systems that not only solve problems but also drive growth and efficiency.";
-  const aboutUsImageUrl = settings?.aboutUsImageUrl || "https://picsum.photos/seed/adroit-team/600/600";
+  const aboutUsDescription = settings?.aboutUsDescription || `We are a team of forward-thinkers dedicated to building robust and scalable solutions. ${companyName} is the culmination of our expertise in creating systems that not only solve problems but also drive growth and efficiency.`;
+  const aboutUsImageUrl = settings?.aboutUsImageUrl || "https://images.unsplash.com/photo-1552664730-d307ca884978?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
   
   const defaultFeatures = [
     { title: "Streamlined Workflow", description: "Manage customers, transactions, and users with a unified and intuitive interface.", icon: Workflow },
@@ -52,7 +68,7 @@ export default async function LandingPage() {
     ? settings.features.map((f, i) => ({ ...f, icon: defaultFeatures[i].icon })) 
     : defaultFeatures;
 
-  const copyrightText = settings?.copyrightText || `© ${new Date().getFullYear()} Adroit Admin. All rights reserved.`;
+  const copyrightText = settings?.copyrightText || `© ${new Date().getFullYear()} ${companyName}. All rights reserved.`;
   const poweredByText = settings?.poweredByText;
   const poweredByLogoUrl = settings?.poweredByLogoUrl;
   const poweredByLink = settings?.poweredByLink;
@@ -65,17 +81,17 @@ export default async function LandingPage() {
         
         {/* Hero Section */}
         <section className="relative w-full h-[80vh] min-h-[600px] flex items-center justify-center text-center overflow-hidden">
-            <div className="absolute inset-0 z-0">
+             <div className="absolute inset-0 z-0">
                 <Image
                     src={heroImageUrl}
                     alt="Hero Background"
                     fill
                     className="object-cover"
                     priority
-                    data-ai-hint="dashboard analytics"
+                    data-ai-hint="office team background"
                 />
-                 <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
+                 <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" />
             </div>
             <div className="relative z-10 container px-4 md:px-6">
                 <div className="flex flex-col items-center space-y-6">
@@ -104,7 +120,7 @@ export default async function LandingPage() {
           <div className="container px-4 md:px-6">
              <div className="flex flex-col items-center justify-center space-y-4 text-center mb-12">
               <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">Key Features</div>
-              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Why Adroit is Different</h2>
+              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Why {companyName} is Different</h2>
               <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
                 Our platform is packed with features designed to give you complete control and insight.
               </p>
