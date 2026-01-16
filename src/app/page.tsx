@@ -190,8 +190,8 @@ export default async function LandingPage() {
             </div>
             <div className="mx-auto grid max-w-5xl items-start gap-8 md:grid-cols-2 lg:grid-cols-3 md:gap-12">
               <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-8">
-                {settings?.contactPersons && settings.contactPersons.map((person) => (
-                   <div key={person.id} className="flex items-start gap-4">
+                {settings?.contactPersons && settings.contactPersons.map((person, index) => (
+                   <div key={person.id || index} className="flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                       <Phone className="h-6 w-6" />
                     </div>
@@ -313,5 +313,3 @@ export default async function LandingPage() {
     </div>
   );
 }
-
-    

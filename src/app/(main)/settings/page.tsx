@@ -74,6 +74,35 @@ const landingPageSettingsSchema = z.object({
   developerPhone: z.string().optional(),
 });
 
+const defaultLandingPageSettings: z.infer<typeof landingPageSettingsSchema> = {
+    heroHeading: "",
+    heroDescription: "",
+    heroButtonText: "",
+    heroButtonLink: "",
+    heroImageUrl: "",
+    aboutUsTagline: "",
+    aboutUsHeading: "",
+    aboutUsDescription: "",
+    aboutUsImageUrl: "",
+    features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},],
+    copyrightText: "",
+    poweredByText: "",
+    poweredByLogoUrl: "",
+    poweredByLink: "",
+    contactPersons: [],
+    contactEmail: "",
+    businessHours: "",
+    facebookUrl: "",
+    instagramUrl: "",
+    twitterUrl: "",
+    linkedinUrl: "",
+    developerName: "",
+    developerLink: "",
+    developerLogoUrl: "",
+    developerEmail: "",
+    developerPhone: "",
+};
+
 
 function LandingPageSettingsForm() {
     const firestore = useFirestore();
@@ -95,16 +124,7 @@ function LandingPageSettingsForm() {
 
     const form = useForm<z.infer<typeof landingPageSettingsSchema>>({
         resolver: zodResolver(landingPageSettingsSchema),
-        defaultValues: { 
-            heroHeading: "", heroDescription: "", heroButtonText: "", heroButtonLink: "", heroImageUrl: "",
-            aboutUsTagline: "", aboutUsHeading: "", aboutUsDescription: "", aboutUsImageUrl: "",
-            features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},],
-            copyrightText: "", poweredByText: "", poweredByLogoUrl: "", poweredByLink: "",
-            contactPersons: [],
-            contactEmail: "", businessHours: "",
-            facebookUrl: "", instagramUrl: "", twitterUrl: "", linkedinUrl: "",
-            developerName: "", developerLink: "", developerLogoUrl: "", developerEmail: "", developerPhone: ""
-        },
+        defaultValues: defaultLandingPageSettings,
     });
 
     const { fields, append, remove } = useFieldArray({
@@ -114,8 +134,7 @@ function LandingPageSettingsForm() {
 
     useEffect(() => {
         if (settings) {
-            const features = settings.features && settings.features.length === 3 ? settings.features : [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},];
-            form.reset({ ...settings, features });
+            form.reset({ ...defaultLandingPageSettings, ...settings });
 
             if (settings.heroImageUrl) setHeroImagePreview(settings.heroImageUrl);
             if (settings.aboutUsImageUrl) setAboutUsImagePreview(settings.aboutUsImageUrl);
@@ -854,5 +873,3 @@ export default function SettingsPage() {
         </div>
     )
 }
-
-    
