@@ -93,6 +93,12 @@ export interface FeatureSetting {
   description: string;
 }
 
+export interface ContactPerson {
+  name: string;
+  number: string;
+  location?: string;
+}
+
 export interface LandingPageSettings {
   id: string;
   heroHeading?: string;
@@ -109,19 +115,23 @@ export interface LandingPageSettings {
   poweredByText?: string;
   poweredByLogoUrl?: string;
   poweredByLink?: string;
-  contactPersonName?: string;
-  contactPersonNumber?: string;
+  contactPersons?: ContactPerson[];
   contactEmail?: string;
   businessHours?: string;
   facebookUrl?: string;
   instagramUrl?: string;
   twitterUrl?: string;
   linkedinUrl?: string;
+  developerName?: string;
+  developerLink?: string;
+  developerLogoUrl?: string;
 }
 
 export interface Queue {
   id: string;
   transactionIds: string[];
 }
+
+    
 
     

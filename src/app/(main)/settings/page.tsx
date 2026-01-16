@@ -3,9 +3,9 @@
 'use client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { Loader2, Save, Upload } from "lucide-react";
+import { Loader2, Save, Upload, PlusCircle, Trash2 } from "lucide-react";
 import { z } from "zod";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -55,14 +55,20 @@ const landingPageSettingsSchema = z.object({
   poweredByText: z.string().optional(),
   poweredByLogoUrl: z.string().optional(),
   poweredByLink: z.string().optional(),
-  contactPersonName: z.string().optional(),
-  contactPersonNumber: z.string().optional(),
+  contactPersons: z.array(z.object({
+    name: z.string().min(1, "Name is required"),
+    number: z.string().min(1, "Number is required"),
+    location: z.string().optional(),
+  })).optional(),
   contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')),
   businessHours: z.string().optional(),
   facebookUrl: z.string().url().optional().or(z.literal('')),
   instagramUrl: z.string().url().optional().or(z.literal('')),
   twitterUrl: z.string().url().optional().or(z.literal('')),
   linkedinUrl: z.string().url().optional().or(z.literal('')),
+  developerName: z.string().optional(),
+  developerLink: z.string().url().optional().or(z.literal('')),
+  developerLogoUrl: z.string().optional(),
 });
 
 
@@ -77,10 +83,12 @@ function LandingPageSettingsForm() {
     const [heroImagePreview, setHeroImagePreview] = useState<string | null>(null);
     const [aboutUsImagePreview, setAboutUsImagePreview] = useState<string | null>(null);
     const [poweredByLogoPreview, setPoweredByLogoPreview] = useState<string | null>(null);
+    const [developerLogoPreview, setDeveloperLogoPreview] = useState<string | null>(null);
 
     const heroFileInputRef = useRef<HTMLInputElement>(null);
     const aboutUsFileInputRef = useRef<HTMLInputElement>(null);
     const poweredByLogoInputRef = useRef<HTMLInputElement>(null);
+    const developerLogoInputRef = useRef<HTMLInputElement>(null);
 
     const form = useForm<z.infer<typeof landingPageSettingsSchema>>({
         resolver: zodResolver(landingPageSettingsSchema),
@@ -89,9 +97,16 @@ function LandingPageSettingsForm() {
             aboutUsTagline: "", aboutUsHeading: "", aboutUsDescription: "", aboutUsImageUrl: "",
             features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},],
             copyrightText: "", poweredByText: "", poweredByLogoUrl: "", poweredByLink: "",
-            contactPersonName: "", contactPersonNumber: "", contactEmail: "", businessHours: "",
-            facebookUrl: "", instagramUrl: "", twitterUrl: "", linkedinUrl: ""
+            contactPersons: [],
+            contactEmail: "", businessHours: "",
+            facebookUrl: "", instagramUrl: "", twitterUrl: "", linkedinUrl: "",
+            developerName: "", developerLink: "", developerLogoUrl: ""
         },
+    });
+
+    const { fields, append, remove } = useFieldArray({
+        control: form.control,
+        name: "contactPersons",
     });
 
     useEffect(() => {
@@ -102,10 +117,11 @@ function LandingPageSettingsForm() {
             if (settings.heroImageUrl) setHeroImagePreview(settings.heroImageUrl);
             if (settings.aboutUsImageUrl) setAboutUsImagePreview(settings.aboutUsImageUrl);
             if (settings.poweredByLogoUrl) setPoweredByLogoPreview(settings.poweredByLogoUrl);
+            if (settings.developerLogoUrl) setDeveloperLogoPreview(settings.developerLogoUrl);
         }
     }, [settings, form]);
     
-    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, imageType: 'hero' | 'about' | 'poweredBy') => {
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, imageType: 'hero' | 'about' | 'poweredBy' | 'developer') => {
         const file = event.target.files?.[0];
         if (!file) return;
 
@@ -114,18 +130,19 @@ function LandingPageSettingsForm() {
             const result = reader.result as string;
             if (imageType === 'hero') setHeroImagePreview(result);
             else if (imageType === 'about') setAboutUsImagePreview(result);
-            else setPoweredByLogoPreview(result);
+            else if (imageType === 'poweredBy') setPoweredByLogoPreview(result);
+            else if (imageType === 'developer') setDeveloperLogoPreview(result);
         };
         reader.readAsDataURL(file);
 
         handleUpload(file, imageType);
     };
 
-    const handleUpload = async (file: File, imageType: 'hero' | 'about' | 'poweredBy') => {
+    const handleUpload = async (file: File, imageType: 'hero' | 'about' | 'poweredBy' | 'developer') => {
         setIsSubmitting(true);
         let endpoint = '/api/upload-id';
-        let fieldToSet: keyof LandingPageSettings = 'heroImageUrl';
-        let setImagePreview = setHeroImagePreview;
+        let fieldToSet: keyof LandingPageSettings | 'developerLogoUrl' = 'heroImageUrl';
+        let setImagePreview: React.Dispatch<React.SetStateAction<string | null>> = setHeroImagePreview;
 
         if (imageType === 'hero') {
             endpoint = '/api/upload-banner';
@@ -135,10 +152,10 @@ function LandingPageSettingsForm() {
             endpoint = '/api/upload-id';
             fieldToSet = 'aboutUsImageUrl';
             setImagePreview = setAboutUsImagePreview;
-        } else if (imageType === 'poweredBy') {
+        } else if (imageType === 'poweredBy' || imageType === 'developer') {
             endpoint = '/api/upload-logo';
-            fieldToSet = 'poweredByLogoUrl';
-            setImagePreview = setPoweredByLogoPreview;
+            fieldToSet = imageType === 'poweredBy' ? 'poweredByLogoUrl' : 'developerLogoUrl';
+            setImagePreview = imageType === 'poweredBy' ? setPoweredByLogoPreview : setDeveloperLogoPreview;
         }
 
 
@@ -148,14 +165,15 @@ function LandingPageSettingsForm() {
             const response = await fetch(endpoint, { method: 'POST', body: formData });
             if (!response.ok) throw new Error('Failed to upload image.');
             const { publicUrl } = await response.json();
-            form.setValue(fieldToSet, publicUrl);
+            form.setValue(fieldToSet as keyof LandingPageSettings, publicUrl);
             setImagePreview(publicUrl);
             toast({ title: 'Success', description: `Image uploaded successfully.` });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
              if (imageType === 'hero') setImagePreview(settings?.heroImageUrl || null);
             else if (imageType === 'about') setImagePreview(settings?.aboutUsImageUrl || null);
-            else setImagePreview(settings?.poweredByLogoUrl || null);
+            else if (imageType === 'poweredBy') setImagePreview(settings?.poweredByLogoUrl || null);
+            else if (imageType === 'developer') setImagePreview(settings?.developerLogoUrl || null);
         } finally {
             setIsSubmitting(false);
         }
@@ -355,37 +373,66 @@ function LandingPageSettingsForm() {
                         </div>
 
                         <div className="space-y-4 p-4 border rounded-lg">
-                          <h3 className="text-lg font-medium">Contact & Social Media</h3>
-                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              <FormField
-                                  control={form.control}
-                                  name="contactPersonName"
-                                  render={({ field }) => (
-                                      <FormItem>
-                                          <FormLabel>Contact Person Name</FormLabel>
-                                          <FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl>
-                                          <FormMessage />
-                                      </FormItem>
-                                  )}
-                              />
-                               <FormField
-                                  control={form.control}
-                                  name="contactPersonNumber"
-                                  render={({ field }) => (
-                                      <FormItem>
-                                          <FormLabel>Contact Person Number</FormLabel>
-                                          <FormControl><Input placeholder="e.g. +1 555-1234" {...field} /></FormControl>
-                                          <FormMessage />
-                                      </FormItem>
-                                  )}
-                              />
-                           </div>
+                            <h3 className="text-lg font-medium">Contact Section</h3>
+                             <div className="space-y-4">
+                                {fields.map((item, index) => (
+                                <div key={item.id} className="p-4 border rounded-md space-y-4 relative">
+                                    <h4 className="font-semibold">Contact Person #{index + 1}</h4>
+                                    <FormField
+                                    control={form.control}
+                                    name={`contactPersons.${index}.name`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Name</FormLabel>
+                                        <FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                    />
+                                    <FormField
+                                    control={form.control}
+                                    name={`contactPersons.${index}.number`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Number</FormLabel>
+                                        <FormControl><Input placeholder="e.g., +1 555-1234" {...field} /></FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                    />
+                                    <FormField
+                                    control={form.control}
+                                    name={`contactPersons.${index}.location`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Location / Branch</FormLabel>
+                                        <FormControl><Input placeholder="e.g., Headquarters" {...field} /></FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                    />
+                                    <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2" onClick={() => remove(index)}>
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                                ))}
+                                <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => append({ name: "", number: "", location: "" })}
+                                >
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Add Contact Person
+                                </Button>
+                            </div>
+                            <Separator className="my-4" />
                            <FormField
                               control={form.control}
                               name="contactEmail"
                               render={({ field }) => (
                                   <FormItem>
-                                      <FormLabel>Contact Email</FormLabel>
+                                      <FormLabel>General Contact Email</FormLabel>
                                       <FormControl><Input placeholder="e.g. contact@yourcompany.com" {...field} /></FormControl>
                                       <FormMessage />
                                   </FormItem>
@@ -459,6 +506,45 @@ function LandingPageSettingsForm() {
                                     <Button type="button" variant="outline" onClick={() => poweredByLogoInputRef.current?.click()} disabled={isSubmitting}>
                                         {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                                         {poweredByLogoPreview ? 'Update Logo' : 'Upload Logo'}
+                                    </Button>
+                                </div>
+                            </div>
+                            <Separator />
+                            <h4 className="text-md font-medium">Developer Credit</h4>
+                            <FormField
+                                control={form.control}
+                                name="developerName"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Developer Name</FormLabel>
+                                        <FormControl><Input placeholder="Developer Name" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="developerLink"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Developer Link</FormLabel>
+                                        <FormControl><Input placeholder="https://developer.com" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <div className="space-y-2">
+                                <FormLabel>Developer Logo</FormLabel>
+                                {developerLogoPreview && (
+                                    <div className="relative w-32 h-16 rounded-md border p-1 bg-muted">
+                                        <Image src={developerLogoPreview} alt="Developer logo preview" fill className="rounded-md object-contain" />
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-4">
+                                    <Input type="file" ref={developerLogoInputRef} onChange={(e) => handleFileSelect(e, 'developer')} className="hidden" accept="image/*" />
+                                    <Button type="button" variant="outline" onClick={() => developerLogoInputRef.current?.click()} disabled={isSubmitting}>
+                                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                        {developerLogoPreview ? 'Update Logo' : 'Upload Logo'}
                                     </Button>
                                 </div>
                             </div>
@@ -781,5 +867,7 @@ export default function SettingsPage() {
         </div>
     )
 }
+
+    
 
     

@@ -417,13 +417,18 @@
           "description": "URL for the 'Powered by' link in the footer.",
           "format": "uri"
         },
-        "contactPersonName": {
-          "type": "string",
-          "description": "Name of the main contact person."
-        },
-        "contactPersonNumber": {
-          "type": "string",
-          "description": "Phone number of the main contact person."
+        "contactPersons": {
+          "type": "array",
+          "description": "A list of contact persons for the company.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "number": { "type": "string" },
+              "location": { "type": "string" }
+            },
+            "required": ["name", "number"]
+          }
         },
         "contactEmail": {
           "type": "string",
@@ -453,6 +458,20 @@
           "type": "string",
           "description": "URL for the LinkedIn page.",
           "format": "uri"
+        },
+        "developerName": {
+            "type": "string",
+            "description": "Name of the developer or development company."
+        },
+        "developerLink": {
+            "type": "string",
+            "description": "Link to the developer's website or portfolio.",
+            "format": "uri"
+        },
+        "developerLogoUrl": {
+            "type": "string",
+            "description": "URL for the developer's logo.",
+            "format": "uri"
         }
       },
       "required": ["id"]
@@ -598,5 +617,7 @@
     "reasoning": "The Firestore structure is designed for an internal CMS where all authenticated users have full access. The concept of roles and admin-specific access is removed to simplify the system. All collections are accessible for read and write by any signed-in user."
   }
 }
+
+    
 
     

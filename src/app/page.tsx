@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Workflow, ShieldCheck, TrendingUp, Facebook, Instagram, Twitter, Linkedin, Phone, Mail, Clock } from 'lucide-react';
+import { ArrowRight, Workflow, ShieldCheck, TrendingUp, Facebook, Instagram, Twitter, Linkedin, Phone, Mail, Clock, MapPin, Code } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
 import { doc, getDoc } from 'firebase/firestore';
@@ -9,7 +9,8 @@ import { LandingPageSettings, CompanyProfile } from '@/lib/types';
 import { initializeFirebase } from '@/firebase/server-init';
 import { LiveRates } from '@/components/live-rates';
 import { cn } from '@/lib/utils';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 
 // This function can now run on the server because it uses a server-side Firebase instance.
 async function getLandingPageSettings() {
@@ -98,10 +99,10 @@ export default async function LandingPage() {
                     fill
                     className="object-cover"
                     priority
-                    unoptimized={true}
+                    unoptimized
                     data-ai-hint="office team background"
                 />
-                 <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+                 <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
                  <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" />
             </div>
             <div className="relative z-10 container px-4 md:px-6">
@@ -125,7 +126,7 @@ export default async function LandingPage() {
 
         {/* Live Rates Section */}
         <LiveRates />
-
+        
         {/* About Section */}
          <section className="w-full py-12 md:py-24 lg:py-32 bg-card/50">
           <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
@@ -147,7 +148,7 @@ export default async function LandingPage() {
             </div>
           </div>
         </section>
-        
+
         {/* Features Section */}
         <section className="w-full py-12 md:py-24 lg:py-32">
           <div className="container px-4 md:px-6">
@@ -187,21 +188,21 @@ export default async function LandingPage() {
                 We're here to help. Reach out to us through any of the channels below.
               </p>
             </div>
-            <div className="mx-auto grid max-w-5xl items-start gap-8 md:grid-cols-2 md:gap-12">
-              <div className="space-y-8">
-                {settings?.contactPersonName && (
-                  <div className="flex items-start gap-4">
+            <div className="mx-auto grid max-w-5xl items-start gap-8 md:grid-cols-2 lg:grid-cols-3 md:gap-12">
+              <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-8">
+                {settings?.contactPersons && settings.contactPersons.map((person, index) => (
+                   <div key={index} className="flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                       <Phone className="h-6 w-6" />
                     </div>
                     <div className="grid gap-1">
-                      <h3 className="text-lg font-bold">Contact Person</h3>
-                      <p className="text-muted-foreground">{settings.contactPersonName}</p>
-                      <p className="text-muted-foreground">{settings.contactPersonNumber}</p>
+                      <h3 className="text-lg font-bold">{person.name}</h3>
+                      <p className="text-muted-foreground">{person.number}</p>
+                      {person.location && <p className="text-sm text-muted-foreground flex items-center gap-1"><MapPin className="h-3 w-3"/> {person.location}</p>}
                     </div>
                   </div>
-                )}
-                {settings?.contactEmail && (
+                ))}
+                 {settings?.contactEmail && (
                   <div className="flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                       <Mail className="h-6 w-6" />
@@ -226,14 +227,14 @@ export default async function LandingPage() {
               </div>
               <div className="space-y-4">
                 <h3 className="text-lg font-bold text-center md:text-left">Follow Us</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   {socialLinks.map((link) => {
                     const Icon = link.icon;
                     return (
-                      <a key={link.name} href={link.url} target="_blank" rel="noopener noreferrer">
-                        <Card className="h-full flex flex-col items-center justify-center p-6 bg-card hover:bg-accent hover:border-primary/50 border border-transparent transition-all hover:-translate-y-1">
-                          <Icon className="h-10 w-10 text-primary mb-2" />
-                          <p className="text-sm font-medium text-foreground">{link.name}</p>
+                      <a key={link.name} href={link.url || '#'} target="_blank" rel="noopener noreferrer">
+                        <Card className="h-full flex items-center p-4 bg-card hover:bg-accent hover:border-primary/50 border border-transparent transition-all hover:-translate-y-1">
+                          <Icon className="h-8 w-8 text-primary" />
+                          <p className="text-sm font-medium text-foreground ml-4">{link.name}</p>
                         </Card>
                       </a>
                     );
@@ -241,6 +242,27 @@ export default async function LandingPage() {
                 </div>
               </div>
             </div>
+             {(settings?.developerName || settings?.developerLink) && (
+              <>
+              <Separator className="my-12" />
+              <a href={settings.developerLink || '#'} target="_blank" rel="noopener noreferrer" className="block w-full max-w-5xl mx-auto group">
+                <Card className="bg-gradient-to-br from-card to-secondary/50 hover:to-secondary transition-all">
+                  <CardContent className="p-6 flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+                    {settings.developerLogoUrl && (
+                      <div className="relative h-16 w-16 shrink-0 rounded-full overflow-hidden border-2 border-primary/50">
+                        <Image src={settings.developerLogoUrl} alt="Developer Logo" fill className="object-cover" />
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-lg">{settings.developerName || 'Website Developed By'}</h4>
+                      <p className="text-sm text-muted-foreground group-hover:text-primary transition-colors">Click to see more work</p>
+                    </div>
+                    <Code className="h-8 w-8 text-muted-foreground group-hover:text-primary transition-colors" />
+                  </CardContent>
+                </Card>
+              </a>
+              </>
+            )}
           </div>
         </section>
 
@@ -269,3 +291,6 @@ export default async function LandingPage() {
     </div>
   );
 }
+
+
+    
