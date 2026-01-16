@@ -23,6 +23,7 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { IconPicker } from "@/components/icon-picker";
 
 
 // Schemas for individual forms
@@ -30,7 +31,7 @@ const companyProfileSchema = z.object({ name: z.string().min(1, "Company name is
 const updatePinSchema = z.object({ currentPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), newPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), confirmPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/) }).refine((data) => data.newPin === data.confirmPin, { message: "New PINs do not match.", path: ["confirmPin"] });
 const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDescription: z.string().optional(), heroButtonText: z.string().optional(), heroButtonLink: z.string().optional(), heroImageUrl: z.string().optional() });
 const aboutUsSettingsSchema = z.object({ aboutUsTagline: z.string().optional(), aboutUsHeading: z.string().optional(), aboutUsDescription: z.string().optional(), aboutUsImageUrl: z.string().optional() });
-const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.string().min(1, "Title is required."), description: z.string().min(1, "Description is required."), icon: z.string().min(1, "Icon name is required.") })).optional() });
+const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.string().min(1, "Title is required."), description: z.string().min(1, "Description is required."), icon: z.string().optional() })).optional() });
 const testimonialsSettingsSchema = z.object({ testimonials: z.array(z.object({ id: z.string(), quote: z.string().min(1, "Quote is required."), author: z.string().min(1, "Author is required."), authorTitle: z.string().optional(), avatarUrl: z.string().optional() })).optional() });
 const contactSettingsSchema = z.object({ contactPersons: z.array(z.object({ id: z.string(), name: z.string().min(1, "Name is required"), number: z.string().min(1, "Number is required"), location: z.string().optional() })).optional(), contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), businessHours: z.string().optional(), facebookUrl: z.string().url().optional().or(z.literal('')), instagramUrl: z.string().url().optional().or(z.literal('')), twitterUrl: z.string().url().optional().or(z.literal('')), linkedinUrl: z.string().url().optional().or(z.literal('')) });
 const footerSettingsSchema = z.object({ copyrightText: z.string().optional(), poweredByText: z.string().optional(), poweredByLogoUrl: z.string().optional(), poweredByLink: z.string().optional(), developerName: z.string().optional(), developerLink: z.string().url().optional().or(z.literal('')), developerLogoUrl: z.string().optional(), developerEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), developerPhone: z.string().optional() });
@@ -267,10 +268,16 @@ function FeaturesSettingsForm() {
                                     control={form.control}
                                     name={`features.${index}.icon`}
                                     render={({ field }) => (<FormItem>
-                                        <FormLabel>Icon Name</FormLabel>
-                                        <FormControl><Input {...field} placeholder="e.g. ShieldCheck" /></FormControl>
+                                        <FormLabel>Icon</FormLabel>
+                                        <FormControl>
+                                            <IconPicker
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                defaultValue="ShieldCheck"
+                                            />
+                                        </FormControl>
                                         <FormDescription>
-                                            Enter any valid icon name from the <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer" className="underline text-primary">Lucide icon library</a>.
+                                            Select an icon for your feature.
                                         </FormDescription>
                                         <FormMessage />
                                     </FormItem>)}
@@ -281,7 +288,7 @@ function FeaturesSettingsForm() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => append({ title: '', description: '', icon: '' })}
+                            onClick={() => append({ title: '', description: '', icon: 'ShieldCheck' })}
                         >
                             <PlusCircle className="mr-2" />
                             Add Feature
