@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -55,10 +54,10 @@ export function AppHeader() {
                 <nav className="grid gap-6 text-lg font-medium">
                     <Link
                         href="/dashboard"
-                        className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:text-base"
+                        className="group flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:text-base"
                     >
                          {companyProfile?.logoUrl ? (
-                            <div className="relative h-10 w-10 rounded-full overflow-hidden">
+                            <div className="relative h-12 w-12 rounded-full overflow-hidden">
                                 <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                             </div>
                         ) : null}

@@ -19,13 +19,13 @@ export function AppSidebar() {
         <nav className="flex flex-col items-center gap-4 px-2 sm:py-5">
              <Link
                 href="/dashboard"
-                className="group flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
+                className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:text-base"
                 >
                 {isLoading ? (
-                <Skeleton className="h-8 w-8 rounded-full" />
+                <Skeleton className="h-10 w-10 rounded-full" />
                 ) : (
                 companyProfile?.logoUrl && (
-                    <div className="relative h-8 w-8 rounded-full overflow-hidden">
+                    <div className="relative h-10 w-10 rounded-full overflow-hidden">
                     <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                     </div>
                 )

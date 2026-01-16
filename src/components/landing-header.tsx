@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -35,20 +34,20 @@ export function LandingHeader() {
   return (
     <header className={cn(
         "sticky top-0 z-50 px-4 lg:px-6 h-16 flex items-center transition-all duration-300",
-        isScrolled ? 'bg-background/50 backdrop-blur-lg border-b border-white/10' : 'bg-transparent'
+        isScrolled ? 'bg-background/80 backdrop-blur-lg border-b' : 'bg-transparent'
     )}>
       <Link href="#" className="flex items-center justify-center gap-2" prefetch={false}>
         {isLoading ? (
-            <Skeleton className="h-8 w-8 rounded-full" />
+            <Skeleton className="h-10 w-10 rounded-full" />
         ) : companyProfile?.logoUrl ? (
-          <div className="relative h-8 w-8">
+          <div className="relative h-10 w-10">
             <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
           </div>
         ) : (
           <MountainIcon className="h-6 w-6" />
         )}
-        <span className="font-semibold text-foreground">
-            {isLoading ? <Skeleton className="h-5 w-24" /> : (companyProfile?.name || 'Adroit Admin')}
+        <span className="text-lg font-semibold text-foreground">
+            {isLoading ? <Skeleton className="h-6 w-28" /> : (companyProfile?.name || 'Adroit Admin')}
         </span>
       </Link>
       <nav className="ml-auto flex gap-4 sm:gap-6">
