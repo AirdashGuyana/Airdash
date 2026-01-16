@@ -33,18 +33,18 @@ export function LandingHeader() {
 
   return (
     <header className={cn(
-        "sticky top-0 z-50 px-4 lg:px-6 h-16 flex items-center transition-all duration-300",
-        isScrolled ? 'bg-background/80 backdrop-blur-lg border-b' : 'bg-transparent'
+        "sticky top-0 z-50 px-4 lg:px-6 h-16 flex items-center transition-all duration-300 border-b border-transparent",
+        isScrolled ? 'bg-background/80 backdrop-blur-lg border-border' : 'bg-transparent'
     )}>
       <Link href="#" className="flex items-center justify-center gap-2" prefetch={false}>
         {isLoading ? (
-            <Skeleton className="h-10 w-10 rounded-full" />
+            <Skeleton className="h-12 w-12 rounded-full" />
         ) : companyProfile?.logoUrl ? (
-          <div className="relative h-10 w-10">
+          <div className="relative h-12 w-12">
             <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover rounded-full" />
           </div>
         ) : (
-          <MountainIcon className="h-6 w-6" />
+          <MountainIcon className="h-8 w-8" />
         )}
         <span className="text-lg font-semibold text-foreground">
             {isLoading ? <Skeleton className="h-6 w-28" /> : (companyProfile?.name || 'Adroit Admin')}
