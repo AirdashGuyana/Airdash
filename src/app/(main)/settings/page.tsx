@@ -1,9 +1,10 @@
 
 
+
 'use client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { Loader2, Save, Upload, PlusCircle, Trash2 } from "lucide-react";
+import { Loader2, Save, Upload, PlusCircle, Trash2, User as UserIcon } from "lucide-react";
 import { z } from "zod";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const updatePinSchema = z.object({
     currentPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/),
@@ -50,6 +52,13 @@ const landingPageSettingsSchema = z.object({
   features: z.array(z.object({
     title: z.string().optional(),
     description: z.string().optional(),
+  })).optional(),
+  testimonials: z.array(z.object({
+    id: z.string(),
+    quote: z.string().min(1, "Quote is required."),
+    author: z.string().min(1, "Author is required."),
+    authorTitle: z.string().optional(),
+    avatarUrl: z.string().optional(),
   })).optional(),
   copyrightText: z.string().optional(),
   poweredByText: z.string().optional(),
@@ -85,6 +94,7 @@ const defaultLandingPageSettings: z.infer<typeof landingPageSettingsSchema> = {
     aboutUsDescription: "",
     aboutUsImageUrl: "",
     features: [ { title: "", description: ""}, { title: "", description: ""}, { title: "", description: ""},],
+    testimonials: [],
     copyrightText: "",
     poweredByText: "",
     poweredByLogoUrl: "",
@@ -116,34 +126,51 @@ function LandingPageSettingsForm() {
     const [aboutUsImagePreview, setAboutUsImagePreview] = useState<string | null>(null);
     const [poweredByLogoPreview, setPoweredByLogoPreview] = useState<string | null>(null);
     const [developerLogoPreview, setDeveloperLogoPreview] = useState<string | null>(null);
+    const [testimonialAvatarPreviews, setTestimonialAvatarPreviews] = useState<Record<string, string | null>>({});
 
     const heroFileInputRef = useRef<HTMLInputElement>(null);
     const aboutUsFileInputRef = useRef<HTMLInputElement>(null);
     const poweredByLogoInputRef = useRef<HTMLInputElement>(null);
     const developerLogoInputRef = useRef<HTMLInputElement>(null);
+    const testimonialAvatarInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
     const form = useForm<z.infer<typeof landingPageSettingsSchema>>({
         resolver: zodResolver(landingPageSettingsSchema),
         defaultValues: defaultLandingPageSettings,
     });
 
-    const { fields, append, remove } = useFieldArray({
+    const { fields: contactPersonFields, append: appendContact, remove: removeContact } = useFieldArray({
         control: form.control,
         name: "contactPersons",
     });
 
+    const { fields: testimonialFields, append: appendTestimonial, remove: removeTestimonial } = useFieldArray({
+        control: form.control,
+        name: "testimonials",
+    });
+
     useEffect(() => {
         if (settings) {
-            form.reset({ ...defaultLandingPageSettings, ...settings });
+            const initialData = { ...defaultLandingPageSettings, ...settings };
+            form.reset(initialData);
 
             if (settings.heroImageUrl) setHeroImagePreview(settings.heroImageUrl);
             if (settings.aboutUsImageUrl) setAboutUsImagePreview(settings.aboutUsImageUrl);
             if (settings.poweredByLogoUrl) setPoweredByLogoPreview(settings.poweredByLogoUrl);
             if (settings.developerLogoUrl) setDeveloperLogoPreview(settings.developerLogoUrl);
+            if (settings.testimonials) {
+                const previews: Record<string, string | null> = {};
+                settings.testimonials.forEach(t => {
+                    if (t.avatarUrl) {
+                        previews[t.id] = t.avatarUrl;
+                    }
+                });
+                setTestimonialAvatarPreviews(previews);
+            }
         }
     }, [settings, form]);
     
-    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, imageType: 'hero' | 'about' | 'poweredBy' | 'developer') => {
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, imageType: 'hero' | 'about' | 'poweredBy' | 'developer' | 'testimonial', testimonialId?: string) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
@@ -154,32 +181,26 @@ function LandingPageSettingsForm() {
             else if (imageType === 'about') setAboutUsImagePreview(result);
             else if (imageType === 'poweredBy') setPoweredByLogoPreview(result);
             else if (imageType === 'developer') setDeveloperLogoPreview(result);
+            else if (imageType === 'testimonial' && testimonialId) {
+                setTestimonialAvatarPreviews(prev => ({ ...prev, [testimonialId]: result }));
+            }
         };
         reader.readAsDataURL(file);
 
-        handleUpload(file, imageType);
+        handleUpload(file, imageType, testimonialId);
     };
 
-    const handleUpload = async (file: File, imageType: 'hero' | 'about' | 'poweredBy' | 'developer') => {
+    const handleUpload = async (file: File, imageType: 'hero' | 'about' | 'poweredBy' | 'developer' | 'testimonial', testimonialId?: string) => {
         setIsSubmitting(true);
         let endpoint = '/api/upload-id';
-        let fieldToSet: keyof LandingPageSettings | 'developerLogoUrl' | 'developerEmail' | 'developerPhone' = 'heroImageUrl';
-        let setImagePreview: React.Dispatch<React.SetStateAction<string | null>> = setHeroImagePreview;
-
-        if (imageType === 'hero') {
-            endpoint = '/api/upload-banner';
-            fieldToSet = 'heroImageUrl';
-            setImagePreview = setHeroImagePreview;
-        } else if (imageType === 'about') {
-            endpoint = '/api/upload-id';
-            fieldToSet = 'aboutUsImageUrl';
-            setImagePreview = setAboutUsImagePreview;
-        } else if (imageType === 'poweredBy' || imageType === 'developer') {
-            endpoint = '/api/upload-logo';
-            fieldToSet = imageType === 'poweredBy' ? 'poweredByLogoUrl' : 'developerLogoUrl';
-            setImagePreview = imageType === 'poweredBy' ? setPoweredByLogoPreview : setDeveloperLogoPreview;
+        
+        switch (imageType) {
+            case 'hero': endpoint = '/api/upload-banner'; break;
+            case 'about': endpoint = '/api/upload-id'; break;
+            case 'poweredBy':
+            case 'developer': endpoint = '/api/upload-logo'; break;
+            case 'testimonial': endpoint = '/api/upload-avatar'; break;
         }
-
 
         try {
             const formData = new FormData();
@@ -187,15 +208,26 @@ function LandingPageSettingsForm() {
             const response = await fetch(endpoint, { method: 'POST', body: formData });
             if (!response.ok) throw new Error('Failed to upload image.');
             const { publicUrl } = await response.json();
-            form.setValue(fieldToSet as keyof LandingPageSettings, publicUrl);
-            setImagePreview(publicUrl);
+            
+            if (imageType === 'hero') { form.setValue('heroImageUrl', publicUrl); setHeroImagePreview(publicUrl); }
+            else if (imageType === 'about') { form.setValue('aboutUsImageUrl', publicUrl); setAboutUsImagePreview(publicUrl); }
+            else if (imageType === 'poweredBy') { form.setValue('poweredByLogoUrl', publicUrl); setPoweredByLogoPreview(publicUrl); }
+            else if (imageType === 'developer') { form.setValue('developerLogoUrl', publicUrl); setDeveloperLogoPreview(publicUrl); }
+            else if (imageType === 'testimonial' && testimonialId) {
+                const testimonialIndex = form.getValues('testimonials')?.findIndex(t => t.id === testimonialId);
+                if (testimonialIndex !== undefined && testimonialIndex > -1) {
+                    form.setValue(`testimonials.${testimonialIndex}.avatarUrl`, publicUrl);
+                }
+                 setTestimonialAvatarPreviews(prev => ({ ...prev, [testimonialId]: publicUrl }));
+            }
+
             toast({ title: 'Success', description: `Image uploaded successfully.` });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-             if (imageType === 'hero') setImagePreview(settings?.heroImageUrl || null);
-            else if (imageType === 'about') setImagePreview(settings?.aboutUsImageUrl || null);
-            else if (imageType === 'poweredBy') setImagePreview(settings?.poweredByLogoUrl || null);
-            else if (imageType === 'developer') setImagePreview(settings?.developerLogoUrl || null);
+             if (imageType === 'hero') setHeroImagePreview(settings?.heroImageUrl || null);
+            else if (imageType === 'about') setAboutUsImagePreview(settings?.aboutUsImageUrl || null);
+            else if (imageType === 'poweredBy') setPoweredByLogoPreview(settings?.poweredByLogoUrl || null);
+            else if (imageType === 'developer') setDeveloperLogoPreview(settings?.developerLogoUrl || null);
         } finally {
             setIsSubmitting(false);
         }
@@ -393,11 +425,54 @@ function LandingPageSettingsForm() {
                                 ))}
                             </div>
                         </div>
+                        
+                         <div className="space-y-4 p-4 border rounded-lg">
+                            <h3 className="text-lg font-medium">Testimonials Section</h3>
+                            <div className="space-y-4">
+                                {testimonialFields.map((item, index) => (
+                                <div key={item.id} className="p-4 border rounded-md space-y-4 relative">
+                                    <h4 className="font-semibold">Testimonial #{index + 1}</h4>
+                                    <div className="flex items-start gap-4">
+                                        <div className="space-y-2">
+                                            <FormLabel>Avatar</FormLabel>
+                                            <Avatar className="h-24 w-24">
+                                                <AvatarImage src={testimonialAvatarPreviews[item.id] || item.avatarUrl} alt={item.author} />
+                                                <AvatarFallback><UserIcon /></AvatarFallback>
+                                            </Avatar>
+                                            <Input type="file" ref={(el) => testimonialAvatarInputRefs.current[item.id] = el} onChange={(e) => handleFileSelect(e, 'testimonial', item.id)} className="hidden" accept="image/*" />
+                                            <Button type="button" variant="outline" size="sm" onClick={() => testimonialAvatarInputRefs.current[item.id]?.click()} disabled={isSubmitting}>
+                                               <Upload className="mr-2 h-4 w-4" /> Upload
+                                            </Button>
+                                        </div>
+                                        <div className="flex-1 space-y-4">
+                                            <FormField control={form.control} name={`testimonials.${index}.quote`} render={({ field }) => (
+                                                <FormItem><FormLabel>Quote</FormLabel><FormControl><Textarea placeholder="This service is amazing..." {...field} /></FormControl><FormMessage /></FormItem>
+                                            )}/>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                 <FormField control={form.control} name={`testimonials.${index}.author`} render={({ field }) => (
+                                                    <FormItem><FormLabel>Author</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                                                )}/>
+                                                 <FormField control={form.control} name={`testimonials.${index}.authorTitle`} render={({ field }) => (
+                                                    <FormItem><FormLabel>Author's Title</FormLabel><FormControl><Input placeholder="CEO, Example Inc." {...field} /></FormControl><FormMessage /></FormItem>
+                                                )}/>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2" onClick={() => removeTestimonial(index)}>
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                                ))}
+                                <Button type="button" variant="outline" size="sm" onClick={() => appendTestimonial({ id: crypto.randomUUID(), quote: "", author: "", authorTitle: "", avatarUrl: "" })}>
+                                <PlusCircle className="mr-2 h-4 w-4" /> Add Testimonial
+                                </Button>
+                            </div>
+                        </div>
 
                         <div className="space-y-4 p-4 border rounded-lg">
                             <h3 className="text-lg font-medium">Contact Section</h3>
                              <div className="space-y-4">
-                                {fields.map((item, index) => (
+                                {contactPersonFields.map((item, index) => (
                                 <div key={item.id} className="p-4 border rounded-md space-y-4 relative">
                                     <h4 className="font-semibold">Contact Person #{index + 1}</h4>
                                     <FormField
@@ -433,7 +508,7 @@ function LandingPageSettingsForm() {
                                         </FormItem>
                                     )}
                                     />
-                                    <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2" onClick={() => remove(index)}>
+                                    <Button type="button" variant="destructive" size="icon" className="absolute top-2 right-2" onClick={() => removeContact(index)}>
                                         <Trash2 className="h-4 w-4" />
                                     </Button>
                                 </div>
@@ -442,7 +517,7 @@ function LandingPageSettingsForm() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={() => append({ id: crypto.randomUUID(), name: "", number: "", location: "" })}
+                                onClick={() => appendContact({ id: crypto.randomUUID(), name: "", number: "", location: "" })}
                                 >
                                 <PlusCircle className="mr-2 h-4 w-4" />
                                 Add Contact Person

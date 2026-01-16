@@ -399,6 +399,21 @@
                 "required": ["title", "description"]
             }
         },
+        "testimonials": {
+          "type": "array",
+          "description": "A list of customer testimonials.",
+          "items": {
+              "type": "object",
+              "properties": {
+                  "id": { "type": "string" },
+                  "quote": { "type": "string" },
+                  "author": { "type": "string" },
+                  "authorTitle": { "type": "string" },
+                  "avatarUrl": { "type": "string", "format": "uri" }
+              },
+              "required": ["id", "quote", "author"]
+          }
+        },
         "copyrightText": {
           "type": "string",
           "description": "The copyright text displayed in the footer."

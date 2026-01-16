@@ -1,7 +1,8 @@
 
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Workflow, ShieldCheck, TrendingUp, Facebook, Instagram, Twitter, Linkedin, Phone, Mail, Clock, MapPin, Code } from 'lucide-react';
+import { ArrowRight, Workflow, ShieldCheck, TrendingUp, Facebook, Instagram, Twitter, Linkedin, Phone, Mail, Clock, MapPin, Code, MessageSquareQuote, User as UserIcon } from 'lucide-react';
 import Image from 'next/image';
 import { LandingHeader } from '@/components/landing-header';
 import { doc, getDoc } from 'firebase/firestore';
@@ -9,8 +10,11 @@ import { LandingPageSettings, CompanyProfile } from '@/lib/types';
 import { initializeFirebase } from '@/firebase/server-init';
 import { LiveRates } from '@/components/live-rates';
 import { cn } from '@/lib/utils';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
 
 // This function can now run on the server because it uses a server-side Firebase instance.
 async function getLandingPageSettings() {
@@ -178,6 +182,49 @@ export default async function LandingPage() {
           </div>
         </section>
 
+         {/* Testimonials Section */}
+        {settings?.testimonials && settings.testimonials.length > 0 && (
+          <section className="w-full py-12 md:py-24 lg:py-32 bg-card/50">
+            <div className="container px-4 md:px-6">
+              <div className="flex flex-col items-center justify-center space-y-4 text-center mb-12">
+                <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">Testimonials</div>
+                <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">What Our Clients Say</h2>
+                <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
+                  Hear from businesses who have transformed their operations with our platform.
+                </p>
+              </div>
+              <Carousel className="w-full max-w-4xl mx-auto" opts={{ loop: true }}>
+                <CarouselContent>
+                  {settings.testimonials.map((testimonial) => (
+                    <CarouselItem key={testimonial.id}>
+                      <Card className="border-none bg-transparent shadow-none">
+                        <CardContent className="p-6 md:p-8 flex flex-col items-center text-center">
+                          <MessageSquareQuote className="w-10 h-10 text-primary mb-4" />
+                          <p className="text-lg md:text-xl font-medium text-foreground max-w-2xl">
+                            "{testimonial.quote}"
+                          </p>
+                          <div className="mt-6 flex items-center gap-4">
+                            <Avatar className="h-14 w-14">
+                              <AvatarImage src={testimonial.avatarUrl} alt={testimonial.author} />
+                              <AvatarFallback><UserIcon /></AvatarFallback>
+                            </Avatar>
+                            <div className="text-left">
+                              <p className="font-semibold text-foreground">{testimonial.author}</p>
+                              {testimonial.authorTitle && <p className="text-muted-foreground text-sm">{testimonial.authorTitle}</p>}
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </CarouselItem>
+                  ))}
+                </CarouselContent>
+                <CarouselPrevious className="left-[-50px] hidden sm:flex" />
+                <CarouselNext className="right-[-50px] hidden sm:flex" />
+              </Carousel>
+            </div>
+          </section>
+        )}
+
         {/* Contact Us Section */}
         <section id="contact" className="w-full py-12 md:py-24 lg:py-32">
           <div className="container px-4 md:px-6">
@@ -190,8 +237,8 @@ export default async function LandingPage() {
             </div>
             <div className="mx-auto grid max-w-5xl items-start gap-8 md:grid-cols-2 lg:grid-cols-3 md:gap-12">
               <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-8">
-                {settings?.contactPersons && settings.contactPersons.map((person, index) => (
-                   <div key={person.id || index} className="flex items-start gap-4">
+                {settings?.contactPersons && settings.contactPersons.map((person) => (
+                   <div key={person.id} className="flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                       <Phone className="h-6 w-6" />
                     </div>

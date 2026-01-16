@@ -1,5 +1,6 @@
 
 
+
 export interface CustomerDocument {
   id: string;
   name: string;
@@ -100,6 +101,14 @@ export interface ContactPerson {
   location?: string;
 }
 
+export interface Testimonial {
+  id: string;
+  quote: string;
+  author: string;
+  authorTitle?: string;
+  avatarUrl?: string;
+}
+
 export interface LandingPageSettings {
   id: string;
   heroHeading?: string;
@@ -112,6 +121,7 @@ export interface LandingPageSettings {
   aboutUsDescription?: string;
   aboutUsImageUrl?: string;
   features?: FeatureSetting[];
+  testimonials?: Testimonial[];
   copyrightText?: string;
   poweredByText?: string;
   poweredByLogoUrl?: string;
