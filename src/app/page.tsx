@@ -124,6 +124,28 @@ export default async function LandingPage() {
 
         {/* Live Rates Section */}
         <LiveRates />
+
+        {/* About Section */}
+         <section className="w-full py-12 md:py-24 lg:py-32 bg-card/50">
+          <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
+            <div className="space-y-4">
+              <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">{aboutUsTagline}</div>
+              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">{aboutUsHeading}</h2>
+              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
+                {aboutUsDescription}
+              </p>
+            </div>
+             <div className="relative aspect-square w-full max-w-md mx-auto">
+              <Image
+                src={aboutUsImageUrl}
+                alt="About Us"
+                fill
+                className="rounded-xl object-cover shadow-2xl"
+                data-ai-hint="teamwork collaboration"
+              />
+            </div>
+          </div>
+        </section>
         
         {/* Features Section */}
         <section className="w-full py-12 md:py-24 lg:py-32">
@@ -150,28 +172,6 @@ export default async function LandingPage() {
                   </div>
                 )
               })}
-            </div>
-          </div>
-        </section>
-        
-        {/* About Section */}
-         <section className="w-full py-12 md:py-24 lg:py-32 bg-card/50">
-          <div className="container grid items-center gap-10 px-4 md:px-6 lg:grid-cols-2 lg:gap-16">
-            <div className="space-y-4">
-              <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">{aboutUsTagline}</div>
-              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">{aboutUsHeading}</h2>
-              <p className="max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
-                {aboutUsDescription}
-              </p>
-            </div>
-             <div className="relative aspect-square w-full max-w-md mx-auto">
-              <Image
-                src={aboutUsImageUrl}
-                alt="About Us"
-                fill
-                className="rounded-xl object-cover shadow-2xl"
-                data-ai-hint="teamwork collaboration"
-              />
             </div>
           </div>
         </section>
@@ -268,5 +268,3 @@ export default async function LandingPage() {
     </div>
   );
 }
-
-    
