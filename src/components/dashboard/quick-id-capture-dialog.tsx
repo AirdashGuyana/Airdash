@@ -10,7 +10,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Customer } from '@/lib/types';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -28,7 +27,11 @@ import Image from 'next/image';
 // Step definition for the dialog flow
 type CaptureStep = 'capture_front' | 'confirm_front' | 'capture_back' | 'confirm_back' | 'assign_customer';
 
-export function QuickIdCaptureDialog() {
+interface QuickIdCaptureDialogProps {
+  children: React.ReactNode;
+}
+
+export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [step, setStep] = useState<CaptureStep>('capture_front');
     const [frontImage, setFrontImage] = useState<string | null>(null);
@@ -278,22 +281,27 @@ export function QuickIdCaptureDialog() {
                         className="mt-1"
                     />
                      <ScrollArea className="h-48 border rounded-md">
-                         {areCustomersLoading ? (
-                             <div className="flex items-center justify-center h-full text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading...</div>
-                         ) : (
-                            <div className="p-1">
-                            {filteredCustomers.map(c => (
-                                <button
-                                    key={c.id}
-                                    onClick={() => setSelectedCustomer(c)}
-                                    className={`w-full text-left p-2 rounded-md ${selectedCustomer?.id === c.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
-                                >
-                                    <p className="font-medium">{c.name}</p>
-                                    <p className="text-xs text-muted-foreground">{c.idNumber}</p>
-                                </button>
-                            ))}
-                            </div>
-                         )}
+                         <div className="p-1" onClick={(e) => e.stopPropagation()}>
+                             {areCustomersLoading ? (
+                                 <div className="flex items-center justify-center h-full text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading...</div>
+                             ) : (
+                                <>
+                                {filteredCustomers.map(c => (
+                                    <button
+                                        key={c.id}
+                                        onClick={() => setSelectedCustomer(c)}
+                                        className={`w-full text-left p-2 rounded-md ${selectedCustomer?.id === c.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                                    >
+                                        <p className="font-medium">{c.name}</p>
+                                        <p className="text-xs text-muted-foreground">{c.idNumber}</p>
+                                    </button>
+                                ))}
+                                {filteredCustomers.length === 0 && (
+                                    <p className="text-center text-sm text-muted-foreground p-4">No customers found.</p>
+                                )}
+                                </>
+                             )}
+                         </div>
                     </ScrollArea>
                     {selectedCustomer && (
                         <Alert>
@@ -333,10 +341,7 @@ export function QuickIdCaptureDialog() {
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <Camera className="mr-2 h-4 w-4"/>
-                    <span>Quick ID Capture</span>
-                </DropdownMenuItem>
+                {children}
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>

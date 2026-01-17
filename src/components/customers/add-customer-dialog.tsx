@@ -329,16 +329,18 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   )
 }
 
-export function AddCustomerDialog() {
+export function AddCustomerDialog({ children }: { children?: React.ReactNode }) {
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   return (
     <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
       <DialogTrigger asChild>
-        <Button className="w-full md:w-auto">
-          <Plus className="mr-2 h-4 w-4" />
-          Add Customer
-        </Button>
+        {children || (
+            <Button className="w-full md:w-auto">
+                <Plus className="mr-2 h-4 w-4" />
+                Add Customer
+            </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-w-2xl w-full">
         <DialogHeader>
