@@ -243,9 +243,17 @@ export function QuickIdCaptureDialog() {
         if (step === 'assign_customer') {
             return (
                 <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                        {frontImage && <Image src={frontImage} alt="Front of ID" width={200} height={112} className="rounded-md border object-cover" />}
-                        {backImage && <Image src={backImage} alt="Back of ID" width={200} height={112} className="rounded-md border object-cover" />}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                       {frontImage && (
+                            <div className="relative aspect-video w-full">
+                                <Image src={frontImage} alt="Front of ID" fill className="rounded-md border object-cover" />
+                            </div>
+                        )}
+                        {backImage && (
+                            <div className="relative aspect-video w-full">
+                                <Image src={backImage} alt="Back of ID" fill className="rounded-md border object-cover" />
+                            </div>
+                        )}
                     </div>
                     <Input
                         placeholder="Search for customer by name or ID..."
@@ -253,7 +261,7 @@ export function QuickIdCaptureDialog() {
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="mt-1"
                     />
-                    <ScrollArea className="h-48 border rounded-md">
+                    <div className="h-48 border rounded-md overflow-y-auto">
                          {areCustomersLoading ? (
                              <div className="flex items-center justify-center h-full text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading...</div>
                          ) : (
@@ -270,7 +278,7 @@ export function QuickIdCaptureDialog() {
                             ))}
                             </div>
                          )}
-                    </ScrollArea>
+                    </div>
                     {selectedCustomer && (
                         <Alert>
                             <User className="h-4 w-4" />
