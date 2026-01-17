@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -16,7 +17,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, doc, updateDoc } from 'firebase/firestore';
-import { Loader2, Camera, RefreshCcw, Check, AlertTriangle, User } from 'lucide-react';
+import { Loader2, Camera, RefreshCcw, Check, AlertTriangle, User, CircleUserRound } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { Input } from '../ui/input';
@@ -226,7 +227,22 @@ export function QuickIdCaptureDialog() {
                     {hasCameraPermission === false && (
                         <Alert variant="destructive" className="max-w-sm"><AlertTriangle className="h-4 w-4" /><AlertTitle>Camera Access Required</AlertTitle></Alert>
                     )}
-                    {hasCameraPermission && <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />}
+                    {hasCameraPermission && (
+                        <>
+                            <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
+                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                <div className="w-[85%] h-[85%] border-4 border-dashed border-white/70 rounded-lg shadow-2xl relative">
+                                   <div className="absolute -top-3 -left-3 h-12 w-12 border-t-8 border-l-8 border-white rounded-tl-lg"></div>
+                                   <div className="absolute -top-3 -right-3 h-12 w-12 border-t-8 border-r-8 border-white rounded-tr-lg"></div>
+                                   <div className="absolute -bottom-3 -left-3 h-12 w-12 border-b-8 border-l-8 border-white rounded-bl-lg"></div>
+                                   <div className="absolute -bottom-3 -right-3 h-12 w-12 border-b-8 border-r-8 border-white rounded-br-lg"></div>
+                                   <div className="absolute top-4 left-4 h-10 w-16 bg-black/30 flex items-center justify-center rounded-md">
+                                        <CircleUserRound className="h-8 w-8 text-white/50" />
+                                   </div>
+                                </div>
+                             </div>
+                        </>
+                    )}
                     <canvas ref={canvasRef} className="hidden" />
                 </div>
             )
@@ -261,7 +277,7 @@ export function QuickIdCaptureDialog() {
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="mt-1"
                     />
-                    <div className="h-48 border rounded-md overflow-y-auto">
+                     <ScrollArea className="h-48 border rounded-md">
                          {areCustomersLoading ? (
                              <div className="flex items-center justify-center h-full text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading...</div>
                          ) : (
@@ -278,7 +294,7 @@ export function QuickIdCaptureDialog() {
                             ))}
                             </div>
                          )}
-                    </div>
+                    </ScrollArea>
                     {selectedCustomer && (
                         <Alert>
                             <User className="h-4 w-4" />
