@@ -102,7 +102,7 @@ export default async function LandingPage() {
             </div>
             <div className="relative z-10 container px-4 md:px-6">
                 <div className="flex flex-col items-center space-y-6">
-                    <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none text-white drop-shadow-2xl">
+                    <h1 className="shine-effect text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none">
                         {heroHeading}
                     </h1>
                     <p className="max-w-[700px] text-lg text-gray-200 md:text-xl drop-shadow-lg">
