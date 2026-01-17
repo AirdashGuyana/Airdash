@@ -15,6 +15,7 @@ import { Camera, RefreshCcw, Loader2, AlertTriangle, CircleUserRound, Check } fr
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import { cn } from '@/lib/utils';
 
 interface IdCaptureDialogProps {
   onCaptureComplete: (images: { front: string, back: string }) => void;
@@ -166,7 +167,7 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
           </DialogDescription>
         </DialogHeader>
         
-        <div className="relative w-full aspect-[16/9] overflow-hidden rounded-lg bg-black flex items-center justify-center">
+        <div className={cn("relative w-full overflow-hidden rounded-lg bg-black flex items-center justify-center", !capturedImage && "aspect-[16/9]")}>
           {!capturedImage ? (
             <>
               {hasCameraPermission === null && (
@@ -202,7 +203,7 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
                )}
             </>
           ) : (
-             <img src={capturedImage} alt="Captured ID" className="w-full h-full object-contain" />
+             <img src={capturedImage} alt="Captured ID" className="w-full h-auto max-h-[60vh] object-contain" />
           )}
           <canvas ref={canvasRef} className="hidden" />
         </div>

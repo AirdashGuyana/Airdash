@@ -22,6 +22,7 @@ import { logActivity } from '@/lib/activity-log';
 import { Input } from '../ui/input';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import Image from 'next/image';
+import { cn } from '@/lib/utils';
 
 // Step definition for the dialog flow
 type CaptureStep = 'capture_front' | 'confirm_front' | 'capture_back' | 'confirm_back' | 'assign_customer';
@@ -290,8 +291,8 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
         
         if (step === 'confirm_front' || step === 'confirm_back') {
             return (
-                 <div className="relative w-full aspect-[16/9] overflow-hidden rounded-lg bg-black flex items-center justify-center">
-                    {displayedImage && <img src={displayedImage} alt="Captured ID" className="w-full h-full object-contain" />}
+                 <div className="relative w-full rounded-lg bg-black flex items-center justify-center">
+                    {displayedImage && <img src={displayedImage} alt="Captured ID" className="w-full h-auto max-h-[40vh] object-contain" />}
                  </div>
             )
         }

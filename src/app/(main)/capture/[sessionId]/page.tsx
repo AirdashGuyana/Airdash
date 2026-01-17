@@ -11,6 +11,7 @@ import { Loader2, Camera, RefreshCcw, Check, AlertTriangle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { cn } from '@/lib/utils';
 
 export default function CapturePage() {
     const { sessionId } = useParams();
@@ -210,7 +211,7 @@ export default function CapturePage() {
                     Please align the {activeCapture} of the ID card within the frame.
                 </p>
 
-                <div className="relative w-full aspect-[16/9] overflow-hidden rounded-lg bg-black flex items-center justify-center">
+                <div className={cn("relative w-full overflow-hidden rounded-lg bg-black flex items-center justify-center", !displayedImage && "aspect-[16/9]")}>
                     {!displayedImage ? (
                          <>
                             {hasCameraPermission === null && (
@@ -246,7 +247,7 @@ export default function CapturePage() {
                             )}
                         </>
                     ) : (
-                         <img src={displayedImage} alt={`Captured ID ${activeCapture}`} className="w-full h-full object-contain" />
+                         <img src={displayedImage} alt={`Captured ID ${activeCapture}`} className="w-full h-auto max-h-[70vh] object-contain" />
                     )}
                     <canvas ref={canvasRef} className="hidden" />
                 </div>
