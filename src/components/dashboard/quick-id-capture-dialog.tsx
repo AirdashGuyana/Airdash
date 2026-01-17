@@ -16,7 +16,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, doc, updateDoc } from 'firebase/firestore';
-import { Loader2, Camera, RefreshCcw, Check, AlertTriangle, User, CircleUserRound } from 'lucide-react';
+import { Loader2, Camera, RefreshCcw, Check, AlertTriangle, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { Input } from '../ui/input';
@@ -73,7 +73,11 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
 
             try {
                 stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: 'environment' }
+                    video: { 
+                        facingMode: 'environment',
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    }
                 });
                 setHasCameraPermission(true);
                 if (videoRef.current) {
@@ -277,9 +281,6 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
                                    <div className="absolute -top-3 -right-3 h-12 w-12 border-t-8 border-r-8 border-white rounded-tr-lg"></div>
                                    <div className="absolute -bottom-3 -left-3 h-12 w-12 border-b-8 border-l-8 border-white rounded-bl-lg"></div>
                                    <div className="absolute -bottom-3 -right-3 h-12 w-12 border-b-8 border-r-8 border-white rounded-br-lg"></div>
-                                   <div className="absolute top-4 left-4 h-10 w-16 bg-black/30 flex items-center justify-center rounded-md">
-                                        <CircleUserRound className="h-8 w-8 text-white/50" />
-                                   </div>
                                 </div>
                              </div>
                         </>
@@ -328,7 +329,7 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
                                     <button
                                         key={c.id}
                                         onClick={() => setSelectedCustomer(c)}
-                                        className={`w-full text-left p-2 rounded-md ${selectedCustomer?.id === c.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                                        className={cn('w-full text-left p-2 rounded-md', selectedCustomer?.id === c.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}
                                     >
                                         <p className="font-medium">{c.name}</p>
                                         <p className="text-xs text-muted-foreground">{c.idNumber}</p>

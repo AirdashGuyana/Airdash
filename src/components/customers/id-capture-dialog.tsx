@@ -11,7 +11,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Camera, RefreshCcw, Loader2, AlertTriangle, CircleUserRound, Check } from 'lucide-react';
+import { Camera, RefreshCcw, Loader2, AlertTriangle, Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
@@ -52,7 +52,11 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
 
         try {
             stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { facingMode: 'environment' }
+                video: { 
+                    facingMode: 'environment',
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 }
+                }
             });
             setHasCameraPermission(true);
             if (videoRef.current) {
@@ -194,9 +198,6 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
                            <div className="absolute -top-3 -right-3 h-12 w-12 border-t-8 border-r-8 border-white rounded-tr-lg"></div>
                            <div className="absolute -bottom-3 -left-3 h-12 w-12 border-b-8 border-l-8 border-white rounded-bl-lg"></div>
                            <div className="absolute -bottom-3 -right-3 h-12 w-12 border-b-8 border-r-8 border-white rounded-br-lg"></div>
-                           <div className="absolute top-4 left-4 h-10 w-16 bg-black/30 flex items-center justify-center rounded-md">
-                                <CircleUserRound className="h-8 w-8 text-white/50" />
-                           </div>
                         </div>
                      </div>
                   </>
