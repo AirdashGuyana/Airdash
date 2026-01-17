@@ -46,10 +46,12 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
 
   // Manage camera stream
   useEffect(() => {
+    if (!isOpen || capturedImage) {
+      return;
+    }
+      
     let stream: MediaStream | null = null;
     const getCameraPermission = async () => {
-        if (!isOpen || capturedImage) return;
-
         try {
             stream = await navigator.mediaDevices.getUserMedia({ 
                 video: { 
@@ -172,41 +174,47 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
         </DialogHeader>
         
         <div className={cn("relative w-full overflow-hidden rounded-lg bg-black flex items-center justify-center", !capturedImage && "aspect-[16/9]")}>
-          {!capturedImage ? (
-            <>
-              {hasCameraPermission === null && (
-                 <div className="text-center text-muted-foreground space-y-2">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto" />
-                    <p>Requesting camera access...</p>
-                 </div>
-              )}
-               {hasCameraPermission === false && (
-                    <Alert variant="destructive" className="max-w-sm">
-                        <AlertTriangle className="h-4 w-4" />
-                        <AlertTitle>Camera Access Required</AlertTitle>
-                        <AlertDescription>
-                            Please allow camera access in your browser settings. You may need to refresh the page.
-                        </AlertDescription>
-                    </Alert>
-                )}
-               {hasCameraPermission && (
-                  <>
-                     <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
-                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <div className="w-[85%] h-[85%] border-4 border-dashed border-white/70 rounded-lg shadow-2xl relative">
-                           <div className="absolute -top-3 -left-3 h-12 w-12 border-t-8 border-l-8 border-white rounded-tl-lg"></div>
-                           <div className="absolute -top-3 -right-3 h-12 w-12 border-t-8 border-r-8 border-white rounded-tr-lg"></div>
-                           <div className="absolute -bottom-3 -left-3 h-12 w-12 border-b-8 border-l-8 border-white rounded-bl-lg"></div>
-                           <div className="absolute -bottom-3 -right-3 h-12 w-12 border-b-8 border-r-8 border-white rounded-br-lg"></div>
+            <canvas ref={canvasRef} className="hidden" />
+
+            {capturedImage ? (
+                <img src={capturedImage} alt="Captured ID" className="w-full h-auto object-contain" />
+            ) : (
+                <>
+                    {/* Video is always rendered, but hidden until permission is granted */}
+                    <video ref={videoRef} className={cn("w-full h-full object-cover", !hasCameraPermission && "invisible")} autoPlay playsInline muted />
+
+                    {/* Loading and Error states as overlays */}
+                    {hasCameraPermission === null && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white">
+                            <Loader2 className="h-8 w-8 animate-spin" />
+                            <p className="mt-2">Requesting camera...</p>
                         </div>
-                     </div>
-                  </>
-               )}
-            </>
-          ) : (
-             <img src={capturedImage} alt="Captured ID" className="w-full h-auto object-contain" />
-          )}
-          <canvas ref={canvasRef} className="hidden" />
+                    )}
+                    {hasCameraPermission === false && (
+                        <div className="absolute inset-0 flex items-center justify-center p-4">
+                            <Alert variant="destructive">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>Camera Access Required</AlertTitle>
+                                <AlertDescription>
+                                    Please allow camera access in your browser settings. You may need to refresh the page.
+                                </AlertDescription>
+                            </Alert>
+                        </div>
+                    )}
+                    
+                    {/* The capture guide overlay, shown only when camera is active */}
+                    {hasCameraPermission && (
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <div className="w-[85%] h-[85%] border-4 border-dashed border-white/70 rounded-lg shadow-2xl relative">
+                                <div className="absolute -top-3 -left-3 h-12 w-12 border-t-8 border-l-8 border-white rounded-tl-lg"></div>
+                                <div className="absolute -top-3 -right-3 h-12 w-12 border-t-8 border-r-8 border-white rounded-tr-lg"></div>
+                                <div className="absolute -bottom-3 -left-3 h-12 w-12 border-b-8 border-l-8 border-white rounded-bl-lg"></div>
+                                <div className="absolute -bottom-3 -right-3 h-12 w-12 border-b-8 border-r-8 border-white rounded-br-lg"></div>
+                            </div>
+                        </div>
+                    )}
+                </>
+            )}
         </div>
         
         <DialogFooter>
