@@ -16,7 +16,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, doc, updateDoc } from 'firebase/firestore';
-import { Loader2, Camera, RefreshCcw, Check, AlertTriangle, User } from 'lucide-react';
+import { Loader2, Camera, RefreshCcw, Check, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { Input } from '../ui/input';
@@ -344,7 +344,6 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
                     </div>
                     {selectedCustomer && (
                         <Alert>
-                            <User className="h-4 w-4" />
                             <AlertTitle>Selected Customer</AlertTitle>
                             <AlertDescription>
                                 Images will be assigned to <strong>{selectedCustomer.name}</strong>.
