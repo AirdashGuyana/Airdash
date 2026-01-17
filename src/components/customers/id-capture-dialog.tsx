@@ -203,7 +203,7 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
                )}
             </>
           ) : (
-             <img src={capturedImage} alt="Captured ID" className="w-full h-auto max-h-[60vh] object-contain" />
+             <img src={capturedImage} alt="Captured ID" className="w-full h-auto object-contain" />
           )}
           <canvas ref={canvasRef} className="hidden" />
         </div>

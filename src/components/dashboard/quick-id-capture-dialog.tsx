@@ -292,7 +292,7 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
         if (step === 'confirm_front' || step === 'confirm_back') {
             return (
                  <div className="relative w-full rounded-lg bg-black flex items-center justify-center">
-                    {displayedImage && <img src={displayedImage} alt="Captured ID" className="w-full h-auto max-h-[40vh] object-contain" />}
+                    {displayedImage && <img src={displayedImage} alt="Captured ID" className="w-full h-auto object-contain" />}
                  </div>
             )
         }

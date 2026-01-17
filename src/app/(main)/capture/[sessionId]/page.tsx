@@ -247,7 +247,7 @@ export default function CapturePage() {
                             )}
                         </>
                     ) : (
-                         <img src={displayedImage} alt={`Captured ID ${activeCapture}`} className="w-full h-auto max-h-[70vh] object-contain" />
+                         <img src={displayedImage} alt={`Captured ID ${activeCapture}`} className="w-full h-auto object-contain" />
                     )}
                     <canvas ref={canvasRef} className="hidden" />
                 </div>
