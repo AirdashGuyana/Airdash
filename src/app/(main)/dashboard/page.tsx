@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -7,7 +6,7 @@ import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt } from 'lucide-react';
+import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt, MoreVertical } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
 import { format, parse, startOfMonth, getMonth, getYear } from 'date-fns';
@@ -18,9 +17,14 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
 } from '@/components/ui/chart';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { QuickIdCaptureDialog } from '@/components/dashboard/quick-id-capture-dialog';
 
 const SALES_THRESHOLD = 2000000;
 
@@ -152,7 +156,21 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Dashboard</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Dashboard</h1>
+           <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="lg">
+                        Quick Actions
+                        <MoreVertical className="ml-2 h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Menu</DropdownMenuLabel>
+                    <QuickIdCaptureDialog />
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
              <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -281,9 +299,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
-
-    
-
-    

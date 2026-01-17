@@ -1,0 +1,330 @@
+'use client';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
+import { Customer } from '@/lib/types';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, doc, updateDoc } from 'firebase/firestore';
+import { Loader2, Camera, RefreshCcw, Check, AlertTriangle, User } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
+import { Input } from '../ui/input';
+import { ScrollArea } from '../ui/scroll-area';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import Image from 'next/image';
+
+// Step definition for the dialog flow
+type CaptureStep = 'capture_front' | 'confirm_front' | 'capture_back' | 'confirm_back' | 'assign_customer';
+
+export function QuickIdCaptureDialog() {
+    const [isOpen, setIsOpen] = useState(false);
+    const [step, setStep] = useState<CaptureStep>('capture_front');
+    const [frontImage, setFrontImage] = useState<string | null>(null);
+    const [backImage, setBackImage] = useState<string | null>(null);
+
+    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    
+    const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [isProcessing, setIsProcessing] = useState(false);
+
+    const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
+
+    // Reset state when dialog opens or closes
+    useEffect(() => {
+        if (!isOpen) {
+            setStep('capture_front');
+            setFrontImage(null);
+            setBackImage(null);
+            setSelectedCustomer(null);
+            setSearchTerm('');
+            setIsProcessing(false);
+            setHasCameraPermission(null);
+        }
+    }, [isOpen]);
+    
+    // Camera permission and stream management
+    useEffect(() => {
+        let stream: MediaStream | null = null;
+
+        const needsCamera = isOpen && (step === 'capture_front' || step === 'capture_back');
+
+        const getCameraPermission = async () => {
+            if (!needsCamera) return;
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment' }
+                });
+                setHasCameraPermission(true);
+                if (videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                }
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                setHasCameraPermission(false);
+            }
+        };
+
+        getCameraPermission();
+
+        return () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+             if (videoRef.current) {
+                videoRef.current.srcObject = null;
+            }
+        };
+    }, [isOpen, step]);
+    
+    // Customer search logic
+    const customersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'customers') : null, [firestore]);
+    const { data: allCustomers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
+
+    const filteredCustomers = useMemo(() => {
+        if (!allCustomers) return [];
+        if (!searchTerm) return allCustomers;
+        return allCustomers.filter(c => 
+            c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (c.idNumber && c.idNumber.toLowerCase().includes(searchTerm.toLowerCase()))
+        );
+    }, [allCustomers, searchTerm]);
+
+    // Capture logic
+    const handleCapture = () => {
+        if (videoRef.current && canvasRef.current) {
+            const video = videoRef.current;
+            const canvas = canvasRef.current;
+            const context = canvas.getContext('2d');
+
+            if (context) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/jpeg');
+
+                if (step === 'capture_front') {
+                    setFrontImage(dataUrl);
+                    setStep('confirm_front');
+                } else if (step === 'capture_back') {
+                    setBackImage(dataUrl);
+                    setStep('confirm_back');
+                }
+            }
+        }
+    };
+    
+    // Flow control logic
+    const handleRetake = () => {
+        if (step === 'confirm_front') {
+            setFrontImage(null);
+            setStep('capture_front');
+        } else if (step === 'confirm_back') {
+            setBackImage(null);
+            setStep('capture_back');
+        }
+    }
+
+    const handleConfirm = () => {
+        if (step === 'confirm_front') {
+            setStep('capture_back');
+        } else if (step === 'confirm_back') {
+            setStep('assign_customer');
+        }
+    }
+
+    // Final save logic
+    const handleSave = async () => {
+        if (!firestore || !user || !selectedCustomer || !frontImage || !backImage) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Missing required information.' });
+            return;
+        }
+
+        setIsProcessing(true);
+
+        const uploadImage = async (dataUrl: string, side: 'front' | 'back') => {
+            const blob = await(await fetch(dataUrl)).blob();
+            const formData = new FormData();
+            formData.append('file', blob, 'captured-id.jpg');
+
+            const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
+            if (!response.ok) {
+                throw new Error(`Failed to upload ${side} image.`);
+            }
+            const { publicUrl } = await response.json();
+            return publicUrl;
+        };
+
+        try {
+            const [frontUrl, backUrl] = await Promise.all([
+                uploadImage(frontImage, 'front'),
+                uploadImage(backImage, 'back')
+            ]);
+            
+            const customerRef = doc(firestore, 'customers', selectedCustomer.id);
+            await updateDoc(customerRef, {
+                idImageUrlFront: frontUrl,
+                idImageUrlBack: backUrl,
+            });
+
+            logActivity({
+              firestore,
+              user,
+              action: 'update',
+              entityType: 'Customer',
+              entityId: selectedCustomer.id,
+              details: `Updated ID images for ${selectedCustomer.name} via Quick Capture.`
+            });
+
+            toast({ title: 'Success', description: `ID images for ${selectedCustomer.name} have been updated.` });
+            setIsOpen(false);
+
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Save Failed', description: (error as Error).message });
+            setIsProcessing(false);
+        }
+    }
+
+    const getTitle = () => {
+        switch(step) {
+            case 'capture_front':
+            case 'confirm_front':
+                return 'Step 1: Capture ID Front';
+            case 'capture_back':
+            case 'confirm_back':
+                return 'Step 2: Capture ID Back';
+            case 'assign_customer':
+                return 'Step 3: Assign to Customer';
+            default:
+                return 'Quick ID Capture';
+        }
+    }
+    
+    const displayedImage = step === 'confirm_front' ? frontImage : (step === 'confirm_back' ? backImage : null);
+
+    const renderContent = () => {
+        if (step === 'capture_front' || step === 'capture_back') {
+            return (
+                <div className="relative w-full aspect-[16/9] overflow-hidden rounded-lg bg-black flex items-center justify-center">
+                    {hasCameraPermission === null && <Loader2 className="h-8 w-8 animate-spin text-white" />}
+                    {hasCameraPermission === false && (
+                        <Alert variant="destructive" className="max-w-sm"><AlertTriangle className="h-4 w-4" /><AlertTitle>Camera Access Required</AlertTitle></Alert>
+                    )}
+                    {hasCameraPermission && <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />}
+                    <canvas ref={canvasRef} className="hidden" />
+                </div>
+            )
+        }
+        
+        if (step === 'confirm_front' || step === 'confirm_back') {
+            return (
+                 <div className="relative w-full aspect-[16/9] overflow-hidden rounded-lg bg-black flex items-center justify-center">
+                    {displayedImage && <img src={displayedImage} alt="Captured ID" className="w-full h-full object-contain" />}
+                 </div>
+            )
+        }
+
+        if (step === 'assign_customer') {
+            return (
+                <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                        {frontImage && <Image src={frontImage} alt="Front of ID" width={200} height={112} className="rounded-md border object-cover" />}
+                        {backImage && <Image src={backImage} alt="Back of ID" width={200} height={112} className="rounded-md border object-cover" />}
+                    </div>
+                    <Input
+                        placeholder="Search for customer by name or ID..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="mt-1"
+                    />
+                    <ScrollArea className="h-48 border rounded-md">
+                         {areCustomersLoading ? (
+                             <div className="flex items-center justify-center h-full text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading...</div>
+                         ) : (
+                            <div className="p-1">
+                            {filteredCustomers.map(c => (
+                                <button
+                                    key={c.id}
+                                    onClick={() => setSelectedCustomer(c)}
+                                    className={`w-full text-left p-2 rounded-md ${selectedCustomer?.id === c.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                                >
+                                    <p className="font-medium">{c.name}</p>
+                                    <p className="text-xs text-muted-foreground">{c.idNumber}</p>
+                                </button>
+                            ))}
+                            </div>
+                         )}
+                    </ScrollArea>
+                    {selectedCustomer && (
+                        <Alert>
+                            <User className="h-4 w-4" />
+                            <AlertTitle>Selected Customer</AlertTitle>
+                            <AlertDescription>
+                                Images will be assigned to <strong>{selectedCustomer.name}</strong>.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </div>
+            )
+        }
+    }
+    
+    const renderFooter = () => {
+        if (step === 'capture_front' || step === 'capture_back') {
+            return <Button onClick={handleCapture} disabled={!hasCameraPermission || isProcessing} className="w-full"><Camera className="mr-2 h-4 w-4"/>Capture</Button>
+        }
+        if (step === 'confirm_front' || step === 'confirm_back') {
+            return (
+                <div className="w-full flex justify-between">
+                    <Button variant="outline" onClick={handleRetake} disabled={isProcessing}><RefreshCcw className="mr-2 h-4 w-4"/>Retake</Button>
+                    <Button onClick={handleConfirm} disabled={isProcessing}><Check className="mr-2 h-4 w-4"/>Confirm</Button>
+                </div>
+            )
+        }
+        if (step === 'assign_customer') {
+            return <Button onClick={handleSave} disabled={!selectedCustomer || isProcessing} className="w-full">
+                {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
+                Save to {selectedCustomer?.name.split(' ')[0] || 'Customer'}
+            </Button>
+        }
+    }
+
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <Camera className="mr-2 h-4 w-4"/>
+                    <span>Quick ID Capture</span>
+                </DropdownMenuItem>
+            </DialogTrigger>
+            <DialogContent className="max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>{getTitle()}</DialogTitle>
+                </DialogHeader>
+                <div className="py-4">
+                    {renderContent()}
+                </div>
+                <DialogFooter>
+                    {renderFooter()}
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
