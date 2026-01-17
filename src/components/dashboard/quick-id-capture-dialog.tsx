@@ -279,8 +279,8 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="mt-1"
                     />
-                     <div className="h-48 border rounded-md overflow-y-auto">
-                         <div className="p-1">
+                     <div className="border rounded-md">
+                         <div className="p-1 max-h-48 overflow-y-auto">
                              {areCustomersLoading ? (
                                  <div className="flex items-center justify-center h-full text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading...</div>
                              ) : (
@@ -342,14 +342,14 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
             <DialogTrigger asChild>
                 {children}
             </DialogTrigger>
-            <DialogContent className="max-w-xl">
+            <DialogContent className="max-w-xl w-full flex flex-col max-h-[90dvh]">
                 <DialogHeader>
                     <DialogTitle>{getTitle()}</DialogTitle>
                 </DialogHeader>
-                <div className="py-4">
+                <div className="py-4 flex-1 min-h-0 overflow-y-auto">
                     {renderContent()}
                 </div>
-                <DialogFooter>
+                <DialogFooter className="mt-auto flex-shrink-0 border-t pt-4">
                     {renderFooter()}
                 </DialogFooter>
             </DialogContent>
