@@ -87,11 +87,49 @@ export default function CapturePage() {
             const video = videoRef.current;
             const canvas = canvasRef.current;
             const context = canvas.getContext('2d');
-
+            
             if (context) {
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                 // Native resolution of the video stream
+                const videoWidth = video.videoWidth;
+                const videoHeight = video.videoHeight;
+
+                // Displayed size of the video element
+                const clientWidth = video.clientWidth;
+                const clientHeight = video.clientHeight;
+
+                // Calculate the mapping from client pixels to video pixels
+                const scaleX = videoWidth / clientWidth;
+                const scaleY = videoHeight / clientHeight;
+
+                // The overlay is 85% of the video's client dimensions and centered
+                const overlayClientWidth = clientWidth * 0.85;
+                const overlayClientHeight = clientHeight * 0.85;
+                const overlayClientX = (clientWidth - overlayClientWidth) / 2;
+                const overlayClientY = (clientHeight - overlayClientHeight) / 2;
+
+                // Map the overlay dimensions from client space to video space
+                const sx = overlayClientX * scaleX;
+                const sy = overlayClientY * scaleY;
+                const sWidth = overlayClientWidth * scaleX;
+                const sHeight = overlayClientHeight * scaleY;
+
+                // Set canvas size to the size of the captured region for high quality
+                canvas.width = sWidth;
+                canvas.height = sHeight;
+
+                // Draw the cropped portion of the video onto the canvas
+                context.drawImage(
+                    video, // source
+                    sx,    // source x
+                    sy,    // source y
+                    sWidth, // source width
+                    sHeight, // source height
+                    0,     // destination x
+                    0,     // destination y
+                    sWidth, // destination width
+                    sHeight // destination height
+                );
+                
                 const dataUrl = canvas.toDataURL('image/jpeg');
 
                 if (activeCapture === 'front') {
@@ -190,7 +228,22 @@ export default function CapturePage() {
                                     </AlertDescription>
                                 </Alert>
                             )}
-                            {hasCameraPermission && <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />}
+                            {hasCameraPermission && (
+                                <>
+                                    <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
+                                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                        <div className="w-[85%] h-[85%] border-4 border-dashed border-white/70 rounded-lg shadow-2xl relative">
+                                        <div className="absolute -top-3 -left-3 h-12 w-12 border-t-8 border-l-8 border-white rounded-tl-lg"></div>
+                                        <div className="absolute -top-3 -right-3 h-12 w-12 border-t-8 border-r-8 border-white rounded-tr-lg"></div>
+                                        <div className="absolute -bottom-3 -left-3 h-12 w-12 border-b-8 border-l-8 border-white rounded-bl-lg"></div>
+                                        <div className="absolute -bottom-3 -right-3 h-12 w-12 border-b-8 border-r-8 border-white rounded-br-lg"></div>
+                                        <div className="absolute top-4 left-4 h-10 w-16 bg-black/30 flex items-center justify-center rounded-md">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8 text-white/50"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                        </div>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
                         </>
                     ) : (
                          <img src={displayedImage} alt={`Captured ID ${activeCapture}`} className="w-full h-full object-contain" />

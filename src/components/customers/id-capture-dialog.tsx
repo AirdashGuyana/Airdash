@@ -82,17 +82,55 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      const context = canvas.getContext('2d');
-      
-      if (context) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg');
-        setCapturedImage(dataUrl);
-      }
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        const context = canvas.getContext('2d');
+        
+        if (context) {
+            // Native resolution of the video stream
+            const videoWidth = video.videoWidth;
+            const videoHeight = video.videoHeight;
+
+            // Displayed size of the video element
+            const clientWidth = video.clientWidth;
+            const clientHeight = video.clientHeight;
+
+            // Calculate the mapping from client pixels to video pixels
+            const scaleX = videoWidth / clientWidth;
+            const scaleY = videoHeight / clientHeight;
+
+            // The overlay is 85% of the video's client dimensions and centered
+            const overlayClientWidth = clientWidth * 0.85;
+            const overlayClientHeight = clientHeight * 0.85;
+            const overlayClientX = (clientWidth - overlayClientWidth) / 2;
+            const overlayClientY = (clientHeight - overlayClientHeight) / 2;
+
+            // Map the overlay dimensions from client space to video space
+            const sx = overlayClientX * scaleX;
+            const sy = overlayClientY * scaleY;
+            const sWidth = overlayClientWidth * scaleX;
+            const sHeight = overlayClientHeight * scaleY;
+
+            // Set canvas size to the size of the captured region for high quality
+            canvas.width = sWidth;
+            canvas.height = sHeight;
+
+            // Draw the cropped portion of the video onto the canvas
+            context.drawImage(
+                video, // source
+                sx,    // source x
+                sy,    // source y
+                sWidth, // source width
+                sHeight, // source height
+                0,     // destination x
+                0,     // destination y
+                sWidth, // destination width
+                sHeight // destination height
+            );
+            
+            const dataUrl = canvas.toDataURL('image/jpeg');
+            setCapturedImage(dataUrl);
+        }
     }
   };
 
