@@ -20,7 +20,6 @@ import { Loader2, Camera, RefreshCcw, Check, AlertTriangle, User, CircleUserRoun
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { Input } from '../ui/input';
-import { ScrollArea } from '../ui/scroll-area';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import Image from 'next/image';
 
@@ -280,8 +279,8 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="mt-1"
                     />
-                     <ScrollArea className="h-48 border rounded-md">
-                         <div className="p-1" onClick={(e) => e.stopPropagation()}>
+                     <div className="h-48 border rounded-md overflow-y-auto">
+                         <div className="p-1">
                              {areCustomersLoading ? (
                                  <div className="flex items-center justify-center h-full text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading...</div>
                              ) : (
@@ -302,7 +301,7 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
                                 </>
                              )}
                          </div>
-                    </ScrollArea>
+                    </div>
                     {selectedCustomer && (
                         <Alert>
                             <User className="h-4 w-4" />
