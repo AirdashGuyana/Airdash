@@ -196,8 +196,7 @@ export default function TransactionsPage() {
   const [isAddingSd, setIsAddingSd] = useState(false);
   
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
-  const [isUploadingIdFront, setIsUploadingIdFront] = useState(false);
-  const [isUploadingIdBack, setIsUploadingIdBack] = useState(false);
+  const [isUploadingId, setIsUploadingId] = useState(false);
 
   const [capturedReceiptImage, setCapturedReceiptImage] = useState<string | null>(null);
   const [capturedIdImageFront, setCapturedIdImageFront] = useState<string | null>(null);
@@ -206,9 +205,6 @@ export default function TransactionsPage() {
   const [transactionSearchTerm, setTransactionSearchTerm] = useState('');
   
   const receiptFileInputRef = useRef<HTMLInputElement>(null);
-  const idFrontFileInputRef = useRef<HTMLInputElement>(null);
-  const idBackFileInputRef = useRef<HTMLInputElement>(null);
-
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || isUserLoading) return null;
@@ -331,82 +327,71 @@ export default function TransactionsPage() {
     }
   }, [totalValue, form]);
   
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, uploadType: 'receipt' | 'id-front' | 'id-back') => {
+  const handleReceiptFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result as string;
-      if (uploadType === 'receipt') setCapturedReceiptImage(result);
-      else if (uploadType === 'id-front') setCapturedIdImageFront(result);
-      else setCapturedIdImageBack(result);
-    };
-    reader.readAsDataURL(file);
-
-    handleUpload(file, uploadType);
+    handleReceiptUpload(file);
   };
-
-  const handleUpload = async (file: File | string, uploadType: 'receipt' | 'id-front' | 'id-back') => {
-      let setUploading: (isUploading: boolean) => void;
-      let apiUrl: string;
-      let fieldToSet: 'receiptUrl' | 'idImageUrlFront' | 'idImageUrlBack';
-      let setImagePreview: (url: string | null) => void;
-
-      switch(uploadType) {
-        case 'receipt':
-            setUploading = setIsUploadingReceipt;
-            apiUrl = '/api/upload-receipt';
-            fieldToSet = 'receiptUrl';
-            setImagePreview = setCapturedReceiptImage;
-            break;
-        case 'id-front':
-             setUploading = setIsUploadingIdFront;
-             apiUrl = '/api/upload-id';
-             fieldToSet = 'idImageUrlFront';
-             setImagePreview = setCapturedIdImageFront;
-             break;
-        case 'id-back':
-             setUploading = setIsUploadingIdBack;
-             apiUrl = '/api/upload-id';
-             fieldToSet = 'idImageUrlBack';
-             setImagePreview = setCapturedIdImageBack;
-             break;
-      }
-      
-      setUploading(true);
+  
+  const handleReceiptUpload = async (file: File) => {
+      setIsUploadingReceipt(true);
       try {
           const formData = new FormData();
-           if (typeof file === 'string') {
-              const blob = await (await fetch(file)).blob();
-              formData.append('file', blob, `captured-image.jpg`);
-          } else {
-              formData.append('file', file);
-          }
+          formData.append('file', file);
 
-          const response = await fetch(apiUrl, { method: 'POST', body: formData });
+          const response = await fetch('/api/upload-receipt', { method: 'POST', body: formData });
           if (!response.ok) throw new Error('Failed to upload.');
           const { publicUrl } = await response.json();
           
-          form.setValue(fieldToSet, publicUrl);
-          setImagePreview(publicUrl);
+          form.setValue('receiptUrl', publicUrl);
+          setCapturedReceiptImage(publicUrl);
 
-          // If it's an existing customer, update their profile directly
-          if (existingCustomer && (uploadType === 'id-front' || uploadType === 'id-back')) {
-              const customerRef = doc(firestore, 'customers', existingCustomer.id);
-              await updateDoc(customerRef, { [fieldToSet]: publicUrl });
-              // Update local state to reflect the change immediately
-              setExistingCustomer(prev => prev ? { ...prev, [fieldToSet]: publicUrl } : null);
-          }
-
-          toast({ title: 'Success', description: `${uploadType} uploaded.` });
+          toast({ title: 'Success', description: `Receipt uploaded.` });
       } catch (error) {
           toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-          setImagePreview(null);
+          setCapturedReceiptImage(null);
       } finally {
-          setUploading(false);
+          setIsUploadingReceipt(false);
       }
   };
+    
+    const handleIdCaptureComplete = async (images: { front: string, back: string }) => {
+        setIsUploadingId(true);
+        const uploadImage = async (dataUrl: string) => {
+            const blob = await(await fetch(dataUrl)).blob();
+            const formData = new FormData();
+            formData.append('file', blob, 'captured-id.jpg');
+            const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
+            if (!response.ok) throw new Error('Failed to upload ID image.');
+            const { publicUrl } = await response.json();
+            return publicUrl;
+        };
+
+        try {
+            const [frontUrl, backUrl] = await Promise.all([
+                uploadImage(images.front),
+                uploadImage(images.back)
+            ]);
+            
+            form.setValue('idImageUrlFront', frontUrl);
+            setCapturedIdImageFront(frontUrl);
+            form.setValue('idImageUrlBack', backUrl);
+            setCapturedIdImageBack(backUrl);
+
+            if (existingCustomer && firestore) {
+                const customerRef = doc(firestore, 'customers', existingCustomer.id);
+                await updateDoc(customerRef, { idImageUrlFront: frontUrl, idImageUrlBack: backUrl });
+                setExistingCustomer(prev => prev ? { ...prev, idImageUrlFront: frontUrl, idImageUrlBack: backUrl } : null);
+            }
+
+            toast({ title: 'Upload Complete', description: 'Both ID images have been captured and uploaded.' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
+        } finally {
+            setIsUploadingId(false);
+        }
+    };
     
     const handleAddNewSdNumber = async () => {
         if (!newSdNumber.trim() || !existingCustomer || !firestore) return;
@@ -605,7 +590,7 @@ export default function TransactionsPage() {
   };
   
   const isLoading = isUserLoading || areCustomersLoading;
-  const isUploading = isUploadingReceipt || isUploadingIdFront || isUploadingIdBack;
+  const isUploading = isUploadingReceipt || isUploadingId;
   const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameInput) || isUploading;
   const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
 
@@ -827,44 +812,41 @@ export default function TransactionsPage() {
                                       />
                                     )
                                   )}
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                      {(isNewCustomer || (existingCustomer && !existingCustomer.idImageUrlFront)) && (
-                                        <div>
-                                            <FormLabel>Attach ID Image (Front)</FormLabel>
-                                            {capturedIdImageFront && (
-                                                <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
-                                                    <Image src={capturedIdImageFront} alt="ID front preview" fill className="object-cover" />
+                                  
+                                    <div>
+                                        <FormLabel>ID Images</FormLabel>
+                                        <div className="grid grid-cols-2 gap-4 mt-2">
+                                            <div className="space-y-2">
+                                                <p className="text-xs font-medium text-muted-foreground">Front</p>
+                                                <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
+                                                    {capturedIdImageFront ? (
+                                                        <Image src={capturedIdImageFront} alt="ID front preview" fill className="rounded-md object-cover" />
+                                                    ) : (
+                                                        <span className="text-sm text-muted-foreground">No Image</span>
+                                                    )}
                                                 </div>
-                                            )}
-                                            <div className="flex items-center gap-2 mt-2">
-                                                <Input type="file" ref={idFrontFileInputRef} onChange={(e) => handleFileSelect(e, 'id-front')} className="hidden" accept="image/png, image/jpeg" />
-                                                <Button type="button" variant="outline" size="sm" onClick={() => idFrontFileInputRef.current?.click()} disabled={isUploadingIdFront}>
-                                                    {isUploadingIdFront ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
-                                                    {capturedIdImageFront ? 'Change' : 'Upload'}
-                                                </Button>
-                                                <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'id-front')} isUploading={isUploadingIdFront} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <p className="text-xs font-medium text-muted-foreground">Back</p>
+                                                <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
+                                                    {capturedIdImageBack ? (
+                                                        <Image src={capturedIdImageBack} alt="ID back preview" fill className="rounded-md object-cover" />
+                                                    ) : (
+                                                        <span className="text-sm text-muted-foreground">No Image</span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
-                                      )}
-                                      {(isNewCustomer || (existingCustomer && !existingCustomer.idImageUrlBack)) && (
-                                        <div>
-                                            <FormLabel>Attach ID Image (Back)</FormLabel>
-                                            {capturedIdImageBack && (
-                                                <div className="relative w-40 aspect-[16/9] rounded-md overflow-hidden border mt-2">
-                                                    <Image src={capturedIdImageBack} alt="ID back preview" fill className="object-cover" />
-                                                </div>
-                                            )}
-                                            <div className="flex items-center gap-2 mt-2">
-                                                <Input type="file" ref={idBackFileInputRef} onChange={(e) => handleFileSelect(e, 'id-back')} className="hidden" accept="image/png, image/jpeg" />
-                                                <Button type="button" variant="outline" size="sm" onClick={() => idBackFileInputRef.current?.click()} disabled={isUploadingIdBack}>
-                                                    {isUploadingIdBack ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
-                                                    {capturedIdImageBack ? 'Change' : 'Upload'}
-                                                </Button>
-                                                <IdCaptureDialog onImageCapture={(dataUrl) => handleUpload(dataUrl, 'id-back')} isUploading={isUploadingIdBack} />
-                                            </div>
-                                        </div>
-                                      )}
-                                  </div>
+                                        <IdCaptureDialog
+                                            onCaptureComplete={handleIdCaptureComplete}
+                                            isUploading={isUploadingId}
+                                        >
+                                            <Button type="button" variant="outline" className="w-full mt-2" disabled={isUploadingId}>
+                                                {isUploadingId ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                                                Capture / Update ID Images
+                                            </Button>
+                                        </IdCaptureDialog>
+                                    </div>
                               </div>
                           </AccordionContent>
                       </AccordionItem>
@@ -1010,7 +992,7 @@ export default function TransactionsPage() {
                       <Input
                           type="file"
                           ref={receiptFileInputRef}
-                          onChange={(e) => handleFileSelect(e, 'receipt')}
+                          onChange={handleReceiptFileSelect}
                           className="hidden"
                           accept="image/png, image/jpeg"
                       />
@@ -1123,3 +1105,5 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
+    
