@@ -46,7 +46,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
     };
     
     return (
-         <Card className="print-receipt-card shadow-lg print:shadow-none print:border print:border-gray-300 print:rounded-none break-inside-avoid">
+         <Card className="print-receipt-card shadow-lg print:shadow-none print:border print:rounded-none break-inside-avoid">
             <CardHeader className="p-4 print:p-2">
                 <div className="flex justify-between items-start">
                     <div className="flex items-center gap-3">
@@ -103,7 +103,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                         <div className="py-1.5 px-2 flex justify-between bg-muted font-semibold text-foreground">
+                         <div className="py-1.5 px-2 flex justify-between bg-primary/10 font-semibold text-primary">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -228,9 +228,25 @@ export default function PrintReceiptPage() {
         <style jsx global>{`
             @media print {
                 body {
+                    background-color: #ffffff !important;
                     -webkit-print-color-adjust: exact !important;
                     print-color-adjust: exact !important;
-                    background-color: #ffffff !important;
+                }
+                .dark {
+                    --background: 0 0% 100%;
+                    --foreground: 240 10% 3.9%;
+                    --card: 0 0% 100%;
+                    --card-foreground: 240 10% 3.9%;
+                    --popover: 0 0% 100%;
+                    --popover-foreground: 240 10% 3.9%;
+                    --secondary: 240 4.8% 95.9%;
+                    --secondary-foreground: 240 5.9% 10%;
+                    --muted: 240 4.8% 95.9%;
+                    --muted-foreground: 240 3.8% 46.1%;
+                    --accent: 240 4.8% 95.9%;
+                    --accent-foreground: 240 5.9% 10%;
+                    --border: 240 5.9% 90%;
+                    --input: 240 5.9% 90%;
                 }
                 .no-print {
                     display: none !important;
@@ -239,17 +255,8 @@ export default function PrintReceiptPage() {
                     page-break-after: always !important;
                 }
                 .print-receipt-card {
-                    background-color: #ffffff !important;
-                    color: #000000 !important;
                     box-shadow: none !important;
-                    border: 1px solid #e5e7eb !important;
-                }
-                .print-receipt-card * {
-                    color: #000000 !important;
-                }
-                .print-receipt-card .bg-muted,
-                .print-receipt-card .bg-primary\\/5 {
-                   background-color: transparent !important;
+                    border: 1px solid hsl(var(--border)) !important;
                 }
                 @page {
                   size: A4;
