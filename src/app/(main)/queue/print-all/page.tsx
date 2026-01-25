@@ -25,7 +25,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
 
     useEffect(() => {
         if (typeof window !== 'undefined' && transaction.id) {
-            setQrCodeUrl(`${window.location.origin}/transactions/${transaction.id}/print`);
+            setQrCodeUrl(`${window.location.origin}/verify/receipt/${transaction.id}`);
         }
     }, [transaction.id]);
 
@@ -106,9 +106,9 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                            <div className="py-2 px-6 flex justify-between bg-primary text-primary-foreground font-bold print-total-row">
+                            <div className="py-2 px-6 flex justify-between bg-primary/10 text-primary font-bold print-total-row">
                             <p>Total</p>
-                            <p>{formatCurrency(transaction.total)}</p>
+                            <p className="print:text-black">{formatCurrency(transaction.total)}</p>
                         </div>
                         </div>
                     </div>
@@ -282,6 +282,7 @@ export default function PrintAllReceiptsPage() {
                     --accent-foreground: 240 5.9% 10% !important;
                     --border: 240 5.9% 90% !important;
                     --input: 240 5.9% 90% !important;
+                    color-scheme: light;
                 }
                 body {
                     -webkit-print-color-adjust: exact;
@@ -296,7 +297,10 @@ export default function PrintAllReceiptsPage() {
                 }
                 .print-total-row {
                     background-color: hsl(var(--primary) / 0.1) !important;
-                    color: black !important;
+                }
+                .print-total-row p {
+                     color: black !important;
+                     font-weight: 600;
                 }
             }
         `}</style>
@@ -325,7 +329,3 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
-
-
-
-

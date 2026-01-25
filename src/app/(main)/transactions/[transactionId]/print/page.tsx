@@ -199,7 +199,7 @@ export default function PrintReceiptPage() {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && transactionId) {
-        setUrl(`${window.location.origin}/transactions/${transactionId as string}/print`);
+        setUrl(`${window.location.origin}/verify/receipt/${transactionId as string}`);
     }
   }, [transactionId]);
 
@@ -244,9 +244,9 @@ export default function PrintReceiptPage() {
                     --accent-foreground: 240 5.9% 10% !important;
                     --border: 240 5.9% 90% !important;
                     --input: 240 5.9% 90% !important;
+                    color-scheme: light;
                 }
                 body {
-                    background-color: #ffffff !important;
                     -webkit-print-color-adjust: exact !important;
                     print-color-adjust: exact !important;
                 }
@@ -263,6 +263,7 @@ export default function PrintReceiptPage() {
                 .print-total-row {
                     background-color: hsl(var(--primary) / 0.1) !important;
                     color: black !important;
+                    font-weight: 600;
                 }
                 @page {
                   size: A4;
@@ -295,6 +296,3 @@ export default function PrintReceiptPage() {
     </div>
   );
 }
-
-
-
