@@ -71,16 +71,20 @@ service cloud.firestore {
 
     /**
      * @description Manages customer data. Any signed-in user can manage customers.
+     * Public read is allowed for individual customer profiles for receipt display.
      */
     match /customers/{customerId} {
-      allow read, write: if isSignedIn();
+      allow get: if true;
+      allow list, write: if isSignedIn();
     }
     
     /**
      * @description Manages transaction data. Any signed-in user can manage transactions.
+     * Public read is allowed for individual receipts (e.g., via QR code).
      */
     match /transactions/{transactionId} {
-      allow read, write: if isSignedIn();
+      allow get: if true;
+      allow list, write: if isSignedIn();
     }
     
     /**
@@ -104,7 +108,8 @@ service cloud.firestore {
      * @description Manages billing settings.
      */
     match /billing_settings/{settingsId} {
-      allow read, write: if isSignedIn();
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
      /**
