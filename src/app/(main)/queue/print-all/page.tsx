@@ -171,7 +171,11 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </p>
                     <p>{companyProfile?.phone}</p>
                 </div>
-
+                <div className="flex w-full pt-2">
+                    <div className="h-1 w-1/3 bg-red-500" />
+                    <div className="h-1 w-1/3 bg-yellow-400" />
+                    <div className="h-1 w-1/3 bg-green-500" />
+                </div>
             </CardContent>
         </Card>
     );

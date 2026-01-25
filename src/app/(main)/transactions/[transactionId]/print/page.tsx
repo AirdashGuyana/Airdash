@@ -169,6 +169,11 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                     </p>
                     <p>{companyProfile?.phone}</p>
                 </div>
+                 <div className="flex w-full pt-2">
+                    <div className="h-1 w-1/3 bg-red-500" />
+                    <div className="h-1 w-1/3 bg-yellow-400" />
+                    <div className="h-1 w-1/3 bg-green-500" />
+                </div>
             </CardContent>
         </Card>
     );
@@ -263,6 +268,7 @@ export default function PrintReceiptPage() {
                 }
                 .print-total-row {
                     background-color: black !important;
+                    color: hsl(var(--primary)) !important;
                 }
                 .print-total-row p {
                      color: hsl(var(--primary)) !important;
