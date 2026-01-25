@@ -167,9 +167,12 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
 
                 <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4 space-y-0.5">
                     <p className="font-semibold">{companyProfile?.name}</p>
-                    <p>TIN: 12345678</p>
-                    <p>{companyProfile?.address}</p>
-                    <p>Email: Office@venitagoldtrading.com | Website: https://venitagoldtrading.com</p>
+                    {companyProfile?.tin && <p>TIN: {companyProfile.tin}</p>}
+                    <p>
+                        {companyProfile?.email ? `Email: ${companyProfile.email}` : ''}
+                        {companyProfile?.email && companyProfile.website ? ' | ' : ''}
+                        {companyProfile?.website ? `Website: ${companyProfile.website}` : ''}
+                    </p>
                     <p>{companyProfile?.phone}</p>
                 </div>
 

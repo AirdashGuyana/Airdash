@@ -302,6 +302,20 @@
           "type": "string",
           "description": "URL for the company's logo.",
           "format": "uri"
+        },
+        "email": {
+            "type": "string",
+            "description": "The company's contact email address.",
+            "format": "email"
+        },
+        "website": {
+            "type": "string",
+            "description": "The company's website URL.",
+            "format": "uri"
+        },
+        "tin": {
+            "type": "string",
+            "description": "The company's Taxpayer Identification Number."
         }
       },
       "required": [

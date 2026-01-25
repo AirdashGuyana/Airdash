@@ -86,6 +86,9 @@ export interface CompanyProfile {
   address: string;
   phone: string;
   logoUrl: string;
+  email?: string;
+  website?: string;
+  tin?: string;
 }
 
 export interface FeatureSetting {

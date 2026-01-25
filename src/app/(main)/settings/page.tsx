@@ -27,7 +27,15 @@ import { IconPicker } from "@/components/icon-picker";
 
 
 // Schemas for individual forms
-const companyProfileSchema = z.object({ name: z.string().min(1, "Company name is required."), address: z.string().min(1, "Address is required."), phone: z.string().min(1, "Phone number is required."), logoUrl: z.string().optional() });
+const companyProfileSchema = z.object({
+    name: z.string().min(1, "Company name is required."),
+    address: z.string().min(1, "Address is required."),
+    phone: z.string().min(1, "Phone number is required."),
+    logoUrl: z.string().optional(),
+    email: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')),
+    website: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
+    tin: z.string().optional(),
+});
 const updatePinSchema = z.object({ currentPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), newPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), confirmPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/) }).refine((data) => data.newPin === data.confirmPin, { message: "New PINs do not match.", path: ["confirmPin"] });
 const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDescription: z.string().optional(), heroButtonText: z.string().optional(), heroButtonLink: z.string().optional(), heroImageUrl: z.string().optional() });
 const aboutUsSettingsSchema = z.object({ aboutUsTagline: z.string().optional(), aboutUsHeading: z.string().optional(), aboutUsDescription: z.string().optional(), aboutUsImageUrl: z.string().optional() });
@@ -581,7 +589,7 @@ function CompanyProfileForm() {
 
     const form = useForm<z.infer<typeof companyProfileSchema>>({
         resolver: zodResolver(companyProfileSchema),
-        defaultValues: { name: "", address: "", phone: "", logoUrl: "" },
+        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "" },
     });
 
     useEffect(() => {
@@ -626,11 +634,14 @@ function CompanyProfileForm() {
         <Card>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)}>
-                    <CardHeader><CardTitle>Company Profile</CardTitle><CardDescription>Update your company's name, address, phone, and logo.</CardDescription></CardHeader>
+                    <CardHeader><CardTitle>Company Profile</CardTitle><CardDescription>Update your company's name, address, and contact information.</CardDescription></CardHeader>
                     <CardContent className="space-y-4">
                         <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel>Company Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel>Address</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="phone" render={({ field }) => (<FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={form.control} name="email" render={({ field }) => (<FormItem><FormLabel>Company Email</FormLabel><FormControl><Input placeholder="contact@company.com" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={form.control} name="website" render={({ field }) => (<FormItem><FormLabel>Company Website</FormLabel><FormControl><Input placeholder="https://company.com" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={form.control} name="tin" render={({ field }) => (<FormItem><FormLabel>Company TIN</FormLabel><FormControl><Input placeholder="123456789" {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <div className="space-y-2">
                             <FormLabel>Company Logo</FormLabel>
                             <div className="flex items-center gap-4">
