@@ -145,4 +145,10 @@ export interface Queue {
   transactionIds: string[];
 }
 
-    
+export interface BillingSettings {
+  id: string;
+  perCustomerRate?: number;
+  perTransactionRate?: number;
+  perFileRate?: number;
+  perUserRate?: number;
+}

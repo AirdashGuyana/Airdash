@@ -2,7 +2,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List } from 'lucide-react';
+import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
@@ -17,6 +17,7 @@ const navItems = [
 ];
 
 const bottomItems = [
+    { href: '/billing', icon: CreditCard, label: 'Billing & Usage' },
     { href: '/settings', icon: Settings, label: 'Settings' },
 ]
 
@@ -49,7 +50,9 @@ export function AppSidebarNav() {
   
   return (
      <>
-        {navItems.map(renderLink)}
+        <nav className="flex flex-col items-center gap-4 px-2">
+            {navItems.map(renderLink)}
+        </nav>
         <nav className="mt-auto flex flex-col items-center gap-4 px-2 sm:py-5">
             {bottomItems.map(renderLink)}
         </nav>

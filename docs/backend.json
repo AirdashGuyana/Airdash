@@ -500,6 +500,37 @@
         }
       },
       "required": ["id"]
+    },
+    "BillingSettings": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BillingSettings",
+      "type": "object",
+      "description": "Stores the configurable rates for calculating billing.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Singleton ID, e.g., 'main'."
+        },
+        "perCustomerRate": {
+          "type": "number",
+          "description": "The cost per customer."
+        },
+        "perTransactionRate": {
+          "type": "number",
+          "description": "The cost per transaction."
+        },
+        "perFileRate": {
+          "type": "number",
+          "description": "The cost per stored file."
+        },
+        "perUserRate": {
+          "type": "number",
+          "description": "The cost per user account."
+        }
+      },
+      "required": [
+        "id"
+      ]
     }
   },
   "auth": {
@@ -637,10 +668,24 @@
             }
           ]
         }
+      },
+      {
+        "path": "/billing_settings/{settingsId}",
+        "definition": {
+          "entityName": "BillingSettings",
+          "schema": {
+            "$ref": "#/backend/entities/BillingSettings"
+          },
+          "description": "Stores billing rate settings as a singleton document.",
+          "params": [
+            {
+              "name": "settingsId",
+              "description": "The singleton identifier for the settings (e.g., 'main')."
+            }
+          ]
+        }
       }
     ],
     "reasoning": "The Firestore structure is designed for an internal CMS where all authenticated users have full access. The concept of roles and admin-specific access is removed to simplify the system. All collections are accessible for read and write by any signed-in user."
   }
 }
-
-    

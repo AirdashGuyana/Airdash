@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -11,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
-import { LogOut, User as UserIcon, Home, BarChart, Users, BookText, Receipt, UserPlus, List, Settings } from 'lucide-react';
+import { LogOut, User as UserIcon, Home, BarChart, Users, BookText, Receipt, UserPlus, List, Settings, CreditCard } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
@@ -70,6 +71,8 @@ export function AppHeader() {
                     <Link href="/reports" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><BarChart className="h-5 w-5" />Reports</Link>
                     <Link href="/users" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Users className="h-5 w-5" />Users</Link>
                     <Link href="/logs" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><BookText className="h-5 w-5" />Activity Logs</Link>
+                    <Separator className="my-2" />
+                    <Link href="/billing" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><CreditCard className="h-5 w-5" />Billing</Link>
                     <Link href="/settings" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Settings className="h-5 w-5" />Settings</Link>
                 </nav>
             </SheetContent>

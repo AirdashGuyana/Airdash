@@ -101,6 +101,13 @@ service cloud.firestore {
     }
 
     /**
+     * @description Manages billing settings.
+     */
+    match /billing_settings/{settingsId} {
+      allow read, write: if isSignedIn();
+    }
+
+    /**
      * @description Manages job queues, such as a print queue.
      */
     match /queues/{queueId} {
