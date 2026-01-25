@@ -52,7 +52,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                 <div className="flex justify-between items-start gap-4 print:gap-3">
                     <div className="flex items-center gap-4">
                         {companyProfile?.logoUrl ? (
-                            <div className="relative h-16 w-16 rounded-full overflow-hidden">
+                            <div className="relative h-20 w-20 rounded-full overflow-hidden">
                               <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                             </div>
                         ) : null}
@@ -104,7 +104,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                         <div className="py-2 px-3 flex justify-between bg-primary/10 print:bg-gray-100 font-semibold text-primary print:text-black">
+                         <div className="py-2 px-3 flex justify-between bg-primary text-primary-foreground font-bold print-total-row">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -140,7 +140,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                     </div>
                 </div>
                 
-                <div className="grid grid-cols-2 gap-8 pt-6 print:pt-4">
+                <div className="grid grid-cols-2 gap-8 pt-12 print:pt-8">
                     <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
                         <p className="font-medium">Managing Director</p>
                     </div>
@@ -162,9 +162,11 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                     </div>
                 </div>
 
-                <div className="text-center text-[9px] text-muted-foreground pt-2">
+                <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4 space-y-0.5">
                     <p className="font-semibold">{companyProfile?.name}</p>
+                    <p>TIN: 12345678</p>
                     <p>{companyProfile?.address}</p>
+                    <p>Email: Office@venitagoldtrading.com | Website: https://venitagoldtrading.com</p>
                     <p>{companyProfile?.phone}</p>
                 </div>
             </CardContent>
@@ -258,6 +260,10 @@ export default function PrintReceiptPage() {
                     box-shadow: none !important;
                     border: 1px solid hsl(var(--border)) !important;
                 }
+                .print-total-row {
+                    background-color: hsl(var(--primary) / 0.1) !important;
+                    color: black !important;
+                }
                 @page {
                   size: A4;
                   margin: 15mm;
@@ -289,5 +295,6 @@ export default function PrintReceiptPage() {
     </div>
   );
 }
+
 
 

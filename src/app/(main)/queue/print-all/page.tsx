@@ -106,7 +106,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                            <div className="py-2 px-6 flex justify-between bg-primary/10 print:bg-gray-100 font-semibold text-primary print:text-black">
+                            <div className="py-2 px-6 flex justify-between bg-primary text-primary-foreground font-bold print-total-row">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -143,7 +143,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 </div>
 
                 <Separator />
-                <div className="grid grid-cols-2 gap-12 flex-1 pt-8 print:pt-6">
+                <div className="grid grid-cols-2 gap-12 flex-1 pt-12 print:pt-8">
                     <div className="border-t border-foreground print:border-black pt-2 text-center">
                         <p className="font-medium">Managing Director</p>
                     </div>
@@ -165,10 +165,11 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </div>
                 </div>
 
-                <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4">
-                    <p className="font-semibold">Licensed Gold Trader</p>
-                    <p>{companyProfile?.name}</p>
+                <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4 space-y-0.5">
+                    <p className="font-semibold">{companyProfile?.name}</p>
+                    <p>TIN: 12345678</p>
                     <p>{companyProfile?.address}</p>
+                    <p>Email: Office@venitagoldtrading.com | Website: https://venitagoldtrading.com</p>
                     <p>{companyProfile?.phone}</p>
                 </div>
 
@@ -293,6 +294,10 @@ export default function PrintAllReceiptsPage() {
                   size: A4;
                   margin: 15mm;
                 }
+                .print-total-row {
+                    background-color: hsl(var(--primary) / 0.1) !important;
+                    color: black !important;
+                }
             }
         `}</style>
 
@@ -320,6 +325,7 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
+
 
 
 
