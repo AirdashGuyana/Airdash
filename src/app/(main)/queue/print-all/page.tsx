@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -56,7 +57,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     <div>
                         <div className="flex items-center gap-3 mb-2">
                             {companyProfile?.logoUrl ? (
-                                <div className="relative h-20 w-20 rounded-full overflow-hidden">
+                                <div className="relative h-16 w-16 rounded-full overflow-hidden">
                                     <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                                 </div>
                             ) : null}
@@ -105,7 +106,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                            <div className="py-2 px-6 flex justify-between bg-primary/5 font-semibold text-primary">
+                            <div className="py-2 px-6 flex justify-between bg-primary/5 print:bg-muted/30 font-semibold text-primary">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -142,7 +143,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 </div>
 
                 <Separator />
-                <div className="grid grid-cols-2 gap-12 flex-1 pt-8">
+                <div className="grid grid-cols-2 gap-12 flex-1 pt-6">
                     <div className="border-t border-foreground pt-2 text-center">
                         <p className="font-medium">Managing Director</p>
                     </div>
@@ -151,7 +152,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </div>
                 </div>
                 
-                 <div className="flex justify-between items-center gap-4 pt-8">
+                 <div className="flex justify-between items-center gap-4 pt-6">
                     {qrCodeUrl && (
                         <QRCode
                             url={qrCodeUrl}
@@ -163,7 +164,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </div>
                 </div>
 
-                <div className="text-center text-xs text-muted-foreground pt-8">
+                <div className="text-center text-xs text-muted-foreground pt-4">
                     <p className="font-semibold">Licensed Gold Trader</p>
                     <p>{companyProfile?.name}</p>
                     <p>{companyProfile?.address}</p>
@@ -301,3 +302,4 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
+
