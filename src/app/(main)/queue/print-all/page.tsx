@@ -51,7 +51,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
     const fullName = `${customer.name}`;
 
     return (
-        <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
+        <Card className="print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
             <CardHeader className="p-6 print:p-4">
                 <div className="flex justify-between items-start gap-4 print:gap-3">
                      <div className="flex items-center gap-4">
@@ -106,9 +106,9 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                            <div className="py-2 px-6 flex justify-between bg-primary/10 text-primary font-bold print-total-row">
+                            <div className="py-2 px-6 flex justify-between bg-black text-primary font-bold print-total-row">
                             <p>Total</p>
-                            <p className="print:text-black">{formatCurrency(transaction.total)}</p>
+                            <p>{formatCurrency(transaction.total)}</p>
                         </div>
                         </div>
                     </div>
@@ -142,7 +142,6 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </div>
                 </div>
 
-                <Separator />
                 <div className="grid grid-cols-2 gap-12 flex-1 pt-12 print:pt-8">
                     <div className="border-t border-foreground print:border-black pt-2 text-center">
                         <p className="font-medium">Managing Director</p>
@@ -296,11 +295,15 @@ export default function PrintAllReceiptsPage() {
                   size: A4;
                   margin: 15mm;
                 }
+                .print-receipt-card {
+                    border: none !important;
+                    box-shadow: none !important;
+                }
                 .print-total-row {
-                    background-color: hsl(var(--primary) / 0.1) !important;
+                    background-color: black !important;
                 }
                 .print-total-row p {
-                     color: black !important;
+                     color: hsl(var(--primary)) !important;
                      font-weight: 600;
                 }
             }
@@ -330,3 +333,4 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
+

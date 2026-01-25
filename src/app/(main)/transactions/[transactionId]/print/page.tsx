@@ -47,7 +47,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
     };
     
     return (
-         <Card className="print-receipt-card shadow-lg print:shadow-none print:border print:rounded-none break-inside-avoid">
+         <Card className="print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid">
             <CardHeader className="p-6 print:p-4">
                 <div className="flex justify-between items-start gap-4 print:gap-3">
                     <div className="flex items-center gap-4">
@@ -104,7 +104,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                         <div className="py-2 px-3 flex justify-between bg-primary/10 text-primary font-bold print-total-row">
+                         <div className="py-2 px-3 flex justify-between bg-black text-primary font-bold print-total-row">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -259,13 +259,13 @@ export default function PrintReceiptPage() {
                 }
                 .print-receipt-card {
                     box-shadow: none !important;
-                    border: 1px solid hsl(var(--border)) !important;
+                    border: none !important;
                 }
                 .print-total-row {
-                    background-color: hsl(var(--primary) / 0.1) !important;
+                    background-color: black !important;
                 }
                 .print-total-row p {
-                     color: black !important;
+                     color: hsl(var(--primary)) !important;
                      font-weight: 600;
                 }
             }
