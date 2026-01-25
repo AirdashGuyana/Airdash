@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -124,6 +125,12 @@ export default function VerifyReceiptPage() {
                         <span className="text-muted-foreground">Date:</span>
                         <span className="font-medium">{formatDate(transaction.date)}</span>
                     </div>
+                    {transaction.purity && (
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Purity:</span>
+                            <span className="font-medium">{transaction.purity}%</span>
+                        </div>
+                    )}
                     <div className="flex justify-between">
                         <span className="text-muted-foreground">Transaction ID:</span>
                         <span className="font-mono text-xs">{transaction.id}</span>

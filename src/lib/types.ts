@@ -66,6 +66,7 @@ export interface Transaction {
     district: string;
     amountDwt: number;
     priceDwt: number;
+    purity?: number;
     total: number;
     er: number;
     usRate: number;

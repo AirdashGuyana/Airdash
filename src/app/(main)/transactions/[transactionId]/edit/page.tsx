@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -38,6 +39,7 @@ const transactionFormSchema = z.object({
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0),
   priceDwt: z.coerce.number().min(0),
+  purity: z.coerce.number().min(0).max(100).optional(),
   total: z.coerce.number(),
   er: z.coerce.number().min(0),
   usRate: z.coerce.number().min(0),
@@ -79,6 +81,7 @@ export default function EditTransactionPage() {
       district: '',
       amountDwt: 0,
       priceDwt: 0,
+      purity: 0,
       total: 0,
       er: 0,
       usRate: 0,
@@ -97,6 +100,7 @@ export default function EditTransactionPage() {
         district: transaction.district,
         amountDwt: transaction.amountDwt,
         priceDwt: transaction.priceDwt,
+        purity: transaction.purity,
         total: transaction.total,
         er: transaction.er,
         usRate: transaction.usRate,
@@ -241,7 +245,7 @@ export default function EditTransactionPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                             <FormField
                             control={form.control}
                             name="amountDwt"
@@ -259,6 +263,17 @@ export default function EditTransactionPage() {
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Price DWT</FormLabel>
+                                <FormControl><Input type="number" {...field} /></FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <FormField
+                            control={form.control}
+                            name="purity"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Purity (%)</FormLabel>
                                 <FormControl><Input type="number" {...field} /></FormControl>
                                 <FormMessage />
                                 </FormItem>

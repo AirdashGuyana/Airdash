@@ -1,4 +1,5 @@
 
+
 'use client';
 import {
   Card,
@@ -75,6 +76,7 @@ const transactionFormSchema = z.object({
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
   priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
+  purity: z.coerce.number().min(0).max(100).optional(),
   total: z.coerce.number(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
   usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
@@ -245,6 +247,7 @@ export default function TransactionsPage() {
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
+      purity: 0,
       total: 0,
       er: 210,
       usRate: 0,
@@ -511,6 +514,7 @@ export default function TransactionsPage() {
             district: values.district,
             amountDwt: values.amountDwt,
             priceDwt: values.priceDwt,
+            purity: values.purity,
             total: values.total,
             er: values.er,
             usRate: values.usRate,
@@ -853,8 +857,7 @@ export default function TransactionsPage() {
                   </Accordion>
               )}
               
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
                    <FormField
                     control={form.control}
                     name="amountDwt"
@@ -882,6 +885,22 @@ export default function TransactionsPage() {
                               <Input type="number" placeholder="0.00" {...field} />
                             </FormControl>
                             <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('priceDwt', val)} />
+                         </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="purity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Purity (%)</FormLabel>
+                         <div className="flex gap-2">
+                            <FormControl>
+                                <Input type="number" placeholder="0.0" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
+                            </FormControl>
+                            <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('purity', val)} />
                          </div>
                         <FormMessage />
                       </FormItem>
@@ -1105,5 +1124,3 @@ export default function TransactionsPage() {
     </div>
   );
 }
-
-    

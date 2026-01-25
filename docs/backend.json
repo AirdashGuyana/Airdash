@@ -237,6 +237,10 @@
           "type": "number",
           "description": "The price per DWT."
         },
+        "purity": {
+          "type": "number",
+          "description": "The purity of the item in percentage."
+        },
         "total": {
           "type": "number",
           "description": "The total transaction amount."
@@ -770,3 +774,4 @@
     "reasoning": "The Firestore structure is designed for an internal CMS where all authenticated users have full access. The concept of roles and admin-specific access is removed to simplify the system. All collections are accessible for read and write by any signed-in user."
   }
 }
+
