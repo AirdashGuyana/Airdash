@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -51,7 +52,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                 <div className="flex justify-between items-start">
                     <div className="flex items-center gap-3">
                         {companyProfile?.logoUrl ? (
-                            <div className="relative h-8 w-8 rounded-full overflow-hidden">
+                            <div className="relative h-12 w-12 rounded-full overflow-hidden">
                               <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                             </div>
                         ) : null}
@@ -103,7 +104,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                         <div className="py-1.5 px-2 flex justify-between bg-primary/10 font-semibold text-primary">
+                         <div className="py-1.5 px-2 flex justify-between bg-primary/10 print:bg-gray-100 font-semibold text-primary print:text-black">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -141,10 +142,10 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
 
                 <div className="!mt-auto">
                     <div className="grid grid-cols-2 gap-8 flex-1 pt-6 print:pt-3">
-                        <div className="border-t border-foreground pt-1 text-center text-xs">
+                        <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
                             <p className="font-medium">Managing Director</p>
                         </div>
-                        <div className="border-t border-foreground pt-1 text-center text-xs">
+                        <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
                             <p className="font-medium">Received by</p>
                         </div>
                     </div>
@@ -154,7 +155,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                            <QRCode
                                 url={url}
                                 logoUrl={companyProfile?.logoUrl}
-                                size={64}
+                                size={80}
                             />
                         )}
                         <div className="w-28 h-14 border-2 border-dashed flex items-center justify-center ml-auto">
@@ -289,3 +290,4 @@ export default function PrintReceiptPage() {
     </div>
   );
 }
+

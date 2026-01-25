@@ -106,7 +106,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                            <div className="py-2 px-6 flex justify-between bg-primary/5 print:bg-muted/30 font-semibold text-primary">
+                            <div className="py-2 px-6 flex justify-between bg-primary/5 print:bg-gray-100 font-semibold text-primary print:text-black">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -144,10 +144,10 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
 
                 <Separator />
                 <div className="grid grid-cols-2 gap-12 flex-1 pt-6">
-                    <div className="border-t border-foreground pt-2 text-center">
+                    <div className="border-t border-foreground print:border-black pt-2 text-center">
                         <p className="font-medium">Managing Director</p>
                     </div>
-                    <div className="border-t border-foreground pt-2 text-center">
+                    <div className="border-t border-foreground print:border-black pt-2 text-center">
                         <p className="font-medium">Received by</p>
                     </div>
                 </div>
@@ -157,6 +157,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                         <QRCode
                             url={qrCodeUrl}
                             logoUrl={companyProfile?.logoUrl}
+                            size={96}
                         />
                     )}
                     <div className="w-48 h-24 border-2 border-dashed flex items-center justify-center ml-auto">
@@ -302,4 +303,5 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
+
 
