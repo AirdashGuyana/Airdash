@@ -104,7 +104,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                         <div className="py-2 px-3 flex justify-between bg-primary text-primary-foreground font-bold print-total-row">
+                         <div className="py-2 px-3 flex justify-between bg-primary/10 text-primary font-bold print-total-row">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -149,7 +149,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                     </div>
                 </div>
                 
-                 <div className="flex justify-between items-end gap-4 pt-4 print:pt-2">
+                 <div className="flex justify-end items-end gap-4 pt-4 print:pt-2">
                     {url && (
                        <QRCode
                             url={url}
@@ -157,9 +157,6 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             size={128}
                         />
                     )}
-                    <div className="w-32 h-16 print:w-28 print:h-14 border-2 border-dashed flex items-center justify-center ml-auto">
-                        <span className="text-muted-foreground text-[10px]">Official Stamp</span>
-                    </div>
                 </div>
 
                 <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4 space-y-0.5">
@@ -238,6 +235,7 @@ export default function PrintReceiptPage() {
                     --card-foreground: 240 10% 3.9% !important;
                     --popover: 0 0% 100% !important;
                     --popover-foreground: 240 10% 3.9% !important;
+                    --primary: 48 96% 50% !important;
                     --primary-foreground: 48 96% 10% !important;
                     --secondary: 240 4.8% 95.9% !important;
                     --secondary-foreground: 240 5.9% 10% !important;
@@ -265,12 +263,10 @@ export default function PrintReceiptPage() {
                 }
                 .print-total-row {
                     background-color: hsl(var(--primary) / 0.1) !important;
-                    color: black !important;
-                    font-weight: 600;
                 }
-                @page {
-                  size: A4;
-                  margin: 15mm;
+                .print-total-row p {
+                     color: black !important;
+                     font-weight: 600;
                 }
             }
         `}</style>

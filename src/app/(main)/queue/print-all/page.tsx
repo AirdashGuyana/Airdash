@@ -52,18 +52,18 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
 
     return (
         <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
-            <CardHeader className="bg-primary/5 print:bg-transparent p-6 print:p-4">
-                <div className="flex flex-col sm:flex-row justify-between items-start gap-4 print:gap-3">
-                    <div>
-                        <div className="flex items-center gap-3 mb-2">
-                            {companyProfile?.logoUrl ? (
-                                <div className="relative h-20 w-20 rounded-full overflow-hidden">
-                                    <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
-                                </div>
-                            ) : null}
+            <CardHeader className="p-6 print:p-4">
+                <div className="flex justify-between items-start gap-4 print:gap-3">
+                     <div className="flex items-center gap-4">
+                        {companyProfile?.logoUrl ? (
+                            <div className="relative h-20 w-20 rounded-full overflow-hidden">
+                                <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
+                            </div>
+                        ) : null}
+                        <div>
                             <h1 className="text-3xl print:text-2xl font-bold text-primary">{companyProfile?.name || 'Adroit Admin'}</h1>
+                            <p className="text-muted-foreground">Transaction Receipt</p>
                         </div>
-                        <p className="text-muted-foreground">Transaction Receipt</p>
                     </div>
                     <div className="text-left sm:text-right">
                         <p className="font-semibold">{formatDate(transaction.date)}</p>
@@ -152,7 +152,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </div>
                 </div>
                 
-                 <div className="flex justify-between items-end gap-4 pt-6 print:pt-4">
+                 <div className="flex justify-end items-end gap-4 pt-6 print:pt-4">
                     {qrCodeUrl && (
                         <QRCode
                             url={qrCodeUrl}
@@ -160,9 +160,6 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             size={128}
                         />
                     )}
-                    <div className="w-48 h-24 print:w-40 print:h-20 border-2 border-dashed flex items-center justify-center ml-auto">
-                        <span className="text-muted-foreground text-sm">Official Stamp</span>
-                    </div>
                 </div>
 
                 <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4 space-y-0.5">
@@ -276,6 +273,7 @@ export default function PrintAllReceiptsPage() {
                     --card-foreground: 240 10% 3.9% !important;
                     --popover: 0 0% 100% !important;
                     --popover-foreground: 240 10% 3.9% !important;
+                    --primary: 48 96% 50% !important;
                     --primary-foreground: 48 96% 10% !important;
                     --secondary: 240 4.8% 95.9% !important;
                     --secondary-foreground: 240 5.9% 10% !important;
