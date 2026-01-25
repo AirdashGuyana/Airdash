@@ -106,10 +106,16 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
+                           {transaction.purity ? (
+                                <div className="py-2 px-6 flex justify-between">
+                                    <p>Purity</p>
+                                    <p>{transaction.purity}%</p>
+                                </div>
+                            ) : null}
                             <div className="py-2 px-6 flex justify-between bg-black text-primary font-bold print-total-row">
-                            <p>Total</p>
-                            <p>{formatCurrency(transaction.total)}</p>
-                        </div>
+                                <p>Total</p>
+                                <p>{formatCurrency(transaction.total)}</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -305,10 +311,7 @@ export default function PrintAllReceiptsPage() {
                 }
                 .print-total-row {
                     background-color: black !important;
-                }
-                .print-total-row p {
-                     color: hsl(var(--primary)) !important;
-                     font-weight: 600;
+                    color: hsl(var(--primary)) !important;
                 }
             }
         `}</style>
