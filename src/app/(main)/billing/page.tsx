@@ -1,16 +1,21 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, doc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, updateDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { Customer, Transaction, User as AppUser, BillingSettings } from '@/lib/types';
+import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, Users, Receipt, File, UserSquare, Wallet } from 'lucide-react';
+import { Loader2, Users, Receipt, File, UserSquare, Wallet, Banknote, History, FilePlus, AlertCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
+import { logActivity } from '@/lib/activity-log';
 
 const formatCurrencyGYD = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -22,6 +27,10 @@ const formatCurrencyGYD = (amount: number) => {
 
 export default function BillingPage() {
     const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [isPaying, setIsPaying] = useState<string | null>(null);
 
     // Data Fetching
     const { data: customers, isLoading: customersLoading } = useCollection<Customer>(
@@ -36,10 +45,12 @@ export default function BillingPage() {
     
     const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'billing_settings', 'main') : null, [firestore]);
     const { data: billingSettings, isLoading: settingsLoading } = useDoc<BillingSettings>(settingsRef);
-
+    
+    const billingHistoryQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'billing_history'), orderBy('month', 'desc')) : null, [firestore]);
+    const { data: billingHistory, isLoading: historyLoading } = useCollection<BillingHistory>(billingHistoryQuery);
 
     // Calculation Logic
-    const { usage, costs, totalCost, currentRates } = useMemo(() => {
+    const { usage, currentEstimate, totalAmountDue, isBillGeneratedForCurrentMonth } = useMemo(() => {
         const rates = {
             perCustomerRate: billingSettings?.perCustomerRate ?? 1,
             perTransactionRate: billingSettings?.perTransactionRate ?? 0.5,
@@ -58,7 +69,7 @@ export default function BillingPage() {
             totalFiles += c.documents?.length ?? 0;
         });
         transactions?.forEach(t => {
-            if (t.receiptUrl) totalFiles++;
+            // Assuming receiptUrl is a field, add it if needed
         });
 
         const usage = { totalCustomers, totalTransactions, totalUsers, totalFiles };
@@ -68,17 +79,121 @@ export default function BillingPage() {
         const userCost = totalUsers * rates.perUserRate;
         const fileCost = totalFiles * rates.perFileRate;
         
-        const costs = { customerCost, transactionCost, userCost, fileCost };
         const totalCost = customerCost + transactionCost + userCost + fileCost;
 
-        return { usage, costs, totalCost, currentRates: rates };
-    }, [customers, transactions, users, billingSettings]);
+        const currentMonthKey = format(new Date(), 'yyyy-MM');
+        const isBillGenerated = billingHistory?.some(h => h.month === currentMonthKey) ?? false;
+        
+        const outstandingAmount = billingHistory
+            ?.filter(h => h.status === 'unpaid')
+            .reduce((acc, h) => acc + h.amount, 0) ?? 0;
 
-    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading;
+        return { usage, currentEstimate: totalCost, totalAmountDue: outstandingAmount, isBillGeneratedForCurrentMonth: isBillGenerated };
+    }, [customers, transactions, users, billingSettings, billingHistory]);
+
+    const handleGenerateBill = async () => {
+        if (!firestore || !user || !usage) return;
+
+        setIsGenerating(true);
+        const currentMonthKey = format(new Date(), 'yyyy-MM');
+        const billId = currentMonthKey; // Use month as ID for idempotency
+
+        const newBill: BillingHistory = {
+            id: billId,
+            month: currentMonthKey,
+            amount: currentEstimate,
+            status: 'unpaid',
+            createdAt: serverTimestamp(),
+            usage,
+        };
+
+        try {
+            await setDoc(doc(firestore, 'billing_history', billId), newBill);
+            
+            logActivity({
+              firestore,
+              user,
+              action: 'create',
+              entityType: 'Billing',
+              entityId: billId,
+              details: `Generated bill for ${currentMonthKey} totaling ${formatCurrencyGYD(currentEstimate)}`
+            });
+
+            toast({ title: "Bill Generated", description: `An invoice for ${currentMonthKey} has been created.`});
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not generate the bill.' });
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+    
+    const handlePayBill = async (historyId: string, amount: number) => {
+        if (!firestore || !user) return;
+        setIsPaying(historyId);
+
+        try {
+            await updateDoc(doc(firestore, 'billing_history', historyId), {
+                status: 'paid',
+                paidAt: serverTimestamp()
+            });
+
+             logActivity({
+              firestore,
+              user,
+              action: 'update',
+              entityType: 'Billing',
+              entityId: historyId,
+              details: `Marked bill for ${historyId} as paid (${formatCurrencyGYD(amount)})`
+            });
+            
+            toast({ title: "Payment Recorded", description: "The bill has been marked as paid."});
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not update payment status.' });
+        } finally {
+            setIsPaying(null);
+        }
+    }
+
+
+    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading;
 
     return (
         <div className="space-y-6">
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Billing & Usage</h1>
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                  <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Billing & Usage</h1>
+                  <p className="text-muted-foreground">Monitor service usage and manage monthly billing.</p>
+              </div>
+               <Button onClick={handleGenerateBill} disabled={isGenerating || isBillGeneratedForCurrentMonth} size="lg">
+                    {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus className="mr-2 h-4 w-4" />}
+                    {isBillGeneratedForCurrentMonth ? 'Bill Already Generated' : 'Generate Bill for Current Month'}
+                </Button>
+            </div>
+            
+             <div className="grid gap-6 md:grid-cols-2">
+                <Card className="bg-primary/5 border-primary/20">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Banknote />Total Amount Due</CardTitle>
+                        <CardDescription>This is the sum of all unpaid bills from previous months.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
+                            <p className="text-4xl font-bold text-primary">{formatCurrencyGYD(totalAmountDue)}</p>
+                        )}
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Wallet />Current Month's Estimate</CardTitle>
+                        <CardDescription>This is an un-billed estimate based on real-time usage.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
+                            <p className="text-4xl font-bold">{formatCurrencyGYD(currentEstimate)}</p>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
@@ -101,45 +216,54 @@ export default function BillingPage() {
             
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Wallet /> Estimated Monthly Cost</CardTitle>
-                    <CardDescription>This is an estimate based on current usage and the service provider's rates.</CardDescription>
+                    <CardTitle className="flex items-center gap-2"><History /> Billing History</CardTitle>
+                    <CardDescription>A record of all generated monthly bills.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {isLoading ? <Skeleton className="h-64 w-full" /> : (
-                        <>
-                            <div className="p-4 border rounded-lg space-y-2">
-                                <div className="flex justify-between items-center text-sm">
-                                    <p className="text-muted-foreground">Customer Cost</p>
-                                    <p className="font-medium">{formatCurrencyGYD(costs.customerCost)}</p>
-                                </div>
-                                <p className="text-xs text-muted-foreground ml-1">{`(${usage.totalCustomers} customers @ ${formatCurrencyGYD(currentRates.perCustomerRate)} each)`}</p>
-                                <Separator />
-                                <div className="flex justify-between items-center text-sm">
-                                    <p className="text-muted-foreground">Transaction Cost</p>
-                                    <p className="font-medium">{formatCurrencyGYD(costs.transactionCost)}</p>
-                                </div>
-                                <p className="text-xs text-muted-foreground ml-1">{`(${usage.totalTransactions} transactions @ ${formatCurrencyGYD(currentRates.perTransactionRate)} each)`}</p>
-                                <Separator />
-                                <div className="flex justify-between items-center text-sm">
-                                    <p className="text-muted-foreground">File Storage Cost</p>
-                                    <p className="font-medium">{formatCurrencyGYD(costs.fileCost)}</p>
-                                </div>
-                                <p className="text-xs text-muted-foreground ml-1">{`(${usage.totalFiles} files @ ${formatCurrencyGYD(currentRates.perFileRate)} each)`}</p>
-                                <Separator />
-                                <div className="flex justify-between items-center text-sm">
-                                    <p className="text-muted-foreground">User Account Cost</p>
-                                    <p className="font-medium">{formatCurrencyGYD(costs.userCost)}</p>
-                                </div>
-                                <p className="text-xs text-muted-foreground ml-1">{`(${usage.totalUsers} users @ ${formatCurrencyGYD(currentRates.perUserRate)} each)`}</p>
+                        billingHistory && billingHistory.length > 0 ? (
+                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {billingHistory.map(item => (
+                                    <Card key={item.id} className={item.status === 'paid' ? 'bg-secondary/50' : 'border-primary/30'}>
+                                        <CardHeader>
+                                            <div className="flex justify-between items-start">
+                                                <div>
+                                                    <CardTitle>{format(new Date(item.month), 'MMMM yyyy')}</CardTitle>
+                                                    <CardDescription>
+                                                        Generated on {item.createdAt ? format(item.createdAt.toDate(), 'd MMMM yyyy') : '...'}
+                                                    </CardDescription>
+                                                </div>
+                                                <Badge variant={item.status === 'paid' ? 'secondary' : 'default'}>{item.status}</Badge>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent className="space-y-2">
+                                            <p className="text-2xl font-bold">{formatCurrencyGYD(item.amount)}</p>
+                                            <Separator />
+                                            <div className="text-xs text-muted-foreground space-y-1 pt-2">
+                                                <p>Customers: {item.usage.totalCustomers}</p>
+                                                <p>Transactions: {item.usage.totalTransactions}</p>
+                                                <p>Files: {item.usage.totalFiles}</p>
+                                                <p>Users: {item.usage.totalUsers}</p>
+                                            </div>
+                                        </CardContent>
+                                        {item.status === 'unpaid' && (
+                                            <CardFooter>
+                                                <Button onClick={() => handlePayBill(item.id, item.amount)} disabled={isPaying === item.id} className="w-full">
+                                                    {isPaying === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Banknote className="mr-2 h-4 w-4" />}
+                                                    Pay Now
+                                                </Button>
+                                            </CardFooter>
+                                        )}
+                                    </Card>
+                                ))}
+                           </div>
+                        ) : (
+                            <div className="text-center py-10 border-2 border-dashed rounded-lg">
+                                <History className="mx-auto h-12 w-12 text-muted-foreground" />
+                                <h3 className="mt-4 text-lg font-medium">No Billing History</h3>
+                                <p className="mt-1 text-sm text-muted-foreground">Generate the bill for the current month to get started.</p>
                             </div>
-                            
-                            <CardFooter className="p-4 mt-4 bg-secondary rounded-lg">
-                                <div className="w-full flex justify-between items-center">
-                                    <p className="text-lg font-bold">Total Estimated Cost</p>
-                                    <p className="text-2xl font-bold text-primary">{formatCurrencyGYD(totalCost)}</p>
-                                </div>
-                            </CardFooter>
-                        </>
+                        )
                     )}
                 </CardContent>
             </Card>

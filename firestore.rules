@@ -107,6 +107,13 @@ service cloud.firestore {
       allow read, write: if isSignedIn();
     }
 
+     /**
+     * @description Manages historical billing records.
+     */
+    match /billing_history/{historyId} {
+      allow read, write: if isSignedIn();
+    }
+
     /**
      * @description Manages job queues, such as a print queue.
      */

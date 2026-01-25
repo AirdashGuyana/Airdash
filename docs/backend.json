@@ -531,6 +531,57 @@
       "required": [
         "id"
       ]
+    },
+    "BillingHistory": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BillingHistory",
+      "type": "object",
+      "description": "Represents a monthly billing record.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the billing record."
+        },
+        "month": {
+          "type": "string",
+          "description": "The billing month in YYYY-MM format."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The total amount due for the month."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["paid", "unpaid"],
+          "description": "The payment status of the bill."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the bill was generated."
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the bill was paid."
+        },
+        "usage": {
+          "type": "object",
+          "properties": {
+            "totalCustomers": {"type": "number"},
+            "totalTransactions": {"type": "number"},
+            "totalUsers": {"type": "number"},
+            "totalFiles": {"type": "number"}
+          }
+        }
+      },
+      "required": [
+        "id",
+        "month",
+        "amount",
+        "status",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -681,6 +732,22 @@
             {
               "name": "settingsId",
               "description": "The singleton identifier for the settings (e.g., 'main')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/billing_history/{historyId}",
+        "definition": {
+          "entityName": "BillingHistory",
+          "schema": {
+            "$ref": "#/backend/entities/BillingHistory"
+          },
+          "description": "Stores historical billing data for each month.",
+          "params": [
+            {
+              "name": "historyId",
+              "description": "The unique identifier of the billing history entry."
             }
           ]
         }

@@ -152,3 +152,18 @@ export interface BillingSettings {
   perFileRate?: number;
   perUserRate?: number;
 }
+
+export interface BillingHistory {
+  id: string;
+  month: string; // YYYY-MM
+  amount: number;
+  status: 'paid' | 'unpaid';
+  createdAt: any;
+  paidAt?: any;
+  usage: {
+    totalCustomers: number;
+    totalTransactions: number;
+    totalUsers: number;
+    totalFiles: number;
+  }
+}
