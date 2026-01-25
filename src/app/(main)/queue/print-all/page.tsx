@@ -52,29 +52,29 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
 
     return (
         <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
-            <CardHeader className="bg-primary/5 print:bg-transparent">
-                <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+            <CardHeader className="bg-primary/5 print:bg-transparent p-6 print:p-4">
+                <div className="flex flex-col sm:flex-row justify-between items-start gap-4 print:gap-3">
                     <div>
                         <div className="flex items-center gap-3 mb-2">
                             {companyProfile?.logoUrl ? (
-                                <div className="relative h-16 w-16 rounded-full overflow-hidden">
+                                <div className="relative h-20 w-20 rounded-full overflow-hidden">
                                     <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                                 </div>
                             ) : null}
-                            <h1 className="text-2xl font-bold text-primary">{companyProfile?.name || 'Adroit Admin'}</h1>
+                            <h1 className="text-3xl print:text-2xl font-bold text-primary">{companyProfile?.name || 'Adroit Admin'}</h1>
                         </div>
                         <p className="text-muted-foreground">Transaction Receipt</p>
                     </div>
                     <div className="text-left sm:text-right">
                         <p className="font-semibold">{formatDate(transaction.date)}</p>
-                        <p className="text-sm text-muted-foreground">Transaction ID: {transaction.id}</p>
+                        <p className="text-sm text-muted-foreground break-all">Transaction ID: {transaction.id}</p>
                     </div>
                 </div>
             </CardHeader>
-            <CardContent className="p-6 space-y-6">
-                 <div className="grid sm:grid-cols-2 gap-6">
+            <CardContent className="p-6 space-y-4 print:p-4 print:space-y-4">
+                 <div className="grid sm:grid-cols-2 gap-6 print:gap-4">
                         <div>
-                        <h3 className="font-semibold mb-2">Customer Details</h3>
+                        <h3 className="font-semibold mb-2 print:mb-1.5">Customer Details</h3>
                         <div className="text-sm text-muted-foreground space-y-1">
                             <p className="font-medium text-foreground">{fullName}</p>
                             {customer.address && <p>{customer.address}</p>}
@@ -84,7 +84,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                         </div>
                     </div>
                     <div>
-                            <h3 className="font-semibold mb-2">Transaction Info</h3>
+                            <h3 className="font-semibold mb-2 print:mb-1.5">Transaction Info</h3>
                             <div className="text-sm text-muted-foreground space-y-1">
                             <p>District: {transaction.district}</p>
                             <p>SD Number: {transaction.sdNumber}</p>
@@ -95,7 +95,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 <Separator />
 
                 <div>
-                    <h3 className="font-semibold mb-2">Purchase Summary</h3>
+                    <h3 className="font-semibold mb-2 print:mb-1.5">Purchase Summary</h3>
                     <div className="flow-root">
                         <div className="-mx-6 -my-2">
                         <div className="py-2 px-6 flex justify-between">
@@ -106,7 +106,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                            <div className="py-2 px-6 flex justify-between bg-primary/5 print:bg-gray-100 font-semibold text-primary print:text-black">
+                            <div className="py-2 px-6 flex justify-between bg-primary/10 print:bg-gray-100 font-semibold text-primary print:text-black">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -117,8 +117,8 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     <Separator />
 
                 <div>
-                    <h3 className="font-semibold mb-2">Tax Calculation</h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm">
+                    <h3 className="font-semibold mb-2 print:mb-1.5">Tax Calculation</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm print:gap-3">
                             <div className="space-y-1">
                             <p className="text-muted-foreground">ER$</p>
                             <p className="font-medium">{formatCurrency(transaction.er)}</p>
@@ -143,7 +143,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 </div>
 
                 <Separator />
-                <div className="grid grid-cols-2 gap-12 flex-1 pt-6">
+                <div className="grid grid-cols-2 gap-12 flex-1 pt-8 print:pt-6">
                     <div className="border-t border-foreground print:border-black pt-2 text-center">
                         <p className="font-medium">Managing Director</p>
                     </div>
@@ -152,20 +152,20 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </div>
                 </div>
                 
-                 <div className="flex justify-between items-center gap-4 pt-6">
+                 <div className="flex justify-between items-end gap-4 pt-6 print:pt-4">
                     {qrCodeUrl && (
                         <QRCode
                             url={qrCodeUrl}
                             logoUrl={companyProfile?.logoUrl}
-                            size={96}
+                            size={128}
                         />
                     )}
-                    <div className="w-48 h-24 border-2 border-dashed flex items-center justify-center ml-auto">
+                    <div className="w-48 h-24 print:w-40 print:h-20 border-2 border-dashed flex items-center justify-center ml-auto">
                         <span className="text-muted-foreground text-sm">Official Stamp</span>
                     </div>
                 </div>
 
-                <div className="text-center text-xs text-muted-foreground pt-4">
+                <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4">
                     <p className="font-semibold">Licensed Gold Trader</p>
                     <p>{companyProfile?.name}</p>
                     <p>{companyProfile?.address}</p>
@@ -265,6 +265,23 @@ export default function PrintAllReceiptsPage() {
     <div className="bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
         <style jsx global>{`
             @media print {
+                .light, .dark {
+                    --background: 0 0% 100% !important;
+                    --foreground: 240 10% 3.9% !important;
+                    --card: 0 0% 100% !important;
+                    --card-foreground: 240 10% 3.9% !important;
+                    --popover: 0 0% 100% !important;
+                    --popover-foreground: 240 10% 3.9% !important;
+                    --primary-foreground: 48 96% 10% !important;
+                    --secondary: 240 4.8% 95.9% !important;
+                    --secondary-foreground: 240 5.9% 10% !important;
+                    --muted: 240 4.8% 95.9% !important;
+                    --muted-foreground: 240 3.8% 46.1% !important;
+                    --accent: 240 4.8% 95.9% !important;
+                    --accent-foreground: 240 5.9% 10% !important;
+                    --border: 240 5.9% 90% !important;
+                    --input: 240 5.9% 90% !important;
+                }
                 body {
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
@@ -273,8 +290,8 @@ export default function PrintAllReceiptsPage() {
                     display: none;
                 }
                 @page {
-                  size: auto;
-                  margin: 20mm;
+                  size: A4;
+                  margin: 15mm;
                 }
             }
         `}</style>
@@ -303,5 +320,6 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
+
 
 

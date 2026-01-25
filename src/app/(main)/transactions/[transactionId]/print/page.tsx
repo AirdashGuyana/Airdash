@@ -48,32 +48,32 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
     
     return (
          <Card className="print-receipt-card shadow-lg print:shadow-none print:border print:rounded-none break-inside-avoid">
-            <CardHeader className="p-4 print:p-2">
-                <div className="flex justify-between items-start">
-                    <div className="flex items-center gap-3">
+            <CardHeader className="p-6 print:p-4">
+                <div className="flex justify-between items-start gap-4 print:gap-3">
+                    <div className="flex items-center gap-4">
                         {companyProfile?.logoUrl ? (
-                            <div className="relative h-12 w-12 rounded-full overflow-hidden">
+                            <div className="relative h-16 w-16 rounded-full overflow-hidden">
                               <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                             </div>
                         ) : null}
                         <div>
-                            <h1 className="text-lg font-bold print:text-base">{companyProfile?.name || 'Adroit Admin'}</h1>
+                            <h1 className="text-2xl print:text-xl font-bold">{companyProfile?.name || 'Adroit Admin'}</h1>
                             <p className="text-sm text-muted-foreground print:text-xs">Transaction Receipt</p>
                         </div>
                     </div>
-                     <div className="text-right">
+                     <div className="text-right flex-shrink-0">
                         <h2 className="text-base font-semibold print:text-sm">{copyType} Copy</h2>
                         <p className="font-semibold text-sm print:text-xs">{formatDate(transaction.date)}</p>
-                        <p className="text-xs text-muted-foreground print:text-[10px]">ID: {transaction.id}</p>
+                        <p className="text-xs text-muted-foreground print:text-[10px] break-all">ID: {transaction.id}</p>
                     </div>
                 </div>
             </CardHeader>
-            <CardContent className="p-4 space-y-2 print:p-2 print:space-y-1.5">
-                <Separator className="print:my-1" />
-                <div className="grid grid-cols-2 gap-4 text-xs print:gap-2">
+            <CardContent className="p-6 pt-0 space-y-4 print:p-4 print:space-y-3">
+                <Separator />
+                <div className="grid grid-cols-2 gap-4 text-sm print:text-xs">
                      <div>
-                        <h3 className="font-semibold mb-1 print:text-xs">Customer Details</h3>
-                        <div className="space-y-0.5">
+                        <h3 className="font-semibold mb-1.5 print:mb-1">Customer Details</h3>
+                        <div className="space-y-0.5 text-muted-foreground">
                             <p className="font-medium text-foreground">{toTitleCase(customer.name)}</p>
                             {customer.address && <p>{customer.address}</p>}
                             {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
@@ -82,29 +82,29 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                         </div>
                     </div>
                     <div>
-                         <h3 className="font-semibold mb-1 print:text-xs">Transaction Info</h3>
-                         <div className="space-y-0.5">
+                         <h3 className="font-semibold mb-1.5 print:mb-1">Transaction Info</h3>
+                         <div className="space-y-0.5 text-muted-foreground">
                             <p>District: {transaction.district}</p>
                             <p>SD Number: {transaction.sdNumber}</p>
                          </div>
                     </div>
                 </div>
                
-                <Separator className="print:my-1" />
+                <Separator />
 
                 <div>
-                    <h3 className="font-semibold text-sm mb-1 print:text-xs">Purchase Summary</h3>
+                    <h3 className="font-semibold text-sm mb-1.5 print:mb-1">Purchase Summary</h3>
                     <div className="flow-root text-sm print:text-xs">
                        <div className="border rounded-md">
-                        <div className="py-1 px-2 flex justify-between">
+                        <div className="py-1.5 px-3 flex justify-between">
                             <p>Amount (DWT)</p>
                             <p>{transaction.amountDwt.toFixed(2)}</p>
                         </div>
-                         <div className="py-1 px-2 flex justify-between border-y">
+                         <div className="py-1.5 px-3 flex justify-between border-y">
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                         <div className="py-1.5 px-2 flex justify-between bg-primary/10 print:bg-gray-100 font-semibold text-primary print:text-black">
+                         <div className="py-2 px-3 flex justify-between bg-primary/10 print:bg-gray-100 font-semibold text-primary print:text-black">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -112,10 +112,10 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                     </div>
                 </div>
 
-                 <Separator className="print:my-1" />
+                 <Separator />
 
                 <div>
-                    <h3 className="font-semibold text-sm mb-1 print:text-xs">Tax Calculation</h3>
+                    <h3 className="font-semibold text-sm mb-1.5 print:mb-1">Tax Calculation</h3>
                     <div className="grid grid-cols-5 gap-2 text-xs">
                          <div className="space-y-0.5">
                             <p className="text-muted-foreground">ER$</p>
@@ -139,35 +139,33 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                         </div>
                     </div>
                 </div>
+                
+                <div className="grid grid-cols-2 gap-8 pt-6 print:pt-4">
+                    <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
+                        <p className="font-medium">Managing Director</p>
+                    </div>
+                    <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
+                        <p className="font-medium">Received by</p>
+                    </div>
+                </div>
+                
+                 <div className="flex justify-between items-end gap-4 pt-4 print:pt-2">
+                    {url && (
+                       <QRCode
+                            url={url}
+                            logoUrl={companyProfile?.logoUrl}
+                            size={128}
+                        />
+                    )}
+                    <div className="w-32 h-16 print:w-28 print:h-14 border-2 border-dashed flex items-center justify-center ml-auto">
+                        <span className="text-muted-foreground text-[10px]">Official Stamp</span>
+                    </div>
+                </div>
 
-                <div className="!mt-auto">
-                    <div className="grid grid-cols-2 gap-8 flex-1 pt-6 print:pt-3">
-                        <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
-                            <p className="font-medium">Managing Director</p>
-                        </div>
-                        <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
-                            <p className="font-medium">Received by</p>
-                        </div>
-                    </div>
-                    
-                     <div className="flex justify-between items-end gap-4 pt-4 print:pt-2">
-                        {url && (
-                           <QRCode
-                                url={url}
-                                logoUrl={companyProfile?.logoUrl}
-                                size={80}
-                            />
-                        )}
-                        <div className="w-28 h-14 border-2 border-dashed flex items-center justify-center ml-auto">
-                            <span className="text-muted-foreground text-[10px]">Official Stamp</span>
-                        </div>
-                    </div>
-
-                    <div className="text-center text-[10px] text-muted-foreground pt-2">
-                        <p className="font-semibold">{companyProfile?.name}</p>
-                        <p>{companyProfile?.address}</p>
-                        <p>{companyProfile?.phone}</p>
-                    </div>
+                <div className="text-center text-[9px] text-muted-foreground pt-2">
+                    <p className="font-semibold">{companyProfile?.name}</p>
+                    <p>{companyProfile?.address}</p>
+                    <p>{companyProfile?.phone}</p>
                 </div>
             </CardContent>
         </Card>
@@ -228,26 +226,27 @@ export default function PrintReceiptPage() {
     <div className="bg-gray-100 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
         <style jsx global>{`
             @media print {
+                .light, .dark {
+                    --background: 0 0% 100% !important;
+                    --foreground: 240 10% 3.9% !important;
+                    --card: 0 0% 100% !important;
+                    --card-foreground: 240 10% 3.9% !important;
+                    --popover: 0 0% 100% !important;
+                    --popover-foreground: 240 10% 3.9% !important;
+                    --primary-foreground: 48 96% 10% !important;
+                    --secondary: 240 4.8% 95.9% !important;
+                    --secondary-foreground: 240 5.9% 10% !important;
+                    --muted: 240 4.8% 95.9% !important;
+                    --muted-foreground: 240 3.8% 46.1% !important;
+                    --accent: 240 4.8% 95.9% !important;
+                    --accent-foreground: 240 5.9% 10% !important;
+                    --border: 240 5.9% 90% !important;
+                    --input: 240 5.9% 90% !important;
+                }
                 body {
                     background-color: #ffffff !important;
                     -webkit-print-color-adjust: exact !important;
                     print-color-adjust: exact !important;
-                }
-                .dark {
-                    --background: 0 0% 100%;
-                    --foreground: 240 10% 3.9%;
-                    --card: 0 0% 100%;
-                    --card-foreground: 240 10% 3.9%;
-                    --popover: 0 0% 100%;
-                    --popover-foreground: 240 10% 3.9%;
-                    --secondary: 240 4.8% 95.9%;
-                    --secondary-foreground: 240 5.9% 10%;
-                    --muted: 240 4.8% 95.9%;
-                    --muted-foreground: 240 3.8% 46.1%;
-                    --accent: 240 4.8% 95.9%;
-                    --accent-foreground: 240 5.9% 10%;
-                    --border: 240 5.9% 90%;
-                    --input: 240 5.9% 90%;
                 }
                 .no-print {
                     display: none !important;
@@ -290,4 +289,5 @@ export default function PrintReceiptPage() {
     </div>
   );
 }
+
 
