@@ -27,14 +27,14 @@ import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useAuth, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { signInAnonymously, updateProfile, User as FirebaseUser } from 'firebase/auth';
-import { collection, query, where, getDocs, limit, doc } from 'firebase/firestore';
-import { User as AppUser, CompanyProfile } from '@/lib/types';
-import { logActivity } from '@/lib/activity-log';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { CompanyProfile } from '@/lib/types';
 import { useDoc } from '@/firebase/firestore/use-doc';
+import { doc } from 'firebase/firestore';
 import Image from 'next/image';
 
 const formSchema = z.object({
+  email: z.string().email({ message: "Please enter a valid email." }),
   pin: z.string().length(4, { message: 'PIN must be exactly 4 digits.' }).regex(/^\d+$/, { message: 'PIN must contain only numbers.' }),
 });
 
@@ -52,6 +52,7 @@ export default function LoginPage() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      email: '',
       pin: '',
     },
   });
@@ -64,52 +65,23 @@ export default function LoginPage() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    if (!firestore || !auth) {
+    if (!auth) {
         toast({ variant: 'destructive', title: 'Error', description: 'System not ready. Please try again.' });
         setIsLoading(false);
         return;
     }
     
     try {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where('pin', '==', values.pin), where('isEnabled', '==', true), limit(1));
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-            toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid PIN or user is disabled.' });
-            setIsLoading(false);
-            return;
-        }
-
-        const userDoc = querySnapshot.docs[0];
-        const userData = userDoc.data() as AppUser;
-
-        const userCredential = await signInAnonymously(auth);
-        
-        if (userCredential.user) {
-            await updateProfile(userCredential.user, {
-                displayName: userData.username,
-            });
-            
-            // Pass the user object directly since the hook's user might not be updated yet
-            logActivity({
-              firestore,
-              user: userCredential.user,
-              action: 'login',
-              entityType: 'User',
-              entityId: userData.id,
-              details: `User ${userData.username} logged in.`
-            });
-        }
-        
-        toast({ title: 'Login Successful', description: `Welcome back, ${userData.username}!` });
-
-    } catch (error) {
+        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.pin);
+        toast({ title: 'Login Successful', description: `Welcome back, ${userCredential.user.displayName || userCredential.user.email}!` });
+        // The useEffect will handle the redirect to /dashboard
+    } catch (error: any) {
         console.error("Login failed:", error);
+        // Avoid user enumeration attacks by providing a generic error message.
         toast({
             variant: 'destructive',
             title: 'Login Failed',
-            description: (error as Error).message || 'An unexpected error occurred.',
+            description: 'Invalid email or PIN. Please try again.',
         });
     } finally {
         setIsLoading(false);
@@ -135,11 +107,27 @@ export default function LoginPage() {
           ) : null}
         </div>
         <CardTitle className="text-2xl">{companyProfile?.name || 'Adroit Admin'}</CardTitle>
-        <CardDescription>Enter your 4-digit PIN to access the dashboard.</CardDescription>
+        <CardDescription>Enter your email and 4-digit PIN to access the dashboard.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+             <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input 
+                        type="email" 
+                        placeholder="you@example.com" {...field} 
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="pin"
@@ -168,7 +156,7 @@ export default function LoginPage() {
       </CardContent>
        <CardFooter>
         <p className="text-xs text-center text-muted-foreground w-full">
-          Use your assigned 4-digit PIN to log in.
+          Use your email and assigned 4-digit PIN to log in.
         </p>
       </CardFooter>
     </Card>

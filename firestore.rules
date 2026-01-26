@@ -7,7 +7,7 @@
  *
  * Key Security Decisions:
  * - Authenticated Access: Most create, update, and delete operations are permitted for any authenticated user.
- * - Login Access: Unauthenticated users are allowed to query the `users` collection for the sole purpose of matching a PIN to log in.
+ * - Login Access: Login is handled by Firebase Authentication, not by reading the users collection. The users collection is no longer publicly readable.
  * - Company Profile & Landing Page: Publicly readable so the login/landing page can display dynamic content. Write access is restricted.
  * - Default Deny: Unspecified operations or paths are implicitly denied.
  */
@@ -46,10 +46,10 @@ service cloud.firestore {
 
     /**
      * @description Manages user profiles. Signed-in users can manage profiles.
-     * Unauthenticated users can query for login purposes.
+     * The collection is NOT publicly queryable for security.
      */
     match /users/{userId} {
-      allow list: if !isSignedIn() || isSignedIn(); // Allow querying for PIN login OR if signed in for user management.
+      allow list: if isSignedIn(); // Block unauthenticated queries
       allow get, write: if isSignedIn(); // Restrict direct doc access to signed-in users.
     }
 

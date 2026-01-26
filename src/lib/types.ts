@@ -1,5 +1,4 @@
 
-
 export interface CustomerDocument {
   id: string;
   name: string;
@@ -9,7 +8,7 @@ export interface CustomerDocument {
 
 export interface User {
   id: string;
-  name: string;
+  name?: string; // name is not on the default user object
   email: string;
   status: 'ACTIVE' | 'DISABLED';
   avatar?: string;
