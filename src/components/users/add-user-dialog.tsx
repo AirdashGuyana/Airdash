@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -23,13 +24,17 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useState } from 'react';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus, Camera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { setDoc, doc } from 'firebase/firestore';
-import { useFirestore, useUser } from '@/firebase';
-import { Switch } from '../ui/switch';
-import { v4 as uuidv4 } from 'uuid';
+import { Textarea } from '@/components/ui/textarea';
+import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { useAuth, useFirestore, useUser } from '@/firebase';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
+import { IdCaptureDialog } from '../customers/id-capture-dialog';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { Switch } from '../ui/switch';
 
 
 const userFormSchema = z.object({
@@ -43,7 +48,9 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
+  const auth = useAuth();
   const { user } = useUser();
+
 
   const form = useForm<z.infer<typeof userFormSchema>>({
     resolver: zodResolver(userFormSchema),
@@ -56,20 +63,30 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
   });
 
   async function onSubmit(values: z.infer<typeof userFormSchema>) {
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Firestore is unavailable.' });
+    if (!firestore || !auth) {
+      toast({ variant: 'destructive', title: 'Error', description: 'System is not ready.' });
       return;
     }
     setIsSubmitting(true);
     
-    const userId = uuidv4();
-    const userData = {
-      id: userId,
-      ...values,
-      status: values.isEnabled ? 'ACTIVE' : 'DISABLED',
-    };
+    // This is an implementation detail to meet Firebase's password length requirement
+    // while allowing users to use a 4-digit PIN.
+    const compositePassword = values.pin + values.pin;
 
     try {
+        // Step 1: Create user in Firebase Auth
+        const userCredential = await createUserWithEmailAndPassword(auth, values.email, compositePassword);
+
+        // Step 2: Create user document in Firestore, using the UID from Auth
+        const userId = userCredential.user.uid;
+        const userData = {
+          id: userId,
+          username: values.username,
+          email: values.email,
+          pin: values.pin, // Store the raw 4-digit PIN for recovery/update purposes
+          isEnabled: values.isEnabled,
+        };
+
         await setDoc(doc(firestore, 'users', userId), userData);
         
         logActivity({
@@ -82,16 +99,23 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
         });
 
         toast({
-            title: 'User Profile Added',
-            description: `Successfully added ${values.username} with their PIN.`,
+            title: 'User Added',
+            description: `Successfully added ${values.username}.`,
         });
         onFinished();
-    } catch (error) {
-        console.error("Error adding user profile:", error);
+    } catch (error: any) {
+        console.error("Error adding user:", error);
+        let description = 'Could not add user.';
+        if (error.code === 'auth/email-already-in-use') {
+            description = 'This email address is already in use by another account.';
+        } else if (error.message) {
+            description = error.message;
+        }
+
         toast({
             variant: 'destructive',
             title: 'Error',
-            description: 'Could not add user profile.',
+            description: description,
         });
     } finally {
         setIsSubmitting(false);

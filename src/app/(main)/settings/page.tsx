@@ -2,7 +2,7 @@
 
 'use client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { useFirestore, useUser, useMemoFirebase, useAuth } from "@/firebase";
 import { Loader2, Save, Upload, PlusCircle, Trash2, User as UserIcon } from "lucide-react";
 import { z } from "zod";
 import { useForm, useFieldArray } from "react-hook-form";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { collection, query, where, doc, updateDoc, setDoc } from "firebase/firestore";
+import { updatePassword } from 'firebase/auth';
 import { useEffect, useState, useRef } from "react";
 import type { User as AppUser, CompanyProfile, LandingPageSettings } from "@/lib/types";
 import { useDoc } from "@/firebase/firestore/use-doc";
@@ -661,11 +662,13 @@ function CompanyProfileForm() {
 function UpdatePinForm() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
+    const auth = useAuth();
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const userQuery = useMemoFirebase(() => (firestore && user?.displayName) ? query(collection(firestore, "users"), where("username", "==", user.displayName)) : null, [firestore, user]);
-    const { data: userData, isLoading: isAppUserLoading } = useCollection<AppUser>(userQuery);
-    const appUser = userData?.[0];
+    
+    // We get the app user profile from Firestore based on the authenticated user's UID.
+    const userProfileRef = useMemoFirebase(() => (firestore && user?.uid) ? doc(firestore, "users", user.uid) : null, [firestore, user]);
+    const { data: appUser, isLoading: isAppUserLoading } = useDoc<AppUser>(userProfileRef);
 
     const form = useForm<z.infer<typeof updatePinSchema>>({
         resolver: zodResolver(updatePinSchema),
@@ -673,17 +676,31 @@ function UpdatePinForm() {
     });
 
     async function onSubmit(values: z.infer<typeof updatePinSchema>) {
-        if (!firestore || !appUser) return toast({ variant: "destructive", title: "Cannot update PIN. User data not found." });
+        if (!firestore || !appUser || !auth.currentUser) return toast({ variant: "destructive", title: "Cannot update PIN. User data not found." });
         if (values.currentPin !== appUser.pin) return form.setError("currentPin", { type: "manual", message: "Current PIN is incorrect." });
         if (values.newPin === values.currentPin) return form.setError("newPin", { type: "manual", message: "New PIN cannot be the same as the old one." });
+        
         setIsSubmitting(true);
         try {
+            // Step 1: Update the password in Firebase Auth
+            const newCompositePassword = values.newPin + values.newPin;
+            await updatePassword(auth.currentUser, newCompositePassword);
+
+            // Step 2: Update the PIN in the Firestore document
             const userDocRef = doc(firestore, 'users', appUser.id);
             await updateDoc(userDocRef, { pin: values.newPin });
+            
             toast({ title: "PIN Updated", description: "Your PIN has been changed successfully." });
             form.reset();
-        } catch (error) {
-            toast({ variant: "destructive", title: "Update Failed", description: "Could not update your PIN." });
+        } catch (error: any) {
+            console.error("PIN Update Error:", error);
+            let description = "Could not update your PIN.";
+            if (error.code === 'auth/requires-recent-login') {
+                description = "This is a sensitive action. Please log out and log back in before changing your PIN.";
+            } else if (error.message) {
+                description = error.message;
+            }
+            toast({ variant: "destructive", title: "Update Failed", description: description });
         } finally {
             setIsSubmitting(false);
         }

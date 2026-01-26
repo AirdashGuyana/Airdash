@@ -71,17 +71,27 @@ export default function LoginPage() {
         return;
     }
     
+    // This is an implementation detail to meet Firebase's password length requirement
+    // while allowing users to use a 4-digit PIN.
+    const password = values.pin + values.pin;
+
     try {
-        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.pin);
+        const userCredential = await signInWithEmailAndPassword(auth, values.email, password);
         toast({ title: 'Login Successful', description: `Welcome back, ${userCredential.user.displayName || userCredential.user.email}!` });
         // The useEffect will handle the redirect to /dashboard
     } catch (error: any) {
         console.error("Login failed:", error);
-        // Avoid user enumeration attacks by providing a generic error message.
+        
+        let description = 'Invalid email or PIN. Please try again.';
+        if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+            // Keep generic message for security
+            description = 'Invalid email or PIN. Please try again.';
+        }
+        
         toast({
             variant: 'destructive',
             title: 'Login Failed',
-            description: 'Invalid email or PIN. Please try again.',
+            description: description,
         });
     } finally {
         setIsLoading(false);
