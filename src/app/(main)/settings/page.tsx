@@ -11,18 +11,14 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { collection, query, where, doc, updateDoc, setDoc } from "firebase/firestore";
-import { updatePassword } from 'firebase/auth';
+import { doc, setDoc } from "firebase/firestore";
 import { useEffect, useState, useRef } from "react";
-import type { User as AppUser, CompanyProfile, LandingPageSettings } from "@/lib/types";
+import type { CompanyProfile, LandingPageSettings } from "@/lib/types";
 import { useDoc } from "@/firebase/firestore/use-doc";
-import { useCollection } from "@/firebase/firestore/use-collection";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IconPicker } from "@/components/icon-picker";
 
@@ -37,7 +33,6 @@ const companyProfileSchema = z.object({
     website: z.string().optional().or(z.literal('')),
     tin: z.string().optional(),
 });
-const updatePinSchema = z.object({ currentPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), newPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), confirmPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/) }).refine((data) => data.newPin === data.confirmPin, { message: "New PINs do not match.", path: ["confirmPin"] });
 const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDescription: z.string().optional(), heroButtonText: z.string().optional(), heroButtonLink: z.string().optional(), heroImageUrl: z.string().optional() });
 const aboutUsSettingsSchema = z.object({ aboutUsTagline: z.string().optional(), aboutUsHeading: z.string().optional(), aboutUsDescription: z.string().optional(), aboutUsImageUrl: z.string().optional() });
 const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.string().min(1, "Title is required."), description: z.string().min(1, "Description is required."), icon: z.string().optional() })).optional() });
@@ -659,72 +654,6 @@ function CompanyProfileForm() {
     );
 }
 
-function UpdatePinForm() {
-    const { user, isUserLoading } = useUser();
-    const firestore = useFirestore();
-    const auth = useAuth();
-    const { toast } = useToast();
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    // We get the app user profile from Firestore based on the authenticated user's UID.
-    const userProfileRef = useMemoFirebase(() => (firestore && user?.uid) ? doc(firestore, "users", user.uid) : null, [firestore, user]);
-    const { data: appUser, isLoading: isAppUserLoading } = useDoc<AppUser>(userProfileRef);
-
-    const form = useForm<z.infer<typeof updatePinSchema>>({
-        resolver: zodResolver(updatePinSchema),
-        defaultValues: { currentPin: "", newPin: "", confirmPin: "" },
-    });
-
-    async function onSubmit(values: z.infer<typeof updatePinSchema>) {
-        if (!firestore || !appUser || !auth.currentUser) return toast({ variant: "destructive", title: "Cannot update PIN. User data not found." });
-        if (values.currentPin !== appUser.pin) return form.setError("currentPin", { type: "manual", message: "Current PIN is incorrect." });
-        if (values.newPin === values.currentPin) return form.setError("newPin", { type: "manual", message: "New PIN cannot be the same as the old one." });
-        
-        setIsSubmitting(true);
-        try {
-            // Step 1: Update the password in Firebase Auth
-            const newCompositePassword = values.newPin + values.newPin;
-            await updatePassword(auth.currentUser, newCompositePassword);
-
-            // Step 2: Update the PIN in the Firestore document
-            const userDocRef = doc(firestore, 'users', appUser.id);
-            await updateDoc(userDocRef, { pin: values.newPin });
-            
-            toast({ title: "PIN Updated", description: "Your PIN has been changed successfully." });
-            form.reset();
-        } catch (error: any) {
-            console.error("PIN Update Error:", error);
-            let description = "Could not update your PIN.";
-            if (error.code === 'auth/requires-recent-login') {
-                description = "This is a sensitive action. Please log out and log back in before changing your PIN.";
-            } else if (error.message) {
-                description = error.message;
-            }
-            toast({ variant: "destructive", title: "Update Failed", description: description });
-        } finally {
-            setIsSubmitting(false);
-        }
-    }
-
-    if (isUserLoading || isAppUserLoading) return <Skeleton className="h-80 w-full" />;
-
-    return (
-        <Card>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)}>
-                    <CardHeader><CardTitle>Update Your PIN</CardTitle><CardDescription>Change the 4-digit PIN you use to log in.</CardDescription></CardHeader>
-                    <CardContent className="space-y-4">
-                        <FormField control={form.control} name="currentPin" render={({ field }) => (<FormItem><FormLabel>Current PIN</FormLabel><FormControl><Input type="password" inputMode="numeric" maxLength={4} {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={form.control} name="newPin" render={({ field }) => (<FormItem><FormLabel>New PIN</FormLabel><FormControl><Input type="password" inputMode="numeric" maxLength={4} {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={form.control} name="confirmPin" render={({ field }) => (<FormItem><FormLabel>Confirm New PIN</FormLabel><FormControl><Input type="password" inputMode="numeric" maxLength={4} {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    </CardContent>
-                    <CardFooter><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}Update PIN</Button></CardFooter>
-                </form>
-            </Form>
-        </Card>
-    );
-}
-
 // #endregion
 
 export default function SettingsPage() {
@@ -750,7 +679,6 @@ export default function SettingsPage() {
                 </TabsList>
                 <TabsContent value="general" className="mt-6 space-y-6">
                     <CompanyProfileForm />
-                    <UpdatePinForm />
                 </TabsContent>
                 <TabsContent value="landing-page" className="mt-6 space-y-6">
                     <HeroSettingsForm />

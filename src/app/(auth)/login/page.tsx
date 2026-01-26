@@ -35,7 +35,7 @@ import Image from 'next/image';
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
-  pin: z.string().length(4, { message: 'PIN must be exactly 4 digits.' }).regex(/^\d+$/, { message: 'PIN must contain only numbers.' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
 });
 
 export default function LoginPage() {
@@ -53,7 +53,7 @@ export default function LoginPage() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       email: '',
-      pin: '',
+      password: '',
     },
   });
 
@@ -71,21 +71,17 @@ export default function LoginPage() {
         return;
     }
     
-    // This is an implementation detail to meet Firebase's password length requirement
-    // while allowing users to use a 4-digit PIN.
-    const password = values.pin + values.pin;
-
     try {
-        const userCredential = await signInWithEmailAndPassword(auth, values.email, password);
+        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
         toast({ title: 'Login Successful', description: `Welcome back, ${userCredential.user.displayName || userCredential.user.email}!` });
         // The useEffect will handle the redirect to /dashboard
     } catch (error: any) {
         console.error("Login failed:", error);
         
-        let description = 'Invalid email or PIN. Please try again.';
+        let description = 'Invalid email or password. Please try again.';
         if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
             // Keep generic message for security
-            description = 'Invalid email or PIN. Please try again.';
+            description = 'Invalid email or password. Please try again.';
         }
         
         toast({
@@ -117,7 +113,7 @@ export default function LoginPage() {
           ) : null}
         </div>
         <CardTitle className="text-2xl">{companyProfile?.name || 'Adroit Admin'}</CardTitle>
-        <CardDescription>Enter your email and 4-digit PIN to access the dashboard.</CardDescription>
+        <CardDescription>Enter your email and password to access the dashboard.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -140,17 +136,14 @@ export default function LoginPage() {
             />
             <FormField
               control={form.control}
-              name="pin"
+              name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>PIN</FormLabel>
+                  <FormLabel>Password</FormLabel>
                   <FormControl>
                     <Input 
-                        type="password" 
-                        inputMode="numeric"
-                        maxLength={4}
-                        placeholder="••••" {...field} 
-                        className="text-center text-2xl tracking-[1.5rem]"
+                        type="password"
+                        placeholder="••••••••" {...field} 
                     />
                   </FormControl>
                   <FormMessage />
@@ -166,7 +159,7 @@ export default function LoginPage() {
       </CardContent>
        <CardFooter>
         <p className="text-xs text-center text-muted-foreground w-full">
-          Use your email and assigned 4-digit PIN to log in.
+          Use your email and assigned password to log in.
         </p>
       </CardFooter>
     </Card>

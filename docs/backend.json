@@ -23,19 +23,13 @@
         "isEnabled": {
           "type": "boolean",
           "description": "Indicates whether the user account is enabled."
-        },
-        "pin": {
-          "type": "string",
-          "description": "The user's 4-digit PIN for login.",
-          "pattern": "^[0-9]{4}$"
         }
       },
       "required": [
         "id",
         "username",
         "email",
-        "isEnabled",
-        "pin"
+        "isEnabled"
       ]
     },
     "Role": {
@@ -774,4 +768,3 @@
     "reasoning": "The Firestore structure is designed for an internal CMS where all authenticated users have full access. The concept of roles and admin-specific access is removed to simplify the system. All collections are accessible for read and write by any signed-in user."
   }
 }
-
