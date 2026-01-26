@@ -1,16 +1,4 @@
 
-/**
- * Core Philosophy: This ruleset allows any authenticated user to perform all actions.
- * It is designed for an internal CMS where all users are trusted.
- *
- * Data Structure: The data is organized into flat, top-level collections.
- *
- * Key Security Decisions:
- * - Authenticated Access: Most create, update, and delete operations are permitted for any authenticated user.
- * - Login Access: Login is handled by Firebase Authentication, not by reading the users collection. The users collection is no longer publicly readable.
- * - Company Profile & Landing Page: Publicly readable so the login/landing page can display dynamic content. Write access is restricted.
- * - Default Deny: Unspecified operations or paths are implicitly denied.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -46,11 +34,11 @@ service cloud.firestore {
 
     /**
      * @description Manages user profiles. Signed-in users can manage profiles.
-     * The collection is NOT publicly queryable for security.
      */
     match /users/{userId} {
-      allow list: if isSignedIn(); // Block unauthenticated queries
-      allow get, write: if isSignedIn(); // Restrict direct doc access to signed-in users.
+      allow list, get: if isSignedIn();
+      allow create, delete: if isSignedIn();
+      allow update: if isSignedIn() && idIsImmutable();
     }
 
     /**
@@ -61,11 +49,10 @@ service cloud.firestore {
     }
 
     /**
-     * @description Stores an immutable audit trail of user actions. Users can create their own log entries.
+     * @description Stores an immutable audit trail. Users can create entries, but not change them.
      */
     match /activity_logs/{logId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow read, create: if isSignedIn();
       allow update, delete: if false;
     }
 
@@ -75,7 +62,8 @@ service cloud.firestore {
      */
     match /customers/{customerId} {
       allow get: if true;
-      allow list, write: if isSignedIn();
+      allow list, create, delete: if isSignedIn();
+      allow update: if isSignedIn() && idIsImmutable();
     }
     
     /**
@@ -84,12 +72,12 @@ service cloud.firestore {
      */
     match /transactions/{transactionId} {
       allow get: if true;
-      allow list, write: if isSignedIn();
+      allow list, create, delete: if isSignedIn();
+      allow update: if isSignedIn() && idIsImmutable();
     }
     
     /**
-     * @description Manages company profile data. This is publicly readable for the login page,
-     * but only signed-in users can modify it.
+     * @description Manages company profile data. Publicly readable for the login page.
      */
     match /company_profile/{profileId} {
       allow read: if true;
@@ -97,7 +85,7 @@ service cloud.firestore {
     }
 
     /**
-     * @description Manages landing page content. This is publicly readable for all visitors.
+     * @description Manages landing page content. Publicly readable for all visitors.
      */
     match /landing_page_settings/{settingsId} {
       allow read: if true;
@@ -108,8 +96,7 @@ service cloud.firestore {
      * @description Manages billing settings.
      */
     match /billing_settings/{settingsId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if isSignedIn();
     }
 
      /**
