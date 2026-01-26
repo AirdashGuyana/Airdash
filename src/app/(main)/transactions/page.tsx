@@ -266,7 +266,54 @@ export default function TransactionsPage() {
     },
   });
   
-  const totalValue = form.watch('total');
+  useEffect(() => {
+    const subscription = form.watch((value, { name, type }) => {
+      if (type !== 'change' || !name) return;
+
+      const amountDwt = value.amountDwt || 0;
+      const priceDwt = value.priceDwt || 0;
+      const total = value.total || 0;
+      
+      let newTotal = total;
+      let recalculateTaxes = false;
+
+      if (name === 'amountDwt' || name === 'priceDwt') {
+        if (amountDwt > 0 && priceDwt > 0) {
+          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
+          if (newTotal !== total) {
+            form.setValue('total', newTotal, { shouldValidate: true });
+            recalculateTaxes = true;
+          }
+        }
+      } 
+      else if (name === 'total') {
+        if (amountDwt > 0 && total >= 0) {
+          const newPriceDwt = parseFloat((total / amountDwt).toFixed(2));
+          if (Math.abs(newPriceDwt - (priceDwt || 0)) > 0.001) {
+            form.setValue('priceDwt', newPriceDwt, { shouldValidate: true });
+          }
+        }
+        recalculateTaxes = true;
+        newTotal = total;
+      }
+      
+      if (recalculateTaxes) {
+          if (newTotal > 0) {
+            const g = newTotal + (newTotal * 0.075);
+            const t = (g - newTotal) / 3;
+            const r = t * 2;
+            if (g !== value.g) form.setValue('g', parseFloat(g.toFixed(2)));
+            if (t !== value.t) form.setValue('t', parseFloat(t.toFixed(2)));
+            if (r !== value.r) form.setValue('r', parseFloat(r.toFixed(2)));
+          } else {
+            if (value.g !== 0) form.setValue('g', 0);
+            if (value.t !== 0) form.setValue('t', 0);
+            if (value.r !== 0) form.setValue('r', 0);
+          }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
 
   const handleCustomerSearch = (name: string) => {
     if (name && customers) {
@@ -314,21 +361,6 @@ export default function TransactionsPage() {
       setIsNewCustomer(false);
     }
   };
-
-  useEffect(() => {
-    if (totalValue > 0) {
-      const g = totalValue + (totalValue * 0.075);
-      const t = (g - totalValue) / 3;
-      const r = t * 2;
-      form.setValue('g', parseFloat(g.toFixed(2)));
-      form.setValue('t', parseFloat(t.toFixed(2)));
-      form.setValue('r', parseFloat(r.toFixed(2)));
-    } else {
-        form.setValue('g', 0);
-        form.setValue('t', 0);
-        form.setValue('r', 0);
-    }
-  }, [totalValue, form]);
   
   const handleReceiptFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -426,7 +458,7 @@ export default function TransactionsPage() {
   const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
     const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
-    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
     const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
     return `${firstInitial}${lastInitial}-${uniqueId}`;
   };

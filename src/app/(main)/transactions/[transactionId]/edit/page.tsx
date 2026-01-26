@@ -91,7 +91,54 @@ export default function EditTransactionPage() {
     },
   });
 
-  const totalValue = form.watch('total');
+  useEffect(() => {
+    const subscription = form.watch((value, { name, type }) => {
+      if (type !== 'change' || !name) return;
+
+      const amountDwt = value.amountDwt || 0;
+      const priceDwt = value.priceDwt || 0;
+      const total = value.total || 0;
+      
+      let newTotal = total;
+      let recalculateTaxes = false;
+
+      if (name === 'amountDwt' || name === 'priceDwt') {
+        if (amountDwt > 0 && priceDwt > 0) {
+          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
+          if (newTotal !== total) {
+            form.setValue('total', newTotal, { shouldValidate: true });
+            recalculateTaxes = true;
+          }
+        }
+      } 
+      else if (name === 'total') {
+        if (amountDwt > 0 && total >= 0) {
+          const newPriceDwt = parseFloat((total / amountDwt).toFixed(2));
+          if (Math.abs(newPriceDwt - (priceDwt || 0)) > 0.001) {
+            form.setValue('priceDwt', newPriceDwt, { shouldValidate: true });
+          }
+        }
+        recalculateTaxes = true;
+        newTotal = total;
+      }
+      
+      if (recalculateTaxes) {
+          if (newTotal > 0) {
+            const g = newTotal + (newTotal * 0.075);
+            const t = (g - newTotal) / 3;
+            const r = t * 2;
+            if (g !== value.g) form.setValue('g', parseFloat(g.toFixed(2)));
+            if (t !== value.t) form.setValue('t', parseFloat(t.toFixed(2)));
+            if (r !== value.r) form.setValue('r', parseFloat(r.toFixed(2)));
+          } else {
+            if (value.g !== 0) form.setValue('g', 0);
+            if (value.t !== 0) form.setValue('t', 0);
+            if (value.r !== 0) form.setValue('r', 0);
+          }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
 
   useEffect(() => {
     if (transaction) {
@@ -110,21 +157,6 @@ export default function EditTransactionPage() {
       });
     }
   }, [transaction, form]);
-
-  useEffect(() => {
-    if (totalValue > 0) {
-      const g = totalValue + (totalValue * 0.075);
-      const t = (g - totalValue) / 3;
-      const r = t * 2;
-      form.setValue('g', parseFloat(g.toFixed(2)));
-      form.setValue('t', parseFloat(t.toFixed(2)));
-      form.setValue('r', parseFloat(r.toFixed(2)));
-    } else {
-        form.setValue('g', 0);
-        form.setValue('t', 0);
-        form.setValue('r', 0);
-    }
-  }, [totalValue, form]);
 
   async function onSubmit(values: TransactionFormData) {
     if (!firestore || !transactionRef) {
