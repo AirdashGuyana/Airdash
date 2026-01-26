@@ -497,8 +497,10 @@ export default function TransactionsPage() {
                 }
             }
             
-            const docRef = await addDoc(collection(firestore, 'customers'), newCustomerData);
-            customerId = docRef.id;
+            const newCustomerId = doc(collection(firestore, 'customers')).id;
+            const customerDocRef = doc(firestore, 'customers', newCustomerId);
+            await setDoc(customerDocRef, { ...newCustomerData, id: newCustomerId });
+            customerId = newCustomerId;
 
             logActivity({
               firestore,

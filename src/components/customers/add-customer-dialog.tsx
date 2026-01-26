@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -34,7 +35,7 @@ import { useState } from 'react';
 import { Loader2, Plus, Camera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, setDoc, doc } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
@@ -151,14 +152,17 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     delete (customerData as any).sdNumber;
 
     try {
-        const docRef = await addDoc(collection(firestore, 'customers'), customerData);
+        const newCustomerId = doc(collection(firestore, 'customers')).id;
+        const customerDocRef = doc(firestore, 'customers', newCustomerId);
+
+        await setDoc(customerDocRef, { ...customerData, id: newCustomerId });
         
         logActivity({
           firestore,
           user,
           action: 'create',
           entityType: 'Customer',
-          entityId: docRef.id,
+          entityId: newCustomerId,
           details: `Created new customer: ${formattedName}`
         });
 
