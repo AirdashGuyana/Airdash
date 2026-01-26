@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -104,13 +103,13 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>
-                        {transaction.purity && (
+                        {transaction.purity ? (
                             <div className="py-1.5 px-3 flex justify-between border-b">
                                 <p>Purity</p>
                                 <p>{transaction.purity}%</p>
                             </div>
-                        )}
-                         <div className="py-2 px-3 flex justify-between bg-black text-primary-foreground font-bold print-total-row">
+                        ) : null}
+                         <div className="py-2 px-3 flex justify-between bg-black text-primary font-bold print-total-row">
                             <p>Total</p>
                             <p>{formatCurrency(transaction.total)}</p>
                         </div>
@@ -276,10 +275,6 @@ export default function PrintReceiptPage() {
                     background-color: black !important;
                     color: hsl(var(--primary)) !important;
                 }
-                .print-total-row p {
-                     color: hsl(var(--primary-foreground)) !important;
-                     font-weight: 600;
-                }
             }
         `}</style>
 
@@ -307,3 +302,4 @@ export default function PrintReceiptPage() {
     </div>
   );
 }
+    
