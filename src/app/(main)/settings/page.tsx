@@ -33,7 +33,7 @@ const companyProfileSchema = z.object({
     phone: z.string().min(1, "Phone number is required."),
     logoUrl: z.string().optional(),
     email: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')),
-    website: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
+    website: z.string().optional().or(z.literal('')),
     tin: z.string().optional(),
 });
 const updatePinSchema = z.object({ currentPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), newPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/), confirmPin: z.string().length(4, "Must be 4 digits").regex(/^\d{4}$/) }).refine((data) => data.newPin === data.confirmPin, { message: "New PINs do not match.", path: ["confirmPin"] });
@@ -41,8 +41,8 @@ const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDe
 const aboutUsSettingsSchema = z.object({ aboutUsTagline: z.string().optional(), aboutUsHeading: z.string().optional(), aboutUsDescription: z.string().optional(), aboutUsImageUrl: z.string().optional() });
 const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.string().min(1, "Title is required."), description: z.string().min(1, "Description is required."), icon: z.string().optional() })).optional() });
 const testimonialsSettingsSchema = z.object({ testimonials: z.array(z.object({ id: z.string(), quote: z.string().min(1, "Quote is required."), author: z.string().min(1, "Author is required."), authorTitle: z.string().optional(), avatarUrl: z.string().optional() })).optional() });
-const contactSettingsSchema = z.object({ contactPersons: z.array(z.object({ id: z.string(), name: z.string().min(1, "Name is required"), number: z.string().min(1, "Number is required"), location: z.string().optional() })).optional(), contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), businessHours: z.string().optional(), facebookUrl: z.string().url().optional().or(z.literal('')), instagramUrl: z.string().url().optional().or(z.literal('')), twitterUrl: z.string().url().optional().or(z.literal('')), linkedinUrl: z.string().url().optional().or(z.literal('')) });
-const footerSettingsSchema = z.object({ copyrightText: z.string().optional(), poweredByText: z.string().optional(), poweredByLogoUrl: z.string().optional(), poweredByLink: z.string().optional(), developerName: z.string().optional(), developerLink: z.string().url().optional().or(z.literal('')), developerLogoUrl: z.string().optional(), developerEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), developerPhone: z.string().optional() });
+const contactSettingsSchema = z.object({ contactPersons: z.array(z.object({ id: z.string(), name: z.string().min(1, "Name is required"), number: z.string().min(1, "Number is required"), location: z.string().optional() })).optional(), contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), businessHours: z.string().optional(), facebookUrl: z.string().optional().or(z.literal('')), instagramUrl: z.string().optional().or(z.literal('')), twitterUrl: z.string().optional().or(z.literal('')), linkedinUrl: z.string().optional().or(z.literal('')) });
+const footerSettingsSchema = z.object({ copyrightText: z.string().optional(), poweredByText: z.string().optional(), poweredByLogoUrl: z.string().optional(), poweredByLink: z.string().optional(), developerName: z.string().optional(), developerLink: z.string().optional().or(z.literal('')), developerLogoUrl: z.string().optional(), developerEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), developerPhone: z.string().optional() });
 
 
 const useLandingPageSettings = () => {
