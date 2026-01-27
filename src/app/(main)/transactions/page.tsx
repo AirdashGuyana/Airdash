@@ -76,7 +76,7 @@ const transactionFormSchema = z.object({
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
   priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
-  purity: z.coerce.number().min(0).max(100).optional(),
+  purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
   usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
@@ -275,6 +275,16 @@ export default function TransactionsPage() {
   useEffect(() => {
     const subscription = form.watch((value, { name, type }) => {
       if (type !== 'change' || !name) return;
+
+      if (name === 'wetWeight' || name === 'dryWeight') {
+        const wetWeight = value.wetWeight || 0;
+        const dryWeight = value.dryWeight || 0;
+        if (wetWeight > 0 && dryWeight > 0) {
+            const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
+            const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
+            form.setValue('purity', finalPurity, { shouldValidate: true });
+        }
+      }
 
       const amountDwt = value.amountDwt || 0;
       const priceDwt = value.priceDwt || 0;
@@ -939,12 +949,9 @@ export default function TransactionsPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Purity (%)</FormLabel>
-                         <div className="flex gap-2">
-                            <FormControl>
-                                <Input type="number" placeholder="0.0" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
-                            </FormControl>
-                            <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('purity', val)} />
-                         </div>
+                        <FormControl>
+                            <Input type="number" placeholder="0.0" {...field} readOnly className="bg-muted"/>
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}

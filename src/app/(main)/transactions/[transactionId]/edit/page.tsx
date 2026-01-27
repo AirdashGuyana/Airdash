@@ -40,7 +40,7 @@ const transactionFormSchema = z.object({
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0),
   priceDwt: z.coerce.number().min(0),
-  purity: z.coerce.number().min(0).max(100).optional(),
+  purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
   er: z.coerce.number().min(0),
   usRate: z.coerce.number().min(0),
@@ -101,6 +101,16 @@ export default function EditTransactionPage() {
   useEffect(() => {
     const subscription = form.watch((value, { name, type }) => {
       if (type !== 'change' || !name) return;
+      
+      if (name === 'wetWeight' || name === 'dryWeight') {
+        const wetWeight = value.wetWeight || 0;
+        const dryWeight = value.dryWeight || 0;
+        if (wetWeight > 0 && dryWeight > 0) {
+            const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
+            const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
+            form.setValue('purity', finalPurity, { shouldValidate: true });
+        }
+      }
 
       const amountDwt = value.amountDwt || 0;
       const priceDwt = value.priceDwt || 0;
@@ -316,7 +326,7 @@ export default function EditTransactionPage() {
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Purity (%)</FormLabel>
-                                <FormControl><Input type="number" {...field} /></FormControl>
+                                <FormControl><Input type="number" {...field} readOnly className="bg-muted" /></FormControl>
                                 <FormMessage />
                                 </FormItem>
                             )}
@@ -447,5 +457,4 @@ export default function EditTransactionPage() {
     </div>
   );
 }
-
     
