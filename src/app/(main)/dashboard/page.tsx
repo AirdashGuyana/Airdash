@@ -2,11 +2,11 @@
 
 import { useMemo } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt } from 'lucide-react';
+import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt, MoreHorizontal, Printer, Trash2 } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
 import { format, parse, startOfMonth, getMonth, getYear } from 'date-fns';
@@ -19,6 +19,29 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart';
 import { QuickActionsBar } from '@/components/dashboard/quick-actions-bar';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
+import { logActivity } from '@/lib/activity-log';
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const SALES_THRESHOLD = 2000000;
 
@@ -27,6 +50,91 @@ const toTitleCase = (str: string) => {
   return str.replace(
     /\w\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
+};
+
+const DeleteTransactionAction = ({ transactionId, customerName }: { transactionId: string; customerName: string }) => {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const { user } = useUser();
+
+  const handleDelete = () => {
+    if (!firestore || !user) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not perform action.',
+      });
+      return;
+    }
+    const transactionDocRef = doc(firestore, 'transactions', transactionId);
+    deleteDocumentNonBlocking(transactionDocRef);
+
+    logActivity({
+      firestore,
+      user,
+      action: 'delete',
+      entityType: 'Transaction',
+      entityId: transactionId,
+      details: `Deleted transaction for ${customerName}`,
+    });
+
+    toast({
+      title: 'Transaction Deleted',
+      description: `Successfully deleted transaction.`,
+    });
+  };
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <div className="relative flex w-full cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
+          <Trash2 className="mr-2 h-4 w-4" />
+          Delete
+        </div>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This action cannot be undone. This will permanently delete this transaction record.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
+
+const TransactionActions = ({ transaction }: { transaction: Transaction }) => {
+  const router = useRouter();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-8 w-8 p-0">
+          <span className="sr-only">Open menu</span>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuItem onClick={() => router.push(`/transactions/${transaction.id}/edit`)}>
+          Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => window.open(`/transactions/${transaction.id}/print`, '_blank')}>
+          <Printer className="mr-2 h-4 w-4" />
+          Print Receipt
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DeleteTransactionAction transactionId={transaction.id} customerName={transaction.customerName} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
 
@@ -247,14 +355,15 @@ export default function DashboardPage() {
                 <CardContent className="space-y-4">
                     {recentTransactions?.map(tx => (
                         <div key={tx.id} className="flex items-center justify-between">
-                            <div>
+                            <div className="flex-1">
                                 <p className="font-medium">{toTitleCase(tx.customerName)}</p>
                                 <p className="text-sm text-muted-foreground">{formatDate(tx.date)}</p>
                             </div>
-                            <div className="text-right">
+                            <div className="text-right mr-2">
                                 <p className="font-semibold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(tx.total)}</p>
                                 <Link href={`/customers/${tx.customerId}`} className="text-sm text-muted-foreground hover:underline">View Customer</Link>
                             </div>
+                            <TransactionActions transaction={tx} />
                         </div>
                     ))}
                      <Button asChild variant="outline" className="w-full mt-4">
