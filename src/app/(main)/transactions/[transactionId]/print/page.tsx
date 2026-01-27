@@ -19,7 +19,7 @@ import { QRCode } from '@/components/qrcode';
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\w\S*/g,
+    /\\w\\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -95,11 +95,29 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                     <h3 className="font-semibold text-sm mb-1.5 print:mb-1">Purchase Summary</h3>
                     <div className="flow-root text-sm print:text-xs">
                        <div className="border rounded-md">
-                        <div className="py-1.5 px-3 flex justify-between">
+                        {transaction.wetWeight && (
+                            <div className="py-1.5 px-3 flex justify-between border-b">
+                                <p>Wet Weight</p>
+                                <p>{transaction.wetWeight.toFixed(2)}</p>
+                            </div>
+                        )}
+                        {transaction.dryWeight && (
+                            <div className="py-1.5 px-3 flex justify-between border-b">
+                                <p>Dry Weight</p>
+                                <p>{transaction.dryWeight.toFixed(2)}</p>
+                            </div>
+                        )}
+                        {transaction.beforeSmelt && (
+                            <div className="py-1.5 px-3 flex justify-between border-b">
+                                <p>Before Smelt</p>
+                                <p>{transaction.beforeSmelt.toFixed(2)}</p>
+                            </div>
+                        )}
+                        <div className="py-1.5 px-3 flex justify-between border-y">
                             <p>Amount (DWT)</p>
                             <p>{transaction.amountDwt.toFixed(2)}</p>
                         </div>
-                         <div className="py-1.5 px-3 flex justify-between border-y">
+                         <div className="py-1.5 px-3 flex justify-between border-b">
                             <p>Price (DWT)</p>
                             <p>{formatCurrency(transaction.priceDwt)}</p>
                         </div>

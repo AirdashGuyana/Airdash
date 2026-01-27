@@ -33,6 +33,7 @@ import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { logActivity } from '@/lib/activity-log';
+import { Separator } from '@/components/ui/separator';
 
 const transactionFormSchema = z.object({
   date: z.string().min(1, { message: 'A date is required.'}),
@@ -46,6 +47,9 @@ const transactionFormSchema = z.object({
   g: z.coerce.number().min(0),
   r: z.coerce.number().min(0),
   t: z.coerce.number().min(0),
+  beforeSmelt: z.coerce.number().optional(),
+  dryWeight: z.coerce.number().optional(),
+  wetWeight: z.coerce.number().optional(),
 });
 
 type TransactionFormData = z.infer<typeof transactionFormSchema>;
@@ -53,7 +57,7 @@ type TransactionFormData = z.infer<typeof transactionFormSchema>;
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\w\S*/g,
+    /\\w\\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -88,6 +92,9 @@ export default function EditTransactionPage() {
       g: 0,
       r: 0,
       t: 0,
+      beforeSmelt: 0,
+      dryWeight: 0,
+      wetWeight: 0,
     },
   });
 
@@ -154,6 +161,9 @@ export default function EditTransactionPage() {
         g: transaction.g,
         r: transaction.r,
         t: transaction.t,
+        beforeSmelt: transaction.beforeSmelt,
+        dryWeight: transaction.dryWeight,
+        wetWeight: transaction.wetWeight,
       });
     }
   }, [transaction, form]);
@@ -321,6 +331,42 @@ export default function EditTransactionPage() {
                                 <FormMessage />
                                 </FormItem>
                             )}
+                            />
+                        </div>
+                        <Separator />
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="wetWeight"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Wet Weight</FormLabel>
+                                        <FormControl><Input type="number" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="dryWeight"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Dry Weight</FormLabel>
+                                        <FormControl><Input type="number" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="beforeSmelt"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Before Smelt</FormLabel>
+                                        <FormControl><Input type="number" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
                             />
                         </div>
                     </CardContent>

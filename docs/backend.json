@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "User": {
@@ -262,6 +261,18 @@
         "isPrinted": {
           "type": "boolean",
           "description": "Indicates whether the transaction receipt has been printed."
+        },
+        "beforeSmelt": {
+          "type": "number",
+          "description": "The weight before smelting."
+        },
+        "dryWeight": {
+          "type": "number",
+          "description": "The dry weight."
+        },
+        "wetWeight": {
+          "type": "number",
+          "description": "The wet weight."
         }
       },
       "required": [
@@ -308,8 +319,7 @@
         },
         "website": {
             "type": "string",
-            "description": "The company's website URL.",
-            "format": "uri"
+            "description": "The company's website URL."
         },
         "tin": {
             "type": "string",
@@ -493,8 +503,7 @@
         },
         "developerLink": {
             "type": "string",
-            "description": "Link to the developer's website or portfolio.",
-            "format": "uri"
+            "description": "Link to the developer's website or portfolio."
         },
         "developerLogoUrl": {
             "type": "string",

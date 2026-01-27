@@ -77,6 +77,9 @@ export interface Transaction {
         seconds: number;
         nanoseconds: number;
     } | any;
+    beforeSmelt?: number;
+    dryWeight?: number;
+    wetWeight?: number;
 }
 
 export interface CompanyProfile {

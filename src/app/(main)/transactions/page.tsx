@@ -92,12 +92,15 @@ const transactionFormSchema = z.object({
   tin: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
+  beforeSmelt: z.coerce.number().optional(),
+  dryWeight: z.coerce.number().optional(),
+  wetWeight: z.coerce.number().optional(),
 });
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\w\S*/g,
+    /\\w\\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -458,7 +461,7 @@ export default function TransactionsPage() {
   const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
     const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
-    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : '';
     const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
     return `${firstInitial}${lastInitial}-${uniqueId}`;
   };
@@ -558,6 +561,9 @@ export default function TransactionsPage() {
             createdAt: serverTimestamp(),
             receiptUrl: values.receiptUrl || '',
             isPrinted: false, // Always false on creation for the queue
+            beforeSmelt: values.beforeSmelt,
+            dryWeight: values.dryWeight,
+            wetWeight: values.wetWeight,
         };
         
         const txRef = doc(firestore, 'transactions', transactionId);
@@ -973,70 +979,112 @@ export default function TransactionsPage() {
                     )}
                   />
               </div>
-              
+
               <Accordion type="single" collapsible className="w-full">
-                  <AccordionItem value="item-1">
-                      <AccordionTrigger>Tax Calculation</AccordionTrigger>
-                      <AccordionContent>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4">
-                              <FormField
-                                  control={form.control}
-                                  name="er"
-                                  render={({ field }) => (
-                                      <FormItem>
-                                      <FormLabel>ER$</FormLabel>
-                                      <div className="flex gap-2">
-                                          <FormControl>
-                                              <Input type="number" placeholder="0.00" {...field} />
-                                          </FormControl>
-                                          <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} />
-                                      </div>
-                                      <FormMessage />
-                                      </FormItem>
-                                  )}
-                                  />
-                                  <FormField
-                                  control={form.control}
-                                  name="g"
-                                  render={({ field }) => (
-                                      <FormItem>
-                                      <FormLabel>G$</FormLabel>
-                                      <FormControl>
-                                          <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                                      </FormControl>
-                                      <FormMessage />
-                                      </FormItem>
-                                  )}
-                                  />
-                                  <FormField
-                                  control={form.control}
-                                  name="r"
-                                  render={({ field }) => (
-                                      <FormItem>
-                                      <FormLabel>R$</FormLabel>
-                                      <FormControl>
-                                          <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                                      </FormControl>
-                                      <FormMessage />
-                                      </FormItem>
-                                  )}
-                                  />
-                                  <FormField
-                                  control={form.control}
-                                  name="t"
-                                  render={({ field }) => (
-                                      <FormItem>
-                                      <FormLabel>T$</FormLabel>
-                                      <FormControl>
-                                          <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                                      </FormControl>
-                                      <FormMessage />
-                                      </FormItem>
-                                  )}
-                                  />
-                          </div>
-                      </AccordionContent>
-                  </AccordionItem>
+                <AccordionItem value="item-2">
+                    <AccordionTrigger>
+                        <p className="text-sm font-medium text-foreground">Additional Weights (Optional)</p>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
+                            <FormField
+                                control={form.control}
+                                name="wetWeight"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Wet Weight</FormLabel>
+                                        <FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="dryWeight"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Dry Weight</FormLabel>
+                                        <FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="beforeSmelt"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Before Smelt</FormLabel>
+                                        <FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
+                    </AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="item-3">
+                    <AccordionTrigger>Tax Calculation</AccordionTrigger>
+                    <AccordionContent>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4">
+                            <FormField
+                                control={form.control}
+                                name="er"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>ER$</FormLabel>
+                                    <div className="flex gap-2">
+                                        <FormControl>
+                                            <Input type="number" placeholder="0.00" {...field} />
+                                        </FormControl>
+                                        <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} />
+                                    </div>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                                <FormField
+                                control={form.control}
+                                name="g"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>G$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                                <FormField
+                                control={form.control}
+                                name="r"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>R$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                                <FormField
+                                control={form.control}
+                                name="t"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>T$</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                        </div>
+                    </AccordionContent>
+                </AccordionItem>
               </Accordion>
               
               <div className="space-y-2">
