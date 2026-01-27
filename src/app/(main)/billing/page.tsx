@@ -58,6 +58,7 @@ export default function BillingPage() {
             perUserRate: billingSettings?.perUserRate ?? 250,
         };
         
+        // Calculate current total usage
         const totalCustomers = customers?.length ?? 0;
         const totalTransactions = transactions?.length ?? 0;
         const totalUsers = users?.length ?? 0;
@@ -68,18 +69,31 @@ export default function BillingPage() {
             if (c.idImageUrlBack) totalFiles++;
             totalFiles += c.documents?.length ?? 0;
         });
-        transactions?.forEach(t => {
-            // Assuming receiptUrl is a field, add it if needed
-        });
 
-        const usage = { totalCustomers, totalTransactions, totalUsers, totalFiles };
+        const currentUsage = { totalCustomers, totalTransactions, totalUsers, totalFiles };
 
-        const customerCost = totalCustomers * rates.perCustomerRate;
-        const transactionCost = totalTransactions * rates.perTransactionRate;
-        const userCost = totalUsers * rates.perUserRate;
-        const fileCost = totalFiles * rates.perFileRate;
+        // Find the last bill's usage stats to calculate the delta
+        const lastBill = billingHistory?.[0]; // History is sorted desc by month
+        const lastUsage = lastBill?.usage ?? {
+            totalCustomers: 0,
+            totalTransactions: 0,
+            totalUsers: 0,
+            totalFiles: 0,
+        };
+
+        // Calculate the delta (new items since last bill)
+        const deltaCustomers = Math.max(0, currentUsage.totalCustomers - lastUsage.totalCustomers);
+        const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastUsage.totalTransactions);
+        const deltaUsers = Math.max(0, currentUsage.totalUsers - lastUsage.totalUsers);
+        const deltaFiles = Math.max(0, currentUsage.totalFiles - lastUsage.totalFiles);
         
-        const totalCost = customerCost + transactionCost + userCost + fileCost;
+        // Calculate the cost based on the delta
+        const customerCost = deltaCustomers * rates.perCustomerRate;
+        const transactionCost = deltaTransactions * rates.perTransactionRate;
+        const userCost = deltaUsers * rates.perUserRate;
+        const fileCost = deltaFiles * rates.perFileRate;
+        
+        const estimatedCostForPeriod = customerCost + transactionCost + userCost + fileCost;
 
         const currentMonthKey = format(new Date(), 'yyyy-MM');
         const isBillGenerated = billingHistory?.some(h => h.month === currentMonthKey) ?? false;
@@ -88,7 +102,12 @@ export default function BillingPage() {
             ?.filter(h => h.status === 'unpaid')
             .reduce((acc, h) => acc + h.amount, 0) ?? 0;
 
-        return { usage, currentEstimate: totalCost, totalAmountDue: outstandingAmount, isBillGeneratedForCurrentMonth: isBillGenerated };
+        return { 
+            usage: currentUsage, 
+            currentEstimate: estimatedCostForPeriod, 
+            totalAmountDue: outstandingAmount, 
+            isBillGeneratedForCurrentMonth: isBillGenerated 
+        };
     }, [customers, transactions, users, billingSettings, billingHistory]);
 
     const handleGenerateBill = async () => {
@@ -104,7 +123,7 @@ export default function BillingPage() {
             amount: currentEstimate,
             status: 'unpaid',
             createdAt: serverTimestamp(),
-            usage,
+            usage, // Store the CUMULATIVE usage totals at the time of billing for the next delta calculation
         };
 
         try {
@@ -185,7 +204,7 @@ export default function BillingPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Wallet />Current Month's Estimate</CardTitle>
-                        <CardDescription>This is an un-billed estimate based on real-time usage.</CardDescription>
+                        <CardDescription>Estimated cost for new usage since the last bill was generated.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
@@ -240,10 +259,10 @@ export default function BillingPage() {
                                             <p className="text-2xl font-bold">{formatCurrencyGYD(item.amount)}</p>
                                             <Separator />
                                             <div className="text-xs text-muted-foreground space-y-1 pt-2">
-                                                <p>Customers: {item.usage.totalCustomers}</p>
-                                                <p>Transactions: {item.usage.totalTransactions}</p>
-                                                <p>Files: {item.usage.totalFiles}</p>
-                                                <p>Users: {item.usage.totalUsers}</p>
+                                                <p>Total Customers at time of billing: {item.usage.totalCustomers}</p>
+                                                <p>Total Transactions at time of billing: {item.usage.totalTransactions}</p>
+                                                <p>Total Files at time of billing: {item.usage.totalFiles}</p>
+                                                <p>Total Users at time of billing: {item.usage.totalUsers}</p>
                                             </div>
                                         </CardContent>
                                         {item.status === 'unpaid' && (
@@ -269,4 +288,5 @@ export default function BillingPage() {
             </Card>
         </div>
     );
-}
+
+    
