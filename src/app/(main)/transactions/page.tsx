@@ -276,21 +276,23 @@ export default function TransactionsPage() {
     const subscription = form.watch((values, { name, type }) => {
       if (type !== 'change' || !name) return;
 
+      // Purity Calculation
       if (name === 'wetWeight' || name === 'dryWeight') {
-        const wetWeight = values.wetWeight || 0;
-        const dryWeight = values.dryWeight || 0;
+        const wetWeight = parseFloat(String(values.wetWeight) || '0');
+        const dryWeight = parseFloat(String(values.dryWeight) || '0');
+
         if (wetWeight > 0 && dryWeight > 0) {
             const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
             const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
             form.setValue('purity', finalPurity, { shouldValidate: true });
         } else {
-             form.setValue('purity', 0, { shouldValidate: true });
+            form.setValue('purity', 0, { shouldValidate: true });
         }
       }
 
-      const amountDwt = values.amountDwt || 0;
-      const priceDwt = values.priceDwt || 0;
-      const total = values.total || 0;
+      const amountDwt = parseFloat(String(values.amountDwt) || '0');
+      const priceDwt = parseFloat(String(values.priceDwt) || '0');
+      const total = parseFloat(String(values.total) || '0');
       
       let newTotal = total;
       let recalculateTaxes = false;
@@ -307,7 +309,7 @@ export default function TransactionsPage() {
       else if (name === 'total') {
         if (amountDwt > 0 && total >= 0) {
           const newPriceDwt = parseFloat((total / amountDwt).toFixed(2));
-          if (Math.abs(newPriceDwt - (priceDwt || 0)) > 0.001) {
+          if (Math.abs(newPriceDwt - priceDwt) > 0.001) {
             form.setValue('priceDwt', newPriceDwt, { shouldValidate: true });
           }
         }
