@@ -266,6 +266,9 @@ export default function TransactionsPage() {
       receiptUrl: '',
       idImageUrlFront: '',
       idImageUrlBack: '',
+      beforeSmelt: 0,
+      dryWeight: 0,
+      wetWeight: 0,
     },
   });
   

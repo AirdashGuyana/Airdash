@@ -154,16 +154,16 @@ export default function EditTransactionPage() {
         district: transaction.district,
         amountDwt: transaction.amountDwt,
         priceDwt: transaction.priceDwt,
-        purity: transaction.purity,
+        purity: transaction.purity ?? 0,
         total: transaction.total,
         er: transaction.er,
         usRate: transaction.usRate,
         g: transaction.g,
         r: transaction.r,
         t: transaction.t,
-        beforeSmelt: transaction.beforeSmelt,
-        dryWeight: transaction.dryWeight,
-        wetWeight: transaction.wetWeight,
+        beforeSmelt: transaction.beforeSmelt ?? 0,
+        dryWeight: transaction.dryWeight ?? 0,
+        wetWeight: transaction.wetWeight ?? 0,
       });
     }
   }, [transaction, form]);
