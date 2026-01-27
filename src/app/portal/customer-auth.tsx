@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Customer } from '@/lib/types';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { useFirestore } from '@/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -11,7 +11,7 @@ import { Loader2 } from 'lucide-react';
 interface CustomerAuthContextType {
   customer: Customer | null;
   isLoading: boolean;
-  login: (accountNumber: string, idNumber: string) => Promise<boolean>;
+  login: (accountNumber: string, pin: string) => Promise<Customer | null>;
   logout: () => void;
 }
 
@@ -27,21 +27,16 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const customerId = sessionStorage.getItem('customerId');
     if (customerId && firestore) {
-      // This is a simplified check. In a real app, you might re-validate the session.
-      // For now, we assume if the ID is there, they are "logged in".
-      // A full implementation would fetch the customer data here.
-      // This part is kept simple to avoid re-fetching on every page load.
-      // The layout will handle the actual data fetching.
       setIsLoading(false);
     } else {
       setIsLoading(false);
     }
   }, [firestore]);
 
-  const login = async (accountNumber: string, idNumber: string) => {
+  const login = async (accountNumber: string, pin: string) => {
     if (!firestore) {
       toast({ variant: 'destructive', title: 'Error', description: 'System not ready.' });
-      return false;
+      return null;
     }
 
     setIsLoading(true);
@@ -51,26 +46,31 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       const querySnapshot = await getDocs(q);
 
       if (querySnapshot.empty) {
-        toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid Account Number or ID Number.' });
-        return false;
+        toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid Account Number or PIN.' });
+        return null;
       }
       
-      const foundCustomer = querySnapshot.docs.find(doc => doc.data().idNumber === idNumber.trim());
+      const foundCustomerDoc = querySnapshot.docs[0];
+      const foundCustomer = { ...foundCustomerDoc.data(), id: foundCustomerDoc.id } as Customer;
 
-      if (foundCustomer) {
-        const customerData = { ...foundCustomer.data(), id: foundCustomer.id } as Customer;
-        setCustomer(customerData);
-        sessionStorage.setItem('customerId', customerData.id);
-        toast({ title: 'Login Successful', description: `Welcome, ${customerData.name}!` });
-        return true;
+      if (!foundCustomer.isPortalEnabled) {
+          toast({ variant: 'destructive', title: 'Access Denied', description: 'Portal access is not enabled for this account.' });
+          return null;
+      }
+
+      if (foundCustomer.portalPin === pin.trim()) {
+        setCustomer(foundCustomer);
+        sessionStorage.setItem('customerId', foundCustomer.id);
+        toast({ title: 'Login Successful', description: `Welcome, ${foundCustomer.name}!` });
+        return foundCustomer;
       } else {
-        toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid Account Number or ID Number.' });
-        return false;
+        toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid Account Number or PIN.' });
+        return null;
       }
     } catch (error) {
       console.error(error);
       toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
-      return false;
+      return null;
     } finally {
       setIsLoading(false);
     }

@@ -62,28 +62,35 @@ function PortalHeader() {
 function PortalLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const firestore = useFirestore();
   const [isClient, setIsClient] = useState(false);
-  
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  const [customerId, setCustomerId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isClient) {
-      const customerId = sessionStorage.getItem('customerId');
-      if (!customerId && pathname !== '/portal/login') {
-        router.replace('/portal/login');
-      }
+    setIsClient(true);
+    setCustomerId(sessionStorage.getItem('customerId'));
+  }, []);
+
+  const customerRef = useMemoFirebase(() => customerId ? doc(firestore, 'customers', customerId) : null, [firestore, customerId]);
+  const { data: customer, isLoading: isCustomerLoading } = useDoc<Customer>(customerRef);
+  
+  useEffect(() => {
+    if (!isClient || isCustomerLoading) return;
+
+    if (!customerId && pathname !== '/portal/login') {
+      router.replace('/portal/login');
+    } else if (customer && customer.portalPinHasBeenChanged === false && pathname !== '/portal/force-change-pin') {
+      router.replace('/portal/force-change-pin');
     }
-  }, [router, pathname, isClient]);
+  }, [router, pathname, isClient, customerId, customer, isCustomerLoading]);
 
   // If we are on the login page, don't show the header
   if (pathname === '/portal/login') {
     return <>{children}</>;
   }
-
-  // A simple loading check for the initial session verification
-  if (!isClient || (!sessionStorage.getItem('customerId') && pathname !== '/portal/login')) {
+  
+  // While checking session or loading customer data, show a loader
+  if (!isClient || isCustomerLoading || (!customer && customerId) ) {
       return (
             <div className="flex h-screen w-screen items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin" />

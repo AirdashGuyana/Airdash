@@ -20,7 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
@@ -33,8 +33,9 @@ import Image from 'next/image';
 import { useCustomerAuth } from '../customer-auth';
 
 const formSchema = z.object({
-  accountNumber: z.string().min(1, { message: 'Please enter your Account Number.' }),
-  idNumber: z.string().min(1, { message: 'Please enter your ID Number.' }),
+  accountNumberPrefix: z.string().length(2, { message: "2 letters" }),
+  accountNumberSuffix: z.string().min(1, { message: "Required" }),
+  pin: z.string().min(4, { message: 'PIN is required.' }),
 });
 
 export default function CustomerLoginPage() {
@@ -42,6 +43,10 @@ export default function CustomerLoginPage() {
   const { login, isLoading: isAuthLoading } = useCustomerAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  
+  const prefixRef = useRef<HTMLInputElement>(null);
+  const suffixRef = useRef<HTMLInputElement>(null);
+
 
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, 'company_profile', 'main') : null, [firestore]);
   const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
@@ -49,13 +54,13 @@ export default function CustomerLoginPage() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      accountNumber: '',
-      idNumber: '',
+      accountNumberPrefix: '',
+      accountNumberSuffix: '',
+      pin: '',
     },
   });
   
   useEffect(() => {
-    // If user is already logged in (e.g. session restored), redirect
     if (sessionStorage.getItem('customerId')) {
       router.replace('/portal/dashboard');
     }
@@ -63,9 +68,15 @@ export default function CustomerLoginPage() {
 
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    const success = await login(values.accountNumber, values.idNumber);
-    if (success) {
-      router.push('/portal/dashboard');
+    const accountNumber = `${values.accountNumberPrefix.toUpperCase()}-${values.accountNumberSuffix}`;
+    const customer = await login(accountNumber, values.pin);
+    
+    if (customer) {
+        if (customer.portalPinHasBeenChanged === false) {
+            router.push('/portal/force-change-pin');
+        } else {
+            router.push('/portal/dashboard');
+        }
     }
   }
   
@@ -94,30 +105,62 @@ export default function CustomerLoginPage() {
         <CardContent>
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                control={form.control}
-                name="accountNumber"
-                render={({ field }) => (
-                    <FormItem>
+                <FormItem>
                     <FormLabel>Account Number</FormLabel>
-                    <FormControl>
-                        <Input 
-                            placeholder="e.g. JD-123456" {...field} 
+                    <div className="flex items-center gap-2">
+                        <FormField
+                            control={form.control}
+                            name="accountNumberPrefix"
+                            render={({ field }) => (
+                                <FormControl>
+                                    <Input 
+                                        ref={prefixRef}
+                                        placeholder="XX"
+                                        className="w-16 text-center"
+                                        maxLength={2}
+                                        {...field}
+                                        onChange={(e) => {
+                                            field.onChange(e);
+                                            if (e.target.value.length === 2) {
+                                                suffixRef.current?.focus();
+                                            }
+                                        }}
+                                    />
+                                </FormControl>
+                            )}
                         />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
+                        <span className="font-bold text-muted-foreground">-</span>
+                         <FormField
+                            control={form.control}
+                            name="accountNumberSuffix"
+                            render={({ field }) => (
+                                <FormControl>
+                                    <Input 
+                                        ref={suffixRef}
+                                        placeholder="123456"
+                                        className="flex-1"
+                                        type="number"
+                                        {...field}
+                                    />
+                                </FormControl>
+                            )}
+                        />
+                    </div>
+                    <FormMessage>
+                        {form.formState.errors.accountNumberPrefix?.message || form.formState.errors.accountNumberSuffix?.message}
+                    </FormMessage>
+                </FormItem>
+
                 <FormField
                 control={form.control}
-                name="idNumber"
+                name="pin"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>ID Number</FormLabel>
+                    <FormLabel>PIN</FormLabel>
                     <FormControl>
                         <Input 
-                            placeholder="Your National ID Number" {...field} 
+                            type="password"
+                            placeholder="Your PIN" {...field} 
                         />
                     </FormControl>
                     <FormMessage />
@@ -133,7 +176,7 @@ export default function CustomerLoginPage() {
         </CardContent>
         <CardFooter>
             <p className="text-xs text-center text-muted-foreground w-full">
-            Use the Account Number and ID Number associated with your profile.
+            Use the Account Number and PIN provided by the administrator.
             </p>
         </CardFooter>
         </Card>

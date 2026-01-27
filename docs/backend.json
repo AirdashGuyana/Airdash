@@ -165,6 +165,18 @@
             },
             "required": ["id", "name", "url", "createdAt"]
           }
+        },
+        "isPortalEnabled": {
+          "type": "boolean",
+          "description": "Indicates whether the customer has portal access enabled."
+        },
+        "portalPin": {
+          "type": "string",
+          "description": "The customer's PIN for portal access."
+        },
+        "portalPinHasBeenChanged": {
+          "type": "boolean",
+          "description": "Flag to indicate if the customer has changed their initial temporary PIN."
         }
       },
       "required": [

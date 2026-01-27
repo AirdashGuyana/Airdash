@@ -52,6 +52,9 @@ export interface Customer {
     seconds: number;
     nanoseconds: number;
   } | any;
+  isPortalEnabled?: boolean;
+  portalPin?: string;
+  portalPinHasBeenChanged?: boolean;
 }
 
 export interface Transaction {

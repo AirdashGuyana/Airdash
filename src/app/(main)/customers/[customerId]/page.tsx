@@ -10,11 +10,11 @@ import { Customer, Transaction, CustomerDocument } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText, Trash2, Upload, Eye } from 'lucide-react';
+import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText, Trash2, Upload, Eye, KeyRound } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import Image from 'next/image';
 import { transactionColumns } from './transaction-columns';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { useEffect, useRef, useState } from 'react';
@@ -23,6 +23,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
@@ -72,6 +74,108 @@ function DocumentViewer({ document }: { document: CustomerDocument }) {
                 </div>
             </DialogContent>
         </Dialog>
+    )
+}
+
+function PortalAccessCard({ customer, customerRef }: { customer: Customer, customerRef: any}) {
+    const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [generatedPin, setGeneratedPin] = useState<string | null>(null);
+
+    const handleTogglePortalAccess = async (isEnabled: boolean) => {
+        if (!customerRef || !user) return;
+        setIsSubmitting(true);
+        try {
+            await updateDoc(customerRef, { isPortalEnabled: isEnabled });
+
+            logActivity({
+              firestore,
+              user,
+              action: 'update',
+              entityType: 'Customer',
+              entityId: customer.id,
+              details: `Customer portal ${isEnabled ? 'enabled' : 'disabled'} for ${customer.name}`
+            });
+
+            toast({ title: 'Portal Access Updated', description: `Customer portal has been ${isEnabled ? 'enabled' : 'disabled'}.` });
+        } catch(e) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not update portal access.' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleGeneratePin = async () => {
+        if (!customerRef || !user) return;
+        setIsSubmitting(true);
+        const newPin = Math.floor(100000 + Math.random() * 900000).toString(); // 6-digit PIN
+        try {
+            await updateDoc(customerRef, { 
+                portalPin: newPin,
+                portalPinHasBeenChanged: false,
+                isPortalEnabled: true // Also enable portal if generating a pin
+            });
+
+            logActivity({
+              firestore,
+              user,
+              action: 'update',
+              entityType: 'Customer',
+              entityId: customer.id,
+              details: `Generated new temporary PIN for ${customer.name}`
+            });
+
+            setGeneratedPin(newPin); // Show PIN in dialog
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not generate PIN.' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Customer Portal Access</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between rounded-lg border p-3 shadow-sm">
+                        <div className="space-y-0.5">
+                            <p className="text-sm font-medium">Portal Enabled</p>
+                            <p className="text-xs text-muted-foreground">
+                                {customer.isPortalEnabled ? 'Customer can log in to the portal.' : 'Customer cannot log in.'}
+                            </p>
+                        </div>
+                        <Switch
+                            checked={customer.isPortalEnabled}
+                            onCheckedChange={handleTogglePortalAccess}
+                            disabled={isSubmitting}
+                        />
+                    </div>
+                     <Button onClick={handleGeneratePin} disabled={isSubmitting} className="w-full">
+                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />}
+                        {customer.portalPin ? 'Reset Temporary PIN' : 'Generate Temporary PIN'}
+                    </Button>
+                </CardContent>
+            </Card>
+            <AlertDialog open={!!generatedPin} onOpenChange={(open) => !open && setGeneratedPin(null)}>
+                 <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Temporary PIN Generated</AlertDialogTitle>
+                        <p>Please provide this temporary PIN to the customer. They will be required to change it on their first login.</p>
+                    </AlertDialogHeader>
+                    <div className="my-8 text-center">
+                        <p className="text-4xl font-bold tracking-widest bg-muted p-4 rounded-md">{generatedPin}</p>
+                    </div>
+                    <AlertDialogFooter>
+                        <Button onClick={() => setGeneratedPin(null)}>Close</Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
     )
 }
 
@@ -339,6 +443,7 @@ export default function CustomerDetailsPage() {
          </div>
 
         <div className="xl:col-span-2 space-y-6">
+            <PortalAccessCard customer={customer} customerRef={customerRef} />
             <Card>
                 <CardHeader><CardTitle>ID Images</CardTitle></CardHeader>
                 <CardContent className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4">
