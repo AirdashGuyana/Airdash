@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, orderBy, doc, addDoc, serverTimestamp, writeBatch, updateDoc, setDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, addDoc, serverTimestamp, writeBatch, updateDoc, setDoc, getDocs } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { ChatChannel, ChatMessage, User as AppUser } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,12 +10,30 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon } from 'lucide-react';
+import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import Image from 'next/image';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { logActivity } from '@/lib/activity-log';
+
 
 // Main Chat Page Component
 export default function ChatPage() {
@@ -59,6 +77,14 @@ export default function ChatPage() {
         }
     }, [channels, selectedChannelId]);
 
+     const handleChannelDeleted = (deletedChannelId: string) => {
+        if (selectedChannelId === deletedChannelId) {
+            // Select a different channel. Fallback to 'general' or the first available one.
+            const nextChannel = channels?.find(c => c.id !== deletedChannelId);
+            setSelectedChannelId(nextChannel ? nextChannel.id : null);
+        }
+    };
+
     if (areChannelsLoading || !user) {
         return <div className="flex h-full w-full items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
@@ -72,6 +98,7 @@ export default function ChatPage() {
                     selectedChannelId={selectedChannelId}
                     onSelectChannel={setSelectedChannelId}
                     openCreateChannelDialog={() => setIsCreateChannelOpen(true)}
+                    onChannelDeleted={handleChannelDeleted}
                 />
                 <div className="border rounded-lg flex flex-col h-full">
                     {selectedChannelId ? (
@@ -89,8 +116,105 @@ export default function ChatPage() {
     );
 }
 
+function ChannelActions({ channel, onChannelDeleted }: { channel: ChatChannel, onChannelDeleted: (id: string) => void }) {
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const { user } = useUser();
+
+    const handleDeleteChannel = async () => {
+        if (!firestore || !user) return;
+        setIsDeleting(true);
+
+        try {
+            const batch = writeBatch(firestore);
+            
+            // Delete all messages in the subcollection
+            const messagesRef = collection(firestore, `chat_channels/${channel.id}/messages`);
+            const messagesSnapshot = await getDocs(messagesRef);
+            messagesSnapshot.forEach(doc => {
+                batch.delete(doc.ref);
+            });
+
+            // Delete the channel itself
+            const channelRef = doc(firestore, 'chat_channels', channel.id);
+            batch.delete(channelRef);
+
+            await batch.commit();
+
+            logActivity({
+                firestore,
+                user,
+                action: 'delete',
+                entityType: 'ChatChannel',
+                entityId: channel.id,
+                details: `Deleted channel: #${channel.name}`
+            });
+            
+            toast({ title: "Channel Deleted", description: `Channel #${channel.name} has been deleted.` });
+            onChannelDeleted(channel.id);
+
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not delete channel.' });
+            console.error(error);
+        } finally {
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
+        }
+    };
+
+    // The 'general' channel cannot be deleted.
+    if (channel.id === 'general') {
+        return null;
+    }
+
+    return (
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-6 w-6">
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem
+                        className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                        onSelect={(e) => { e.preventDefault(); setIsDeleteDialogOpen(true); }}
+                    >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Channel
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the <strong>#{channel.name}</strong> channel and all of its messages. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleDeleteChannel}
+                            disabled={isDeleting}
+                            className="bg-destructive hover:bg-destructive/90"
+                        >
+                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
+    );
+}
+
 // ChannelList Component
-function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog: () => void }) {
+function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog, onChannelDeleted }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog: () => void, onChannelDeleted: (id: string) => void }) {
     return (
         <div className="border rounded-lg p-2 flex flex-col">
             <div className="flex items-center justify-between p-2">
@@ -100,15 +224,24 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
             <ScrollArea className="flex-1">
                 <div className="space-y-1">
                 {channels.map(channel => (
-                    <Button
+                    <div
                         key={channel.id}
-                        variant={selectedChannelId === channel.id ? 'secondary' : 'ghost'}
-                        className="w-full justify-start flex-col items-start h-auto py-2"
-                        onClick={() => onSelectChannel(channel.id)}
+                        className={cn(
+                            "group w-full flex items-center justify-between rounded-md",
+                            selectedChannelId === channel.id ? 'bg-secondary' : 'hover:bg-muted/50'
+                        )}
                     >
-                        <div className="font-semibold"># {channel.name}</div>
-                        <div className="text-xs text-muted-foreground truncate w-full">{channel.lastMessageAuthor}: {channel.lastMessageText}</div>
-                    </Button>
+                        <button
+                            className="w-full text-left justify-start flex-col items-start h-auto py-2 px-3"
+                            onClick={() => onSelectChannel(channel.id)}
+                        >
+                            <div className="font-semibold"># {channel.name}</div>
+                            <div className="text-xs text-muted-foreground truncate w-full">{channel.lastMessageAuthor}: {channel.lastMessageText}</div>
+                        </button>
+                        <div className="pr-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <ChannelActions channel={channel} onChannelDeleted={onChannelDeleted} />
+                        </div>
+                    </div>
                 ))}
                 </div>
             </ScrollArea>
