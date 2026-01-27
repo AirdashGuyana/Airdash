@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
-import { LogOut, User as UserIcon, Home, BarChart, Users, BookText, Receipt, UserPlus, List, Settings, CreditCard } from 'lucide-react';
+import { LogOut, User as UserIcon, Home, BarChart, Users, BookText, Receipt, UserPlus, List, Settings, CreditCard, MessageSquare } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
@@ -65,6 +65,7 @@ export function AppHeader() {
                         <span className="sr-only">{companyProfile?.name || 'Adroit Admin'}</span>
                     </Link>
                     <Link href="/dashboard" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Home className="h-5 w-5" />Dashboard</Link>
+                    <Link href="/chat" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><MessageSquare className="h-5 w-5" />Chat</Link>
                     <Link href="/customers" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><UserPlus className="h-5 w-5" />Customers</Link>
                     <Link href="/transactions" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Receipt className="h-5 w-5" />Transactions</Link>
                      <Link href="/queue" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><List className="h-5 w-5" />Queue</Link>

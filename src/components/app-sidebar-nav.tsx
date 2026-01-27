@@ -2,12 +2,13 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard } from 'lucide-react';
+import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
+  { href: '/chat', icon: MessageSquare, label: 'Chat' },
   { href: '/customers', icon: UserPlus, label: 'Customers' },
   { href: '/transactions', icon: Receipt, label: 'Transactions' },
   { href: '/queue', icon: List, label: 'Queue' },

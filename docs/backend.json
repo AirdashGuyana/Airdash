@@ -603,6 +603,40 @@
         "status",
         "createdAt"
       ]
+    },
+    "ChatChannel": {
+      "title": "Chat Channel",
+      "type": "object",
+      "description": "Represents a chat channel for communication between users.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "memberIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageAuthor": { "type": "string" }
+      },
+      "required": ["id", "name", "memberIds", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "type": "object",
+      "description": "Represents a single message within a chat channel.",
+      "properties": {
+        "id": { "type": "string" },
+        "channelId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatar": { "type": "string", "format": "uri" },
+        "text": { "type": "string" },
+        "fileUrl": { "type": "string", "format": "uri" },
+        "fileName": { "type": "string" },
+        "fileType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "channelId", "authorId", "authorName", "createdAt"]
     }
   },
   "auth": {
@@ -770,6 +804,27 @@
               "name": "historyId",
               "description": "The unique identifier of the billing history entry."
             }
+          ]
+        }
+      },
+      {
+        "path": "/chat_channels/{channelId}",
+        "definition": {
+          "entityName": "ChatChannel",
+          "schema": { "$ref": "#/backend/entities/ChatChannel" },
+          "description": "Stores chat channel information.",
+          "params": [{ "name": "channelId", "description": "The unique ID of the chat channel."}]
+        }
+      },
+      {
+        "path": "/chat_channels/{channelId}/messages/{messageId}",
+        "definition": {
+          "entityName": "ChatMessage",
+          "schema": { "$ref": "#/backend/entities/ChatMessage" },
+          "description": "Stores messages for a specific chat channel.",
+          "params": [
+            { "name": "channelId", "description": "The unique ID of the parent chat channel." },
+            { "name": "messageId", "description": "The unique ID of the chat message." }
           ]
         }
       }

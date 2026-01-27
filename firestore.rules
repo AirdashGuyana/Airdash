@@ -37,8 +37,9 @@ service cloud.firestore {
      */
     match /users/{userId} {
       allow list, get: if isSignedIn();
-      allow create, delete: if isSignedIn();
+      allow create: if isSignedIn() && incomingDataMatchesPathId(userId);
       allow update: if isSignedIn() && idIsImmutable();
+      allow delete: if isSignedIn();
     }
 
     /**
@@ -62,7 +63,8 @@ service cloud.firestore {
      */
     match /customers/{customerId} {
       allow get: if true;
-      allow list, create, delete: if isSignedIn();
+      allow list, delete: if isSignedIn();
+      allow create: if isSignedIn() && incomingDataMatchesPathId(customerId);
       allow update: if isSignedIn() && idIsImmutable();
     }
     
@@ -72,7 +74,8 @@ service cloud.firestore {
      */
     match /transactions/{transactionId} {
       allow get: if true;
-      allow list, create, delete: if isSignedIn();
+      allow list, delete: if isSignedIn();
+      allow create: if isSignedIn() && incomingDataMatchesPathId(transactionId);
       allow update: if isSignedIn() && idIsImmutable();
     }
     
@@ -111,6 +114,21 @@ service cloud.firestore {
      */
     match /queues/{queueId} {
       allow read, write: if isSignedIn();
+    }
+
+    /**
+     * @description Manages chat channels and messages.
+     */
+    match /chat_channels/{channelId} {
+      allow read, write: if isSignedIn();
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn();
+        // Users can only create messages as themselves.
+        allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+        // Users can only update or delete their own messages.
+        allow update, delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+      }
     }
   }
 }

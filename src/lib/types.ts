@@ -1,4 +1,5 @@
 
+
 export interface CustomerDocument {
   id: string;
   name: string;
@@ -14,6 +15,9 @@ export interface User {
   avatar?: string;
   isEnabled?: boolean;
   username: string;
+  uid: string; // From Firebase Auth
+  displayName?: string | null;
+  photoURL?: string | null;
 }
 
 export interface ActivityLog {
@@ -171,4 +175,28 @@ export interface BillingHistory {
     totalUsers: number;
     totalFiles: number;
   }
+}
+
+export interface ChatChannel {
+  id: string;
+  name: string;
+  description?: string;
+  memberIds: string[];
+  createdAt: any;
+  lastMessageAt?: any;
+  lastMessageText?: string;
+  lastMessageAuthor?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  channelId: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar?: string;
+  text?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileType?: string;
+  createdAt: any;
 }
