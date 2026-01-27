@@ -102,9 +102,11 @@ export default function EditTransactionPage() {
     const subscription = form.watch((value, { name, type }) => {
       if (type !== 'change' || !name) return;
       
+      const currentValues = form.getValues();
+
       if (name === 'wetWeight' || name === 'dryWeight') {
-        const wetWeight = value.wetWeight || 0;
-        const dryWeight = value.dryWeight || 0;
+        const wetWeight = currentValues.wetWeight || 0;
+        const dryWeight = currentValues.dryWeight || 0;
         if (wetWeight > 0 && dryWeight > 0) {
             const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
             const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
@@ -112,9 +114,9 @@ export default function EditTransactionPage() {
         }
       }
 
-      const amountDwt = value.amountDwt || 0;
-      const priceDwt = value.priceDwt || 0;
-      const total = value.total || 0;
+      const amountDwt = currentValues.amountDwt || 0;
+      const priceDwt = currentValues.priceDwt || 0;
+      const total = currentValues.total || 0;
       
       let newTotal = total;
       let recalculateTaxes = false;
@@ -144,13 +146,13 @@ export default function EditTransactionPage() {
             const g = newTotal + (newTotal * 0.075);
             const t = (g - newTotal) / 3;
             const r = t * 2;
-            if (g !== value.g) form.setValue('g', parseFloat(g.toFixed(2)));
-            if (t !== value.t) form.setValue('t', parseFloat(t.toFixed(2)));
-            if (r !== value.r) form.setValue('r', parseFloat(r.toFixed(2)));
+            if (g !== currentValues.g) form.setValue('g', parseFloat(g.toFixed(2)));
+            if (t !== currentValues.t) form.setValue('t', parseFloat(t.toFixed(2)));
+            if (r !== currentValues.r) form.setValue('r', parseFloat(r.toFixed(2)));
           } else {
-            if (value.g !== 0) form.setValue('g', 0);
-            if (value.t !== 0) form.setValue('t', 0);
-            if (value.r !== 0) form.setValue('r', 0);
+            if (currentValues.g !== 0) form.setValue('g', 0);
+            if (currentValues.t !== 0) form.setValue('t', 0);
+            if (currentValues.r !== 0) form.setValue('r', 0);
           }
       }
     });
