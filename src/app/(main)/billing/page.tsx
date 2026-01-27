@@ -55,7 +55,7 @@ export default function BillingPage() {
             perCustomerRate: billingSettings?.perCustomerRate ?? 1,
             perTransactionRate: billingSettings?.perTransactionRate ?? 0.5,
             perFileRate: billingSettings?.perFileRate ?? 5,
-            perUserRate: billingSettings?.perUserRate ?? 250,
+            perUserRate: billingSettings?.perUserRate ?? 500, // Corrected rate as per user feedback
         };
         
         // Calculate current total usage
@@ -72,7 +72,7 @@ export default function BillingPage() {
 
         const currentUsage = { totalCustomers, totalTransactions, totalUsers, totalFiles };
 
-        // Find the last bill's usage stats to calculate the delta
+        // Find the last bill's usage stats to calculate the delta for one-time costs
         const lastBill = billingHistory?.[0]; // History is sorted desc by month
         const lastUsage = lastBill?.usage ?? {
             totalCustomers: 0,
@@ -80,20 +80,21 @@ export default function BillingPage() {
             totalUsers: 0,
             totalFiles: 0,
         };
+        
+        // --- Corrected Calculation Logic ---
+        // 1. User cost is recurring, based on total users this month.
+        const userCost = currentUsage.totalUsers * rates.perUserRate;
 
-        // Calculate the delta (new items since last bill)
+        // 2. Other costs are usage-based, calculated on the delta (new items only).
         const deltaCustomers = Math.max(0, currentUsage.totalCustomers - lastUsage.totalCustomers);
         const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastUsage.totalTransactions);
-        const deltaUsers = Math.max(0, currentUsage.totalUsers - lastUsage.totalUsers);
         const deltaFiles = Math.max(0, currentUsage.totalFiles - lastUsage.totalFiles);
         
-        // Calculate the cost based on the delta
         const customerCost = deltaCustomers * rates.perCustomerRate;
         const transactionCost = deltaTransactions * rates.perTransactionRate;
-        const userCost = deltaUsers * rates.perUserRate;
         const fileCost = deltaFiles * rates.perFileRate;
         
-        const estimatedCostForPeriod = customerCost + transactionCost + userCost + fileCost;
+        const estimatedCostForPeriod = userCost + customerCost + transactionCost + fileCost;
 
         const currentMonthKey = format(new Date(), 'yyyy-MM');
         const isBillGenerated = billingHistory?.some(h => h.month === currentMonthKey) ?? false;
@@ -288,5 +289,7 @@ export default function BillingPage() {
             </Card>
         </div>
     );
+
+    
 
     
