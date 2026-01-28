@@ -4,14 +4,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, doc, addDoc, serverTimestamp, writeBatch, updateDoc, setDoc, getDocs } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { ChatChannel, ChatMessage, User as AppUser } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2, X } from 'lucide-react';
+import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2, X, ArrowLeft } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { cn, generateColorFromString } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -35,48 +34,66 @@ import {
 } from "@/components/ui/alert-dialog";
 import { logActivity } from '@/lib/activity-log';
 
+// Mobile-responsive chat header
+function MessagePaneHeader({ channelId, onBack }: { channelId: string, onBack: () => void }) {
+    const firestore = useFirestore();
+    const channelRef = useMemoFirebase(() => firestore ? doc(firestore, 'chat_channels', channelId) : null, [firestore, channelId]);
+    const { data: channel, isLoading } = useDoc<ChatChannel>(channelRef);
+
+    return (
+        <div className="flex items-center p-2 border-b gap-2">
+            <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack}>
+                <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div className="flex items-center gap-3">
+                {isLoading ? <Loader2 className="h-8 w-8 animate-spin" /> : (
+                    <>
+                        <Avatar className="h-8 w-8 border">
+                            <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">#</AvatarFallback>
+                        </Avatar>
+                        <div className="grid gap-0.5">
+                            <h3 className="font-semibold text-base">{channel?.name}</h3>
+                            {channel?.description && <p className="text-xs text-muted-foreground truncate">{channel.description}</p>}
+                        </div>
+                    </>
+                )}
+            </div>
+        </div>
+    );
+}
+
 // Main Chat Page Component
 export default function ChatPage() {
     const firestore = useFirestore();
     const { user } = useUser();
 
-    // State
     const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
     const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
 
-    // Data Fetching
     const channelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'chat_channels'), orderBy('lastMessageAt', 'desc')) : null, [firestore]);
     const { data: channels, isLoading: areChannelsLoading } = useCollection<ChatChannel>(channelsQuery);
     
     const { data: allUsers, isLoading: areUsersLoading } = useCollection<AppUser>(useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]));
 
-    // Effects
-    useEffect(() => {
-        // Select the first channel by default once channels are loaded, if no channel is selected.
-        if (!selectedChannelId && channels && channels.length > 0) {
-            setSelectedChannelId(channels[0].id);
-        } else if (channels && channels.length === 0) {
-            // If there are no channels, ensure nothing is selected
-            setSelectedChannelId(null);
-        }
-    }, [channels, selectedChannelId]);
-
      const handleChannelDeleted = (deletedChannelId: string) => {
         if (selectedChannelId === deletedChannelId) {
-            // Select a different channel.
             const nextChannel = channels?.find(c => c.id !== deletedChannelId);
             setSelectedChannelId(nextChannel ? nextChannel.id : null);
         }
     };
 
     if (areChannelsLoading || areUsersLoading || !user) {
-        return <div className="flex h-full w-full items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+        return <div className="flex h-[calc(100vh-8.5rem)] w-full items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
     return (
-        <Card className="h-[calc(100vh-10rem)] w-full flex flex-col">
-            <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare /> Workspace Chat</CardTitle></CardHeader>
-            <CardContent className="flex-1 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-4 min-h-0">
+         <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] border rounded-lg h-[calc(100vh-8.5rem)] overflow-hidden">
+            {/* Channel List */}
+            <div className={cn(
+                "flex-col h-full min-h-0",
+                "border-r",
+                selectedChannelId ? "hidden md:flex" : "flex"
+            )}>
                 <ChannelList
                     channels={channels || []}
                     selectedChannelId={selectedChannelId}
@@ -84,25 +101,33 @@ export default function ChatPage() {
                     openCreateChannelDialog={() => setIsCreateChannelOpen(true)}
                     onChannelDeleted={handleChannelDeleted}
                 />
-                <div className="border rounded-lg flex flex-col h-full min-h-0">
-                    {selectedChannelId ? (
-                        <>
-                            <MessageView channelId={selectedChannelId} />
-                            <MessageInput channelId={selectedChannelId} user={user} />
-                        </>
-                    ) : (
-                        <div className="flex-1 flex flex-col gap-4 items-center justify-center text-muted-foreground">
-                            <MessageSquare className="h-16 w-16" />
-                            <div className="text-center">
-                                <h3 className="text-lg font-semibold">No channels available</h3>
-                                <p>Create a channel to start chatting.</p>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </CardContent>
+            </div>
+
+            {/* Message View */}
+            <div className={cn(
+                "flex flex-col h-full min-h-0",
+                selectedChannelId ? "flex" : "hidden md:flex"
+            )}>
+                {selectedChannelId ? (
+                    <>
+                        <MessagePaneHeader 
+                            channelId={selectedChannelId} 
+                            onBack={() => setSelectedChannelId(null)}
+                        />
+                        <MessageView channelId={selectedChannelId} />
+                        <MessageInput channelId={selectedChannelId} user={user} />
+                    </>
+                ) : (
+                    <div className="flex-1 flex flex-col gap-4 items-center justify-center text-muted-foreground p-8 text-center">
+                        <MessageSquare className="h-16 w-16" />
+                        <h3 className="text-lg font-semibold">Select a channel</h3>
+                        <p className="max-w-xs">Choose a channel from the list to view messages, or create a new one to start a conversation.</p>
+                    </div>
+                )}
+            </div>
+
             <CreateChannelDialog isOpen={isCreateChannelOpen} onOpenChange={setIsCreateChannelOpen} allUsers={allUsers || []} />
-        </Card>
+        </div>
     );
 }
 
@@ -120,14 +145,12 @@ function ChannelActions({ channel, onChannelDeleted }: { channel: ChatChannel, o
         try {
             const batch = writeBatch(firestore);
             
-            // Delete all messages in the subcollection
             const messagesRef = collection(firestore, `chat_channels/${channel.id}/messages`);
             const messagesSnapshot = await getDocs(messagesRef);
             messagesSnapshot.forEach(doc => {
                 batch.delete(doc.ref);
             });
 
-            // Delete the channel itself
             const channelRef = doc(firestore, 'chat_channels', channel.id);
             batch.delete(channelRef);
 
@@ -201,13 +224,13 @@ function ChannelActions({ channel, onChannelDeleted }: { channel: ChatChannel, o
 // ChannelList Component
 function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog, onChannelDeleted }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog: () => void, onChannelDeleted: (id: string) => void }) {
     return (
-        <div className="border rounded-lg p-2 flex flex-col h-full min-h-0">
-            <div className="flex items-center justify-between p-2">
-                <h3 className="font-semibold">Channels</h3>
+        <div className="flex flex-col h-full min-h-0">
+            <div className="flex items-center justify-between p-2 border-b">
+                <h3 className="font-semibold px-2">Channels</h3>
                 <Button variant="ghost" size="icon" onClick={openCreateChannelDialog}><Plus className="h-4 w-4" /></Button>
             </div>
             <ScrollArea className="flex-1">
-                <div className="space-y-1">
+                <div className="space-y-1 p-2">
                 {channels.map(channel => (
                     <div
                         key={channel.id}
