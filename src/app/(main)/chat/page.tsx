@@ -43,17 +43,25 @@ export default function ChatPage() {
     // State
     const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
     const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
+    
+    // To prevent re-running channel creation logic
+    const defaultChannelChecked = useRef(false);
 
     // Data Fetching
     const channelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'chat_channels'), orderBy('lastMessageAt', 'desc')) : null, [firestore]);
     const { data: channels, isLoading: areChannelsLoading } = useCollection<ChatChannel>(channelsQuery);
     
-    const { data: allUsers } = useCollection<AppUser>(useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]));
+    const { data: allUsers, isLoading: areUsersLoading } = useCollection<AppUser>(useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]));
 
     // Effects
     useEffect(() => {
-        // Create a default "general" channel if none exist
-        if (!areChannelsLoading && channels?.length === 0 && firestore && allUsers && allUsers.length > 0) {
+        // Prevent running this logic multiple times or if data is not ready
+        if (defaultChannelChecked.current || areChannelsLoading || areUsersLoading || !firestore || !allUsers || !channels) {
+            return;
+        }
+
+        // If there are no channels, create the default "general" channel
+        if (channels.length === 0 && allUsers.length > 0) {
             const generalChannelRef = doc(firestore, 'chat_channels', 'general');
             const batch = writeBatch(firestore);
             batch.set(generalChannelRef, {
@@ -68,10 +76,14 @@ export default function ChatPage() {
             });
             batch.commit().catch(console.error);
         }
-    }, [areChannelsLoading, channels, firestore, allUsers]);
+        
+        // Mark that we've performed the check
+        defaultChannelChecked.current = true;
+
+    }, [areChannelsLoading, areUsersLoading, channels, firestore, allUsers]);
 
     useEffect(() => {
-        // Select the first channel by default
+        // Select the first channel by default once channels are loaded
         if (!selectedChannelId && channels && channels.length > 0) {
             setSelectedChannelId(channels[0].id);
         }
@@ -85,7 +97,7 @@ export default function ChatPage() {
         }
     };
 
-    if (areChannelsLoading || !user) {
+    if (areChannelsLoading || areUsersLoading || !user) {
         return <div className="flex h-full w-full items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
