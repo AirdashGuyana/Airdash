@@ -149,7 +149,7 @@ export default async function LandingPage() {
           <div className="container px-4 md:px-6">
              <div className="flex flex-col items-center justify-center space-y-4 text-center mb-12">
               <div className="inline-block rounded-lg bg-secondary px-3 py-1 text-sm font-semibold text-secondary-foreground">Key Features</div>
-              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Why {companyName} is Different</h2>
+              <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Why ${companyName} is Different</h2>
               <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
                 Our platform is packed with features designed to give you complete control and insight.
               </p>
@@ -225,7 +225,7 @@ export default async function LandingPage() {
                 We're here to help. Reach out to us through any of the channels below.
               </p>
             </div>
-            <div className="mx-auto grid max-w-5xl items-start gap-8 md:grid-cols-2 lg:grid-cols-3 md:gap-12">
+            <div className="mx-auto grid max-w-5xl items-start gap-8 lg:grid-cols-3 md:gap-12">
               <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-8">
                 {settings?.contactPersons && settings.contactPersons.map((person, index) => (
                    <div key={person.id || index} className="flex items-start gap-4">
