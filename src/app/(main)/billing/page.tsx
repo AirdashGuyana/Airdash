@@ -25,6 +25,8 @@ const formatCurrencyGYD = (amount: number) => {
     }).format(amount);
 };
 
+const BILLING_THRESHOLD = 50000;
+
 export default function BillingPage() {
     const firestore = useFirestore();
     const { user } = useUser();
@@ -46,11 +48,11 @@ export default function BillingPage() {
     const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'billing_settings', 'main') : null, [firestore]);
     const { data: billingSettings, isLoading: settingsLoading } = useDoc<BillingSettings>(settingsRef);
     
-    const billingHistoryQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'billing_history'), orderBy('month', 'desc')) : null, [firestore]);
+    const billingHistoryQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'billing_history'), orderBy('createdAt', 'desc')) : null, [firestore]);
     const { data: billingHistory, isLoading: historyLoading } = useCollection<BillingHistory>(billingHistoryQuery);
 
     // Calculation Logic
-    const { usage, currentEstimate, totalAmountDue, isBillGeneratedForCurrentMonth } = useMemo(() => {
+    const { usage, accumulatedCharges, totalAmountDue, isThresholdReached } = useMemo(() => {
         const rates = {
             perCustomerRate: billingSettings?.perCustomerRate ?? 1,
             perTransactionRate: billingSettings?.perTransactionRate ?? 0.5,
@@ -72,32 +74,30 @@ export default function BillingPage() {
 
         const currentUsage = { totalCustomers, totalTransactions, totalUsers, totalFiles };
 
-        // Find the last bill's usage stats to calculate the delta for one-time costs
-        const lastBill = billingHistory?.[0]; // History is sorted desc by month
-        const lastUsage = lastBill?.usage ?? {
+        // Find the last bill's usage stats to calculate the delta
+        const lastBill = billingHistory?.[0]; // History is sorted desc by createdAt
+        const lastBilledUsage = lastBill?.usage ?? {
             totalCustomers: 0,
             totalTransactions: 0,
             totalUsers: 0,
             totalFiles: 0,
         };
         
-        // --- Corrected Calculation Logic ---
-        // 1. User cost is recurring, based on total users this month.
-        const userCost = currentUsage.totalUsers * rates.perUserRate;
+        // --- New Accumulator Logic ---
+        // All costs are now based on the delta from the last billed state.
+        const deltaCustomers = Math.max(0, currentUsage.totalCustomers - lastBilledUsage.totalCustomers);
+        const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastBilledUsage.totalTransactions);
+        const deltaFiles = Math.max(0, currentUsage.totalFiles - lastBilledUsage.totalFiles);
+        const deltaUsers = Math.max(0, currentUsage.totalUsers - lastBilledUsage.totalUsers);
 
-        // 2. Other costs are usage-based, calculated on the delta (new items only).
-        const deltaCustomers = Math.max(0, currentUsage.totalCustomers - lastUsage.totalCustomers);
-        const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastUsage.totalTransactions);
-        const deltaFiles = Math.max(0, currentUsage.totalFiles - lastUsage.totalFiles);
-        
         const customerCost = deltaCustomers * rates.perCustomerRate;
         const transactionCost = deltaTransactions * rates.perTransactionRate;
         const fileCost = deltaFiles * rates.perFileRate;
+        const userCost = deltaUsers * rates.perUserRate;
+    
+        const totalAccumulatedCharges = customerCost + transactionCost + fileCost + userCost;
         
-        const estimatedCostForPeriod = userCost + customerCost + transactionCost + fileCost;
-
-        const currentMonthKey = format(new Date(), 'yyyy-MM');
-        const isBillGenerated = billingHistory?.some(h => h.month === currentMonthKey) ?? false;
+        const isBillingThresholdReached = totalAccumulatedCharges >= BILLING_THRESHOLD;
         
         const outstandingAmount = billingHistory
             ?.filter(h => h.status === 'unpaid')
@@ -105,23 +105,23 @@ export default function BillingPage() {
 
         return { 
             usage: currentUsage, 
-            currentEstimate: estimatedCostForPeriod, 
+            accumulatedCharges: totalAccumulatedCharges, 
             totalAmountDue: outstandingAmount, 
-            isBillGeneratedForCurrentMonth: isBillGenerated 
+            isThresholdReached: isBillingThresholdReached 
         };
     }, [customers, transactions, users, billingSettings, billingHistory]);
 
     const handleGenerateBill = async () => {
-        if (!firestore || !user || !usage) return;
+        if (!firestore || !user || !usage || !isThresholdReached) return;
 
         setIsGenerating(true);
         const currentMonthKey = format(new Date(), 'yyyy-MM');
-        const billId = currentMonthKey; // Use month as ID for idempotency
+        const billId = currentMonthKey; // Use month as ID for idempotency for this period
 
         const newBill: BillingHistory = {
             id: billId,
             month: currentMonthKey,
-            amount: currentEstimate,
+            amount: accumulatedCharges,
             status: 'unpaid',
             createdAt: serverTimestamp(),
             usage, // Store the CUMULATIVE usage totals at the time of billing for the next delta calculation
@@ -136,12 +136,12 @@ export default function BillingPage() {
               action: 'create',
               entityType: 'Billing',
               entityId: billId,
-              details: `Generated bill for ${currentMonthKey} totaling ${formatCurrencyGYD(currentEstimate)}`
+              details: `Generated invoice for ${currentMonthKey} totaling ${formatCurrencyGYD(accumulatedCharges)}`
             });
 
-            toast({ title: "Bill Generated", description: `An invoice for ${currentMonthKey} has been created.`});
+            toast({ title: "Invoice Generated", description: `An invoice for ${currentMonthKey} has been created.`});
         } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not generate the bill.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not generate the invoice.' });
         } finally {
             setIsGenerating(false);
         }
@@ -182,11 +182,11 @@ export default function BillingPage() {
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                   <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Billing & Usage</h1>
-                  <p className="text-muted-foreground">Monitor service usage and manage monthly billing.</p>
+                  <p className="text-muted-foreground">Monitor service usage and manage invoices.</p>
               </div>
-               <Button onClick={handleGenerateBill} disabled={isGenerating || isBillGeneratedForCurrentMonth} size="lg">
+               <Button onClick={handleGenerateBill} disabled={isGenerating || !isThresholdReached} size="lg">
                     {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus className="mr-2 h-4 w-4" />}
-                    {isBillGeneratedForCurrentMonth ? 'Bill Already Generated' : 'Generate Bill for Current Month'}
+                    {isThresholdReached ? 'Generate Invoice' : `Threshold Not Met (${formatCurrencyGYD(BILLING_THRESHOLD)})`}
                 </Button>
             </div>
             
@@ -194,7 +194,7 @@ export default function BillingPage() {
                 <Card className="bg-primary/5 border-primary/20">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Banknote />Total Amount Due</CardTitle>
-                        <CardDescription>This is the sum of all unpaid bills from previous months.</CardDescription>
+                        <CardDescription>This is the sum of all unpaid invoices from previous months.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
@@ -204,12 +204,12 @@ export default function BillingPage() {
                 </Card>
                 <Card>
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2"><Wallet />Current Month's Estimate</CardTitle>
-                        <CardDescription>Estimated cost for new usage since the last bill was generated.</CardDescription>
+                        <CardTitle className="flex items-center gap-2"><Wallet />Accumulated Charges</CardTitle>
+                        <CardDescription>Total billable usage since the last invoice was generated. An invoice can be generated once this exceeds {formatCurrencyGYD(BILLING_THRESHOLD)}.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
-                            <p className="text-4xl font-bold">{formatCurrencyGYD(currentEstimate)}</p>
+                            <p className="text-4xl font-bold">{formatCurrencyGYD(accumulatedCharges)}</p>
                         )}
                     </CardContent>
                 </Card>
@@ -237,7 +237,7 @@ export default function BillingPage() {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><History /> Billing History</CardTitle>
-                    <CardDescription>A record of all generated monthly bills.</CardDescription>
+                    <CardDescription>A record of all generated monthly invoices.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {isLoading ? <Skeleton className="h-64 w-full" /> : (
@@ -281,7 +281,7 @@ export default function BillingPage() {
                             <div className="text-center py-10 border-2 border-dashed rounded-lg">
                                 <History className="mx-auto h-12 w-12 text-muted-foreground" />
                                 <h3 className="mt-4 text-lg font-medium">No Billing History</h3>
-                                <p className="mt-1 text-sm text-muted-foreground">Generate the bill for the current month to get started.</p>
+                                <p className="mt-1 text-sm text-muted-foreground">Generated invoices will appear here once accumulated charges meet the threshold.</p>
                             </div>
                         )
                     )}
