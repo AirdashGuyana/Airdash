@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { format } from 'date-fns';
+import { format, differenceInCalendarMonths } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
 
@@ -26,6 +26,7 @@ const formatCurrencyGYD = (amount: number) => {
 };
 
 const BILLING_THRESHOLD = 50000;
+const HOSTING_FEE_MONTHLY = 7000;
 
 export default function BillingPage() {
     const firestore = useFirestore();
@@ -84,7 +85,6 @@ export default function BillingPage() {
         };
         
         // --- New Accumulator Logic ---
-        // All costs are now based on the delta from the last billed state.
         const deltaCustomers = Math.max(0, currentUsage.totalCustomers - lastBilledUsage.totalCustomers);
         const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastBilledUsage.totalTransactions);
         const deltaFiles = Math.max(0, currentUsage.totalFiles - lastBilledUsage.totalFiles);
@@ -95,7 +95,34 @@ export default function BillingPage() {
         const fileCost = deltaFiles * rates.perFileRate;
         const userCost = deltaUsers * rates.perUserRate;
     
-        const totalAccumulatedCharges = customerCost + transactionCost + fileCost + userCost;
+        const usageCharges = customerCost + transactionCost + fileCost + userCost;
+
+        // --- Hosting Fee Calculation ---
+        let hostingCost = 0;
+        const lastBillDate = lastBill?.createdAt?.toDate ? lastBill.createdAt.toDate() : (lastBill?.createdAt ? new Date(lastBill.createdAt) : null);
+
+        let startDate: Date | null = lastBillDate;
+
+        if (!startDate) {
+            // If no last bill, find the earliest customer creation date
+            const firstCustomerDate = customers?.reduce((earliest: Date | null, c) => {
+                if (!c.createdAt) return earliest;
+                const cDate = c.createdAt.toDate ? c.createdAt.toDate() : new Date(c.createdAt);
+                if (isNaN(cDate.getTime())) return earliest;
+                return !earliest || cDate < earliest ? cDate : earliest;
+            }, null);
+            startDate = firstCustomerDate;
+        }
+
+        if (startDate) {
+            const monthsPassed = differenceInCalendarMonths(new Date(), startDate);
+            hostingCost = monthsPassed * HOSTING_FEE_MONTHLY;
+        } else if (customers?.length || transactions?.length || users?.length) {
+            // Fallback if no dates are found but activity exists
+            hostingCost = HOSTING_FEE_MONTHLY;
+        }
+        
+        const totalAccumulatedCharges = usageCharges + hostingCost;
         
         const isBillingThresholdReached = totalAccumulatedCharges >= BILLING_THRESHOLD;
         
