@@ -43,9 +43,6 @@ export default function ChatPage() {
     // State
     const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
     const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
-    
-    // To prevent re-running channel creation logic
-    const defaultChannelChecked = useRef(false);
 
     // Data Fetching
     const channelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'chat_channels'), orderBy('lastMessageAt', 'desc')) : null, [firestore]);
@@ -55,43 +52,18 @@ export default function ChatPage() {
 
     // Effects
     useEffect(() => {
-        // Prevent running this logic multiple times or if data is not ready
-        if (defaultChannelChecked.current || areChannelsLoading || !firestore || !allUsers || !channels) {
-            return;
-        }
-
-        // If there are no channels, create the default "general" channel
-        if (channels.length === 0 && allUsers.length > 0) {
-            const generalChannelRef = doc(firestore, 'chat_channels', 'general');
-            const batch = writeBatch(firestore);
-            batch.set(generalChannelRef, {
-                id: 'general',
-                name: 'General',
-                description: 'General workspace chat',
-                memberIds: allUsers.map(u => u.id),
-                createdAt: serverTimestamp(),
-                lastMessageAt: serverTimestamp(),
-                lastMessageText: 'Welcome to the chat!',
-                lastMessageAuthor: 'System'
-            });
-            batch.commit().catch(console.error);
-        }
-        
-        // Mark that we've performed the check
-        defaultChannelChecked.current = true;
-
-    }, [areChannelsLoading, areUsersLoading, channels, firestore, allUsers]);
-
-    useEffect(() => {
-        // Select the first channel by default once channels are loaded
+        // Select the first channel by default once channels are loaded, if no channel is selected.
         if (!selectedChannelId && channels && channels.length > 0) {
             setSelectedChannelId(channels[0].id);
+        } else if (channels && channels.length === 0) {
+            // If there are no channels, ensure nothing is selected
+            setSelectedChannelId(null);
         }
     }, [channels, selectedChannelId]);
 
      const handleChannelDeleted = (deletedChannelId: string) => {
         if (selectedChannelId === deletedChannelId) {
-            // Select a different channel. Fallback to 'general' or the first available one.
+            // Select a different channel.
             const nextChannel = channels?.find(c => c.id !== deletedChannelId);
             setSelectedChannelId(nextChannel ? nextChannel.id : null);
         }
@@ -119,7 +91,13 @@ export default function ChatPage() {
                             <MessageInput channelId={selectedChannelId} user={user} />
                         </>
                     ) : (
-                        <div className="flex-1 flex items-center justify-center text-muted-foreground">Select a channel to start chatting</div>
+                        <div className="flex-1 flex flex-col gap-4 items-center justify-center text-muted-foreground">
+                            <MessageSquare className="h-16 w-16" />
+                            <div className="text-center">
+                                <h3 className="text-lg font-semibold">No channels available</h3>
+                                <p>Create a channel to start chatting.</p>
+                            </div>
+                        </div>
                     )}
                 </div>
             </CardContent>
@@ -175,11 +153,6 @@ function ChannelActions({ channel, onChannelDeleted }: { channel: ChatChannel, o
             setIsDeleteDialogOpen(false);
         }
     };
-
-    // The 'general' channel cannot be deleted.
-    if (channel.id === 'general') {
-        return null;
-    }
 
     return (
         <>
