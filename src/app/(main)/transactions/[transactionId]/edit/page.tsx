@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -144,7 +145,7 @@ export default function EditTransactionPage() {
       
       if (recalculateTaxes) {
           if (newTotal > 0) {
-            const g = newTotal + (newTotal * 0.075);
+            const g = (newTotal / 92.5) * 100;
             const t = (g - newTotal) / 3;
             const r = t * 2;
             if (g !== values.g) form.setValue('g', parseFloat(g.toFixed(2)));

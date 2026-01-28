@@ -319,7 +319,7 @@ export default function TransactionsPage() {
       
       if (recalculateTaxes) {
           if (newTotal > 0) {
-            const g = newTotal + (newTotal * 0.075);
+            const g = (newTotal / 92.5) * 100;
             const t = (g - newTotal) / 3;
             const r = t * 2;
             if (g !== values.g) form.setValue('g', parseFloat(g.toFixed(2)));
@@ -478,7 +478,7 @@ export default function TransactionsPage() {
   const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
     const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
-    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
     const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
     return `${firstInitial}${lastInitial}-${uniqueId}`;
   };
