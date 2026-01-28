@@ -46,24 +46,30 @@ export function UnpaidBillBanner() {
 
     return (
         <div className="px-4 sm:px-6">
-            <Alert variant="destructive" className="relative">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Outstanding Balance</AlertTitle>
-                <AlertDescription>
-                    You have one or more unpaid bills. Please visit the billing page to review and settle your account.
-                </AlertDescription>
-                <Button asChild size="sm" className="mt-2">
-                    <Link href="/billing">Go to Billing</Link>
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-2 right-2 h-7 w-7"
-                    onClick={handleDismiss}
-                >
-                    <X className="h-4 w-4" />
-                    <span className="sr-only">Dismiss</span>
-                </Button>
+            <Alert variant="destructive" className="relative flex items-center justify-between p-3">
+                <div className="flex items-center gap-3">
+                    <AlertTriangle className="h-5 w-5" />
+                    <div className="flex-1">
+                        <AlertTitle className="mb-0">Outstanding Balance</AlertTitle>
+                        <AlertDescription className="text-xs hidden sm:block">
+                            You have unpaid bills. Please visit the billing page to settle your account.
+                        </AlertDescription>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button asChild size="sm" className="h-8">
+                        <Link href="/billing">Review Bills</Link>
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={handleDismiss}
+                    >
+                        <X className="h-4 w-4" />
+                        <span className="sr-only">Dismiss</span>
+                    </Button>
+                </div>
             </Alert>
         </div>
     );
