@@ -92,7 +92,7 @@ export default function ChatPage() {
     return (
         <Card className="h-[calc(100vh-10rem)] w-full flex flex-col">
             <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare /> Workspace Chat</CardTitle></CardHeader>
-            <CardContent className="flex-1 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-4 h-full min-h-0">
+            <CardContent className="flex-1 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-4 min-h-0">
                 <ChannelList
                     channels={channels || []}
                     selectedChannelId={selectedChannelId}
@@ -100,7 +100,7 @@ export default function ChatPage() {
                     openCreateChannelDialog={() => setIsCreateChannelOpen(true)}
                     onChannelDeleted={handleChannelDeleted}
                 />
-                <div className="border rounded-lg flex flex-col h-full">
+                <div className="border rounded-lg flex flex-col h-full min-h-0">
                     {selectedChannelId ? (
                         <>
                             <MessageView channelId={selectedChannelId} />
@@ -216,7 +216,7 @@ function ChannelActions({ channel, onChannelDeleted }: { channel: ChatChannel, o
 // ChannelList Component
 function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog, onChannelDeleted }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog: () => void, onChannelDeleted: (id: string) => void }) {
     return (
-        <div className="border rounded-lg p-2 flex flex-col">
+        <div className="border rounded-lg p-2 flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between p-2">
                 <h3 className="font-semibold">Channels</h3>
                 <Button variant="ghost" size="icon" onClick={openCreateChannelDialog}><Plus className="h-4 w-4" /></Button>
