@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2, X, ArrowLeft } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { cn, generateColorFromString } from '@/lib/utils';
+import { cn, generateColorFromString, generateLightBgColorFromString } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import Image from 'next/image';
@@ -235,8 +235,10 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
                     <div
                         key={channel.id}
                         className={cn(
-                            "w-full flex items-center justify-between rounded-md",
-                            selectedChannelId === channel.id ? 'bg-secondary' : 'hover:bg-muted/50'
+                            "w-full flex items-center justify-between rounded-md transition-colors",
+                            selectedChannelId === channel.id
+                                ? 'bg-primary/20'
+                                : cn(generateLightBgColorFromString(channel.id), 'hover:bg-accent')
                         )}
                     >
                         <button

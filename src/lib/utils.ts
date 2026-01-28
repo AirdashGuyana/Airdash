@@ -23,3 +23,31 @@ export const generateColorFromString = (str: string) => {
     ];
     return colors[Math.abs(hash) % colors.length];
 };
+
+export const generateLightBgColorFromString = (str: string): string => {
+    if (!str) return 'bg-gray-100 dark:bg-gray-800/50';
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        hash = hash & hash; // Convert to 32bit integer
+    }
+    const colors = [
+        'bg-red-50 dark:bg-red-900/40',
+        'bg-green-50 dark:bg-green-900/40',
+        'bg-blue-50 dark:bg-blue-900/40',
+        'bg-yellow-50 dark:bg-yellow-900/40',
+        'bg-purple-50 dark:bg-purple-900/40',
+        'bg-pink-50 dark:bg-pink-900/40',
+        'bg-indigo-50 dark:bg-indigo-900/40',
+        'bg-teal-50 dark:bg-teal-900/40',
+        'bg-sky-50 dark:bg-sky-900/40',
+        'bg-lime-50 dark:bg-lime-900/40',
+        'bg-rose-50 dark:bg-rose-900/40',
+        'bg-cyan-50 dark:bg-cyan-900/40',
+        'bg-orange-50 dark:bg-orange-900/40',
+        'bg-amber-50 dark:bg-amber-900/40',
+        'bg-emerald-50 dark:bg-emerald-900/40',
+        'bg-violet-50 dark:bg-violet-900/40',
+    ];
+    return colors[Math.abs(hash) % colors.length];
+};
