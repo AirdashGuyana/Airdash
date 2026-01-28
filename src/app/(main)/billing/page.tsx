@@ -8,7 +8,7 @@ import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, UserSquare, Wallet, Banknote, History, FilePlus, File, Database, DatabaseZap } from 'lucide-react';
+import { Loader2, UserSquare, Wallet, Banknote, History, FilePlus, File, Database, DatabaseZap, Server } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -217,7 +217,17 @@ export default function BillingPage() {
                 </Button>
             </div>
             
-             <div className="grid gap-6 md:grid-cols-2">
+             <div className="grid gap-6 md:grid-cols-3">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Server /> Current Plan</CardTitle>
+                        <CardDescription>Your current monthly hosting subscription.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                         <p className="text-4xl font-bold">Core</p>
+                         <p className="text-muted-foreground">{formatCurrencyGYD(HOSTING_FEE_MONTHLY)} / month</p>
+                    </CardContent>
+                </Card>
                 <Card className="bg-primary/5 border-primary/20">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Banknote />Total Amount Due</CardTitle>
@@ -232,7 +242,7 @@ export default function BillingPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Wallet />Accumulated Charges</CardTitle>
-                        <CardDescription>Charges based on your usage matrix (data storage, operations, seats). An invoice can be generated once this exceeds {formatCurrencyGYD(BILLING_THRESHOLD)}.</CardDescription>
+                        <CardDescription>Charges based on your usage matrix and hosting. An invoice can be generated once this exceeds {formatCurrencyGYD(BILLING_THRESHOLD)}.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
