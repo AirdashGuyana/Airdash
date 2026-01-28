@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { cn, generateColorFromString } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -297,90 +297,103 @@ function MessageFile({ file }: { file: ChatMessage }) {
 // MessageInput Component
 function MessageInput({ channelId, user }: { channelId: string, user: AppUser }) {
     const [text, setText] = useState('');
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isSending, setIsSending] = useState(false);
     const firestore = useFirestore();
     const { toast } = useToast();
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const [isUploading, setIsUploading] = useState(false);
 
     const handleSendMessage = async (e?: React.FormEvent) => {
         e?.preventDefault();
-        if (!text.trim() || !firestore) return;
+        if ((!text.trim() && !selectedFile) || !firestore || !user) return;
 
-        const messageData = {
-            channelId,
-            authorId: user.uid,
-            authorName: user.displayName || user.email,
-            authorAvatar: user.photoURL,
-            text: text.trim(),
-            createdAt: serverTimestamp()
-        };
-        
-        setText('');
-        await addDoc(collection(firestore, `chat_channels/${channelId}/messages`), messageData);
-        await updateDoc(doc(firestore, `chat_channels/${channelId}`), {
-            lastMessageText: messageData.text,
-            lastMessageAt: messageData.createdAt,
-            lastMessageAuthor: messageData.authorName,
-        });
-    };
-
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file || !firestore) return;
-
-        setIsUploading(true);
+        setIsSending(true);
         try {
-            const formData = new FormData();
-            formData.append('file', file);
-            const response = await fetch('/api/upload-chat-file', { method: 'POST', body: formData });
-            if (!response.ok) throw new Error('File upload failed.');
-            const { publicUrl, originalName, fileType } = await response.json();
+            let fileData: { publicUrl: string, originalName: string, fileType: string } | null = null;
+            if (selectedFile) {
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                const response = await fetch('/api/upload-chat-file', { method: 'POST', body: formData });
+                if (!response.ok) throw new Error('File upload failed.');
+                fileData = await response.json();
+            }
 
-            const messageData = {
+            const messageData: Partial<ChatMessage> = {
                 channelId,
                 authorId: user.uid,
-                authorName: user.displayName || user.email,
+                authorName: user.displayName || user.email || 'User',
                 authorAvatar: user.photoURL,
-                fileUrl: publicUrl,
-                fileName: originalName,
-                fileType: fileType,
-                createdAt: serverTimestamp()
+                text: text.trim(),
+                createdAt: serverTimestamp(),
+                ...(fileData && { fileUrl: fileData.publicUrl, fileName: fileData.originalName, fileType: fileData.fileType }),
             };
+
+            if (!messageData.text) {
+                delete messageData.text;
+            }
+
             await addDoc(collection(firestore, `chat_channels/${channelId}/messages`), messageData);
             await updateDoc(doc(firestore, `chat_channels/${channelId}`), {
-                lastMessageText: originalName,
+                lastMessageText: text.trim() || fileData?.originalName || 'Sent a file',
                 lastMessageAt: messageData.createdAt,
                 lastMessageAuthor: messageData.authorName,
             });
 
+            setText('');
+            setSelectedFile(null);
+
         } catch (err) {
-            toast({ variant: 'destructive', title: 'Upload failed', description: (err as Error).message });
+            toast({ variant: 'destructive', title: 'Send failed', description: (err as Error).message });
         } finally {
-            setIsUploading(false);
-            if(fileInputRef.current) fileInputRef.current.value = '';
+            setIsSending(false);
+        }
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setSelectedFile(file);
+        }
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
         }
     };
     
     return (
         <div className="border-t p-2">
-            <form onSubmit={handleSendMessage} className="relative">
-                <Input
-                    value={text}
-                    onChange={e => setText(e.target.value)}
-                    placeholder="Type a message..."
-                    className="pr-20"
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                            handleSendMessage(e);
-                        }
-                    }}
-                />
-                <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
-                    <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
-                    <Button type="button" size="icon" variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                        {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-                    </Button>
-                    <Button type="submit" size="icon" variant="ghost" disabled={!text.trim()}><Send className="h-4 w-4" /></Button>
+            <form onSubmit={handleSendMessage}>
+                {selectedFile && (
+                    <div className="p-2 border-b flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground overflow-hidden">
+                            <FileIcon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{selectedFile.name}</span>
+                        </div>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setSelectedFile(null)} disabled={isSending}>
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
+                )}
+                <div className="relative">
+                    <Input
+                        value={text}
+                        onChange={e => setText(e.target.value)}
+                        placeholder={selectedFile ? "Add a message..." : "Type a message..."}
+                        className="pr-20"
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                                handleSendMessage(e);
+                            }
+                        }}
+                    />
+                    <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
+                        <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+                        <Button type="button" size="icon" variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={isSending}>
+                            <Paperclip className="h-4 w-4" />
+                        </Button>
+                        <Button type="submit" size="icon" variant="ghost" disabled={isSending || (!text.trim() && !selectedFile)}>
+                            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                        </Button>
+                    </div>
                 </div>
             </form>
         </div>
