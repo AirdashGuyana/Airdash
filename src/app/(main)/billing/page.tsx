@@ -55,7 +55,7 @@ export default function BillingPage() {
             perCustomerRate: billingSettings?.perCustomerRate ?? 1,
             perTransactionRate: billingSettings?.perTransactionRate ?? 0.5,
             perFileRate: billingSettings?.perFileRate ?? 5,
-            perUserRate: billingSettings?.perUserRate ?? 500, // Corrected rate as per user feedback
+            perUserRate: billingSettings?.perUserRate ?? 500,
         };
         
         // Calculate current total usage
