@@ -6,7 +6,7 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, doc, setDoc, updateDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory } from '@/lib/types';
+import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory, CompanyProfile, LandingPageSettings } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Loader2, UserSquare, Wallet, Banknote, History, FilePlus, File, Database, DatabaseZap, Server } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { format, differenceInCalendarMonths } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
+import Image from 'next/image';
 
 const formatCurrencyGYD = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -51,6 +52,12 @@ export default function BillingPage() {
     
     const billingHistoryQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'billing_history'), orderBy('createdAt', 'desc')) : null, [firestore]);
     const { data: billingHistory, isLoading: historyLoading } = useCollection<BillingHistory>(billingHistoryQuery);
+
+    const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, 'company_profile', 'main') : null, [firestore]);
+    const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
+    const landingPageSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'landing_page_settings', 'main') : null, [firestore]);
+    const { data: landingPageSettings, isLoading: areSettingsLoading } = useDoc<LandingPageSettings>(landingPageSettingsRef);
 
     // Calculation Logic
     const { usage, accumulatedCharges, totalAmountDue, isThresholdReached } = useMemo(() => {
@@ -202,7 +209,7 @@ export default function BillingPage() {
     }
 
 
-    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading;
+    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading || isProfileLoading || areSettingsLoading;
 
     return (
         <div className="space-y-6">
@@ -322,6 +329,35 @@ export default function BillingPage() {
                             </div>
                         )
                     )}
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Ownership & Licensing Policy</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <p className="text-sm text-muted-foreground">
+                        <span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Unauthorized reproduction or distribution is strictly prohibited.
+                    </p>
+                    <Separator />
+                    <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+                        {landingPageSettings?.developerLogoUrl && (
+                            <a href={landingPageSettings.developerLink || '#'} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                                <div className="relative h-16 w-16 rounded-full overflow-hidden border-2 border-primary/50">
+                                    <Image src={landingPageSettings.developerLogoUrl} alt="Developer Logo" fill className="object-cover" />
+                                </div>
+                            </a>
+                        )}
+                        <div className="flex-1">
+                            <p className="text-xs font-medium text-muted-foreground">A Product Of</p>
+                            <p className="text-xl font-bold">{landingPageSettings?.developerName || 'Airdash'}</p>
+                            <p className="text-sm text-muted-foreground">Airdash Data Center</p>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                            <p>Copyright © {new Date().getFullYear()} {landingPageSettings?.developerName || 'Airdash'}.</p>
+                            <p>All Rights Reserved.</p>
+                        </div>
+                    </div>
                 </CardContent>
             </Card>
         </div>
