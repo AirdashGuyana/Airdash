@@ -29,7 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from '../customers/id-capture-dialog';
@@ -72,6 +72,11 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
     try {
         // Step 1: Create user in Firebase Auth
         const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+
+        // Set the displayName for the new user
+        await updateProfile(userCredential.user, {
+            displayName: values.username
+        });
 
         // Step 2: Create user document in Firestore, using the UID from Auth
         const userId = userCredential.user.uid;
