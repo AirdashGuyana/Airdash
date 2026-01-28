@@ -22,6 +22,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IconPicker } from "@/components/icon-picker";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { hexToHslString, hslStringToHex } from "@/lib/utils";
 
 
 // Schemas for individual forms
@@ -40,16 +41,18 @@ const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.
 const testimonialsSettingsSchema = z.object({ testimonials: z.array(z.object({ id: z.string(), quote: z.string().min(1, "Quote is required."), author: z.string().min(1, "Author is required."), authorTitle: z.string().optional(), avatarUrl: z.string().optional() })).optional() });
 const contactSettingsSchema = z.object({ contactPersons: z.array(z.object({ id: z.string(), name: z.string().min(1, "Name is required"), number: z.string().min(1, "Number is required"), location: z.string().optional() })).optional(), contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), businessHours: z.string().optional(), facebookUrl: z.string().optional().or(z.literal('')), instagramUrl: z.string().optional().or(z.literal('')), twitterUrl: z.string().optional().or(z.literal('')), linkedinUrl: z.string().optional().or(z.literal('')) });
 const footerSettingsSchema = z.object({ copyrightText: z.string().optional(), poweredByText: z.string().optional(), poweredByLogoUrl: z.string().optional(), poweredByLink: z.string().optional(), developerName: z.string().optional(), developerLink: z.string().optional().or(z.literal('')), developerLogoUrl: z.string().optional(), developerEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), developerPhone: z.string().optional() });
+
+const colorSchema = z.string().regex(/^#([0-9a-f]{3}){1,2}$/i, "Invalid hex code").optional().or(z.literal(''));
 const appearanceSettingsSchema = z.object({
     light: z.object({
-        primary: z.string().optional(),
-        background: z.string().optional(),
-        accent: z.string().optional(),
+        primary: colorSchema,
+        background: colorSchema,
+        accent: colorSchema,
     }).optional(),
     dark: z.object({
-        primary: z.string().optional(),
-        background: z.string().optional(),
-        accent: z.string().optional(),
+        primary: colorSchema,
+        background: colorSchema,
+        accent: colorSchema,
     }).optional(),
 });
 
@@ -70,6 +73,31 @@ const handleImageUpload = async (file: File, endpoint: string) => {
     return publicUrl;
 };
 
+function ColorPickerInput({ value, onChange }: { value: string, onChange: (value: string) => void }) {
+    return (
+        <div className="flex items-center gap-2">
+            <div className="relative h-10 w-10 shrink-0">
+                 <Input
+                    type="color"
+                    value={value || '#000000'}
+                    onChange={(e) => onChange(e.target.value)}
+                    className="absolute inset-0 w-full h-full p-0 border-none cursor-pointer opacity-0"
+                />
+                <div 
+                    className="h-10 w-10 rounded-md border"
+                    style={{ backgroundColor: value }}
+                />
+            </div>
+            <Input
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder="#000000"
+                className="flex-1 font-mono"
+            />
+        </div>
+    );
+}
+
 // #region Form Components
 
 function AppearanceSettingsForm() {
@@ -81,21 +109,24 @@ function AppearanceSettingsForm() {
 
     const form = useForm<z.infer<typeof appearanceSettingsSchema>>({
         resolver: zodResolver(appearanceSettingsSchema),
-        defaultValues: { light: { primary: '', background: '', accent: '' }, dark: { primary: '', background: '', accent: '' } },
+        defaultValues: { 
+            light: { primary: '#FBBF24', background: '#FFFFFF', accent: '#F3F4F6' },
+            dark: { primary: '#FBBF24', background: '#111827', accent: '#1F2937' }
+        },
     });
 
     useEffect(() => {
         if (settings) {
             form.reset({
                 light: {
-                    primary: settings.light?.primary || '',
-                    background: settings.light?.background || '',
-                    accent: settings.light?.accent || '',
+                    primary: hslStringToHex(settings.light?.primary) || '#FBBF24',
+                    background: hslStringToHex(settings.light?.background) || '#FFFFFF',
+                    accent: hslStringToHex(settings.light?.accent) || '#F3F4F6',
                 },
                 dark: {
-                    primary: settings.dark?.primary || '',
-                    background: settings.dark?.background || '',
-                    accent: settings.dark?.accent || '',
+                    primary: hslStringToHex(settings.dark?.primary) || '#FBBF24',
+                    background: hslStringToHex(settings.dark?.background) || '#111827',
+                    accent: hslStringToHex(settings.dark?.accent) || '#1F2937',
                 }
             });
         }
@@ -105,7 +136,21 @@ function AppearanceSettingsForm() {
         if (!settingsRef) return;
         setIsSubmitting(true);
         try {
-            await setDoc(settingsRef, { id: 'main', ...values }, { merge: true });
+            const dataToSave = {
+                id: 'main',
+                light: {
+                    primary: hexToHslString(values.light?.primary),
+                    background: hexToHslString(values.light?.background),
+                    accent: hexToHslString(values.light?.accent),
+                },
+                dark: {
+                    primary: hexToHslString(values.dark?.primary),
+                    background: hexToHslString(values.dark?.background),
+                    accent: hexToHslString(values.dark?.accent),
+                }
+            };
+
+            await setDoc(settingsRef, dataToSave, { merge: true });
             toast({ title: "Appearance Settings Updated", description: "Your changes have been saved. You may need to reload the page to see them." });
         } catch (error) {
             toast({ variant: "destructive", title: "Update Failed" });
@@ -120,20 +165,20 @@ function AppearanceSettingsForm() {
         <Card>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)}>
-                    <CardHeader><CardTitle>Theme Colors</CardTitle><CardDescription>Customize the application's color scheme. Enter HSL values (e.g., `240 10% 3.9%`).</CardDescription></CardHeader>
+                    <CardHeader><CardTitle>Theme Colors</CardTitle><CardDescription>Customize the application's color scheme using hex codes.</CardDescription></CardHeader>
                     <CardContent className="space-y-6">
                         <div className="grid md:grid-cols-2 gap-6">
                             <div className="space-y-4 p-4 border rounded-md">
                                 <h3 className="font-medium">Light Theme</h3>
-                                <FormField control={form.control} name="light.primary" render={({ field }) => (<FormItem><FormLabel>Primary</FormLabel><FormControl><Input placeholder="48 96% 50%" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="light.background" render={({ field }) => (<FormItem><FormLabel>Background</FormLabel><FormControl><Input placeholder="0 0% 100%" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="light.accent" render={({ field }) => (<FormItem><FormLabel>Accent</FormLabel><FormControl><Input placeholder="240 4.8% 95.9%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="light.primary" render={({ field }) => (<FormItem><FormLabel>Primary</FormLabel><FormControl><ColorPickerInput value={field.value || ''} onChange={field.onChange} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="light.background" render={({ field }) => (<FormItem><FormLabel>Background</FormLabel><FormControl><ColorPickerInput value={field.value || ''} onChange={field.onChange} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="light.accent" render={({ field }) => (<FormItem><FormLabel>Accent</FormLabel><FormControl><ColorPickerInput value={field.value || ''} onChange={field.onChange} /></FormControl><FormMessage /></FormItem>)} />
                             </div>
                             <div className="space-y-4 p-4 border rounded-md">
                                 <h3 className="font-medium">Dark Theme</h3>
-                                <FormField control={form.control} name="dark.primary" render={({ field }) => (<FormItem><FormLabel>Primary</FormLabel><FormControl><Input placeholder="48 96% 50%" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="dark.background" render={({ field }) => (<FormItem><FormLabel>Background</FormLabel><FormControl><Input placeholder="240 10% 3.9%" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="dark.accent" render={({ field }) => (<FormItem><FormLabel>Accent</FormLabel><FormControl><Input placeholder="240 3.7% 15.9%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="dark.primary" render={({ field }) => (<FormItem><FormLabel>Primary</FormLabel><FormControl><ColorPickerInput value={field.value || ''} onChange={field.onChange} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="dark.background" render={({ field }) => (<FormItem><FormLabel>Background</FormLabel><FormControl><ColorPickerInput value={field.value || ''} onChange={field.onChange} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="dark.accent" render={({ field }) => (<FormItem><FormLabel>Accent</FormLabel><FormControl><ColorPickerInput value={field.value || ''} onChange={field.onChange} /></FormControl><FormMessage /></FormItem>)} />
                             </div>
                         </div>
                     </CardContent>
