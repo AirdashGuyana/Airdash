@@ -203,3 +203,17 @@ export interface ChatMessage {
   fileType?: string;
   createdAt: any;
 }
+
+export interface AppearanceSettings {
+  id: string;
+  light?: {
+    primary?: string;
+    background?: string;
+    accent?: string;
+  };
+  dark?: {
+    primary?: string;
+    background?: string;
+    accent?: string;
+  };
+}

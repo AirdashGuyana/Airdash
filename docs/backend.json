@@ -649,6 +649,32 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "channelId", "authorId", "authorName", "createdAt"]
+    },
+    "AppearanceSettings": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AppearanceSettings",
+      "type": "object",
+      "description": "Stores theme and appearance settings for the application.",
+      "properties": {
+        "id": { "type": "string", "description": "Singleton ID, e.g., 'main'." },
+        "light": {
+            "type": "object",
+            "properties": {
+                "primary": { "type": "string", "description": "HSL value for primary color." },
+                "background": { "type": "string", "description": "HSL value for background color." },
+                "accent": { "type": "string", "description": "HSL value for accent color." }
+            }
+        },
+        "dark": {
+            "type": "object",
+            "properties": {
+                "primary": { "type": "string", "description": "HSL value for primary color." },
+                "background": { "type": "string", "description": "HSL value for background color." },
+                "accent": { "type": "string", "description": "HSL value for accent color." }
+            }
+        }
+      },
+      "required": ["id"]
     }
   },
   "auth": {
@@ -837,6 +863,22 @@
           "params": [
             { "name": "channelId", "description": "The unique ID of the parent chat channel." },
             { "name": "messageId", "description": "The unique ID of the chat message." }
+          ]
+        }
+      },
+      {
+        "path": "/appearance_settings/{settingsId}",
+        "definition": {
+          "entityName": "AppearanceSettings",
+          "schema": {
+            "$ref": "#/backend/entities/AppearanceSettings"
+          },
+          "description": "Stores theme settings as a singleton document.",
+          "params": [
+            {
+              "name": "settingsId",
+              "description": "The singleton identifier for the settings (e.g., 'main')."
+            }
           ]
         }
       }

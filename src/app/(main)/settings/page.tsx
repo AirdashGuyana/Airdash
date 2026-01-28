@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { doc, setDoc } from "firebase/firestore";
 import { useEffect, useState, useRef } from "react";
-import type { CompanyProfile, LandingPageSettings } from "@/lib/types";
+import type { CompanyProfile, LandingPageSettings, AppearanceSettings } from "@/lib/types";
 import { useDoc } from "@/firebase/firestore/use-doc";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
@@ -40,6 +40,18 @@ const featuresSettingsSchema = z.object({ features: z.array(z.object({ title: z.
 const testimonialsSettingsSchema = z.object({ testimonials: z.array(z.object({ id: z.string(), quote: z.string().min(1, "Quote is required."), author: z.string().min(1, "Author is required."), authorTitle: z.string().optional(), avatarUrl: z.string().optional() })).optional() });
 const contactSettingsSchema = z.object({ contactPersons: z.array(z.object({ id: z.string(), name: z.string().min(1, "Name is required"), number: z.string().min(1, "Number is required"), location: z.string().optional() })).optional(), contactEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), businessHours: z.string().optional(), facebookUrl: z.string().optional().or(z.literal('')), instagramUrl: z.string().optional().or(z.literal('')), twitterUrl: z.string().optional().or(z.literal('')), linkedinUrl: z.string().optional().or(z.literal('')) });
 const footerSettingsSchema = z.object({ copyrightText: z.string().optional(), poweredByText: z.string().optional(), poweredByLogoUrl: z.string().optional(), poweredByLink: z.string().optional(), developerName: z.string().optional(), developerLink: z.string().optional().or(z.literal('')), developerLogoUrl: z.string().optional(), developerEmail: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')), developerPhone: z.string().optional() });
+const appearanceSettingsSchema = z.object({
+    light: z.object({
+        primary: z.string().optional(),
+        background: z.string().optional(),
+        accent: z.string().optional(),
+    }).optional(),
+    dark: z.object({
+        primary: z.string().optional(),
+        background: z.string().optional(),
+        accent: z.string().optional(),
+    }).optional(),
+});
 
 
 const useLandingPageSettings = () => {
@@ -59,6 +71,78 @@ const handleImageUpload = async (file: File, endpoint: string) => {
 };
 
 // #region Form Components
+
+function AppearanceSettingsForm() {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, "appearance_settings", "main") : null, [firestore]);
+    const { data: settings, isLoading } = useDoc<AppearanceSettings>(settingsRef);
+
+    const form = useForm<z.infer<typeof appearanceSettingsSchema>>({
+        resolver: zodResolver(appearanceSettingsSchema),
+        defaultValues: { light: { primary: '', background: '', accent: '' }, dark: { primary: '', background: '', accent: '' } },
+    });
+
+    useEffect(() => {
+        if (settings) {
+            form.reset({
+                light: {
+                    primary: settings.light?.primary || '',
+                    background: settings.light?.background || '',
+                    accent: settings.light?.accent || '',
+                },
+                dark: {
+                    primary: settings.dark?.primary || '',
+                    background: settings.dark?.background || '',
+                    accent: settings.dark?.accent || '',
+                }
+            });
+        }
+    }, [settings, form]);
+    
+    async function onSubmit(values: z.infer<typeof appearanceSettingsSchema>) {
+        if (!settingsRef) return;
+        setIsSubmitting(true);
+        try {
+            await setDoc(settingsRef, { id: 'main', ...values }, { merge: true });
+            toast({ title: "Appearance Settings Updated", description: "Your changes have been saved. You may need to reload the page to see them." });
+        } catch (error) {
+            toast({ variant: "destructive", title: "Update Failed" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    if (isLoading) return <Skeleton className="h-96 w-full" />;
+
+    return (
+        <Card>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <CardHeader><CardTitle>Theme Colors</CardTitle><CardDescription>Customize the application's color scheme. Enter HSL values (e.g., `240 10% 3.9%`).</CardDescription></CardHeader>
+                    <CardContent className="space-y-6">
+                        <div className="grid md:grid-cols-2 gap-6">
+                            <div className="space-y-4 p-4 border rounded-md">
+                                <h3 className="font-medium">Light Theme</h3>
+                                <FormField control={form.control} name="light.primary" render={({ field }) => (<FormItem><FormLabel>Primary</FormLabel><FormControl><Input placeholder="48 96% 50%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="light.background" render={({ field }) => (<FormItem><FormLabel>Background</FormLabel><FormControl><Input placeholder="0 0% 100%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="light.accent" render={({ field }) => (<FormItem><FormLabel>Accent</FormLabel><FormControl><Input placeholder="240 4.8% 95.9%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            </div>
+                            <div className="space-y-4 p-4 border rounded-md">
+                                <h3 className="font-medium">Dark Theme</h3>
+                                <FormField control={form.control} name="dark.primary" render={({ field }) => (<FormItem><FormLabel>Primary</FormLabel><FormControl><Input placeholder="48 96% 50%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="dark.background" render={({ field }) => (<FormItem><FormLabel>Background</FormLabel><FormControl><Input placeholder="240 10% 3.9%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="dark.accent" render={({ field }) => (<FormItem><FormLabel>Accent</FormLabel><FormControl><Input placeholder="240 3.7% 15.9%" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            </div>
+                        </div>
+                    </CardContent>
+                    <CardFooter><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}Save Appearance</Button></CardFooter>
+                </form>
+            </Form>
+        </Card>
+    )
+}
 
 function HeroSettingsForm() {
     const { settings, isLoading, settingsRef } = useLandingPageSettings();
@@ -674,12 +758,16 @@ export default function SettingsPage() {
         <div className="space-y-6">
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Settings</h1>
             <Tabs defaultValue="general" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
+                <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="general">General</TabsTrigger>
+                    <TabsTrigger value="appearance">Appearance</TabsTrigger>
                     <TabsTrigger value="landing-page">Landing Page</TabsTrigger>
                 </TabsList>
                 <TabsContent value="general" className="mt-6 space-y-6">
                     <CompanyProfileForm />
+                </TabsContent>
+                 <TabsContent value="appearance" className="mt-6 space-y-6">
+                    <AppearanceSettingsForm />
                 </TabsContent>
                 <TabsContent value="landing-page" className="mt-6 space-y-6">
                     <HeroSettingsForm />

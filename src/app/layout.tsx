@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { initializeFirebase } from '@/firebase/server-init';
 import { doc, getDoc } from 'firebase/firestore';
 import { CompanyProfile } from '@/lib/types';
+import { DynamicStyles } from '@/components/dynamic-styles';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -39,7 +40,7 @@ export const viewport: Viewport = {
 };
 
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -47,6 +48,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <body className={`font-body antialiased`}>
+        <DynamicStyles />
         <Providers>
           {children}
           <Toaster />

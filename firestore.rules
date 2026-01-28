@@ -115,6 +115,14 @@ service cloud.firestore {
     match /queues/{queueId} {
       allow read, write: if isSignedIn();
     }
+    
+    /**
+     * @description Manages appearance settings. Publicly readable for theming.
+     */
+    match /appearance_settings/{settingsId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
 
     /**
      * @description Manages chat channels and messages.
