@@ -126,8 +126,10 @@ service cloud.firestore {
         allow read: if isSignedIn();
         // Users can only create messages as themselves.
         allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-        // Users can only update or delete their own messages.
-        allow update, delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+        // Users can only update their own messages.
+        allow update: if isSignedIn() && resource.data.authorId == request.auth.uid;
+        // Any signed-in user can delete messages to allow for channel deletion.
+        allow delete: if isSignedIn();
       }
     }
   }
