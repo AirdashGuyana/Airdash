@@ -23,6 +23,8 @@ import Link from 'next/link';
 import { Separator } from './ui/separator';
 import { GoldPriceChart } from './gold-price-chart';
 import { GydUsdRate } from './gyd-usd-rate';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { cn, generateColorFromString } from '@/lib/utils';
 
 export function AppHeader() {
   const auth = useAuth();
@@ -38,6 +40,8 @@ export function AppHeader() {
     await signOut(auth);
     router.push('/login');
   };
+
+  const colorClass = user ? generateColorFromString(user.uid) : '';
 
   return (
      <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
@@ -93,17 +97,12 @@ export function AppHeader() {
             size="icon"
             className="overflow-hidden rounded-full"
           >
-            {user?.photoURL ? (
-              <Image
-                src={user.photoURL}
-                width={36}
-                height={36}
-                alt="Avatar"
-                className="overflow-hidden rounded-full"
-              />
-            ) : (
-                <UserIcon className="h-5 w-5" />
-            )}
+            <Avatar className="h-9 w-9">
+              <AvatarImage src={user?.photoURL || undefined} alt="User Avatar" />
+              <AvatarFallback className={cn(colorClass, 'font-bold')}>
+                {user?.displayName?.charAt(0).toUpperCase() || <UserIcon />}
+              </AvatarFallback>
+            </Avatar>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
