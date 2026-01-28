@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useUser } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
+import { UnpaidBillBanner } from '@/components/unpaid-bill-banner';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -43,6 +44,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       <AppSidebar />
       <div className="flex flex-col sm:gap-4 sm:py-4 sm:pl-14">
         <AppHeader />
+        <UnpaidBillBanner />
         <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
             {children}
         </main>
