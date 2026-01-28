@@ -8,7 +8,7 @@ import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, Users, Receipt, File, UserSquare, Wallet, Banknote, History, FilePlus, AlertCircle } from 'lucide-react';
+import { Loader2, UserSquare, Wallet, Banknote, History, FilePlus, File, Database, DatabaseZap } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -205,7 +205,7 @@ export default function BillingPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Wallet />Accumulated Charges</CardTitle>
-                        <CardDescription>Total billable usage since the last invoice was generated. An invoice can be generated once this exceeds {formatCurrencyGYD(BILLING_THRESHOLD)}.</CardDescription>
+                        <CardDescription>Charges based on your usage matrix (data storage, operations, seats). An invoice can be generated once this exceeds {formatCurrencyGYD(BILLING_THRESHOLD)}.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
@@ -217,19 +217,19 @@ export default function BillingPage() {
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Total Customers</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Database Records</CardTitle><Database className="h-4 w-4 text-muted-foreground" /></CardHeader>
                     <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalCustomers}</div>}</CardContent>
                 </Card>
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Total Transactions</CardTitle><Receipt className="h-4 w-4 text-muted-foreground" /></CardHeader>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Database Writes</CardTitle><DatabaseZap className="h-4 w-4 text-muted-foreground" /></CardHeader>
                     <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalTransactions}</div>}</CardContent>
                 </Card>
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Stored Files</CardTitle><File className="h-4 w-4 text-muted-foreground" /></CardHeader>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Media Storage</CardTitle><File className="h-4 w-4 text-muted-foreground" /></CardHeader>
                     <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalFiles}</div>}</CardContent>
                 </Card>
                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">User Accounts</CardTitle><UserSquare className="h-4 w-4 text-muted-foreground" /></CardHeader>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Admin Seats</CardTitle><UserSquare className="h-4 w-4 text-muted-foreground" /></CardHeader>
                     <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalUsers}</div>}</CardContent>
                 </Card>
             </div>
@@ -237,7 +237,7 @@ export default function BillingPage() {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><History /> Billing History</CardTitle>
-                    <CardDescription>A record of all generated monthly invoices.</CardDescription>
+                    <CardDescription>A record of all generated monthly invoices and their usage snapshots.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {isLoading ? <Skeleton className="h-64 w-full" /> : (
@@ -260,10 +260,10 @@ export default function BillingPage() {
                                             <p className="text-2xl font-bold">{formatCurrencyGYD(item.amount)}</p>
                                             <Separator />
                                             <div className="text-xs text-muted-foreground space-y-1 pt-2">
-                                                <p>Total Customers at time of billing: {item.usage.totalCustomers}</p>
-                                                <p>Total Transactions at time of billing: {item.usage.totalTransactions}</p>
-                                                <p>Total Files at time of billing: {item.usage.totalFiles}</p>
-                                                <p>Total Users at time of billing: {item.usage.totalUsers}</p>
+                                                <p>Database Records at billing: {item.usage.totalCustomers}</p>
+                                                <p>Database Writes at billing: {item.usage.totalTransactions}</p>
+                                                <p>Media Storage units at billing: {item.usage.totalFiles}</p>
+                                                <p>Admin Seats at billing: {item.usage.totalUsers}</p>
                                             </div>
                                         </CardContent>
                                         {item.status === 'unpaid' && (
