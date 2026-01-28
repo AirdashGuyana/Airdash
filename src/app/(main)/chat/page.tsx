@@ -56,7 +56,7 @@ export default function ChatPage() {
     // Effects
     useEffect(() => {
         // Prevent running this logic multiple times or if data is not ready
-        if (defaultChannelChecked.current || areChannelsLoading || areUsersLoading || !firestore || !allUsers || !channels) {
+        if (defaultChannelChecked.current || areChannelsLoading || !firestore || !allUsers || !channels) {
             return;
         }
 
@@ -239,18 +239,18 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
                     <div
                         key={channel.id}
                         className={cn(
-                            "group w-full flex items-center justify-between rounded-md",
+                            "w-full flex items-center justify-between rounded-md",
                             selectedChannelId === channel.id ? 'bg-secondary' : 'hover:bg-muted/50'
                         )}
                     >
                         <button
-                            className="w-full text-left justify-start flex-col items-start h-auto py-2 px-3"
+                            className="flex-1 text-left justify-start flex-col items-start h-auto py-2 px-3 min-w-0"
                             onClick={() => onSelectChannel(channel.id)}
                         >
-                            <div className="font-semibold"># {channel.name}</div>
-                            <div className="text-xs text-muted-foreground truncate w-full">{channel.lastMessageAuthor}: {channel.lastMessageText}</div>
+                            <div className="font-semibold truncate"># {channel.name}</div>
+                            <div className="text-xs text-muted-foreground truncate">{channel.lastMessageAuthor}: {channel.lastMessageText}</div>
                         </button>
-                        <div className="pr-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="pr-2">
                             <ChannelActions channel={channel} onChannelDeleted={onChannelDeleted} />
                         </div>
                     </div>
