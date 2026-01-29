@@ -35,32 +35,113 @@ import { logActivity } from '@/lib/activity-log';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
+function EndChatButton({ channel, onChannelDeleted }: { channel: ChatChannel; onChannelDeleted: (id: string) => void }) {
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const { user } = useUser();
+
+    const handleDeleteChannel = async () => {
+        if (!firestore || !user) return;
+        setIsDeleting(true);
+
+        try {
+            const batch = writeBatch(firestore);
+            
+            const messagesRef = collection(firestore, `chat_channels/${channel.id}/messages`);
+            const messagesSnapshot = await getDocs(messagesRef);
+            messagesSnapshot.forEach(doc => {
+                batch.delete(doc.ref);
+            });
+
+            const channelRef = doc(firestore, 'chat_channels', channel.id);
+            batch.delete(channelRef);
+
+            await batch.commit();
+
+            logActivity({
+                firestore,
+                user,
+                action: 'delete',
+                entityType: 'ChatChannel',
+                entityId: channel.id,
+                details: `Deleted channel: ${channel.name || channel.publicVisitorName}`
+            });
+            
+            toast({ title: "Chat Ended", description: `The chat session has been ended.` });
+            onChannelDeleted(channel.id);
+
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not end the chat session.' });
+            console.error(error);
+        } finally {
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
+        }
+    };
+
+    return (
+        <>
+            <Button variant="destructive" size="sm" onClick={() => setIsDeleteDialogOpen(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                End Chat
+            </Button>
+
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently end this chat session and delete all of its messages. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleDeleteChannel}
+                            disabled={isDeleting}
+                            className="bg-destructive hover:bg-destructive/90"
+                        >
+                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            End Session
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
+    );
+}
+
 // Mobile-responsive chat header
-function MessagePaneHeader({ channelId, onBack }: { channelId: string, onBack: () => void }) {
+function MessagePaneHeader({ channelId, onBack, onChannelDeleted }: { channelId: string; onBack: () => void; onChannelDeleted: (id: string) => void; }) {
     const firestore = useFirestore();
     const channelRef = useMemoFirebase(() => firestore ? doc(firestore, 'chat_channels', channelId) : null, [firestore, channelId]);
     const { data: channel, isLoading } = useDoc<ChatChannel>(channelRef);
 
     return (
-        <div className="flex items-center p-2 border-b gap-2">
-            <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack}>
-                <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="flex items-center gap-3">
-                {isLoading ? <Loader2 className="h-8 w-8 animate-spin" /> : (
-                    <>
-                        <Avatar className="h-8 w-8 border">
-                             <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">
-                                {channel?.isPublic ? <UserIcon className="h-5 w-5" /> : '#'}
-                            </AvatarFallback>
-                        </Avatar>
-                        <div className="grid gap-0.5">
-                            <h3 className="font-semibold text-base">{channel?.isPublic ? channel.publicVisitorName : channel?.name}</h3>
-                            {channel?.description && <p className="text-xs text-muted-foreground truncate">{channel.description}</p>}
-                        </div>
-                    </>
-                )}
+        <div className="flex items-center justify-between p-2 border-b gap-2">
+            <div className="flex items-center gap-2">
+                <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack}>
+                    <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div className="flex items-center gap-3">
+                    {isLoading ? <Loader2 className="h-8 w-8 animate-spin" /> : (
+                        <>
+                            <Avatar className="h-8 w-8 border">
+                                <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">
+                                    {channel?.isPublic ? <UserIcon className="h-5 w-5" /> : '#'}
+                                </AvatarFallback>
+                            </Avatar>
+                            <div className="grid gap-0.5">
+                                <h3 className="font-semibold text-base">{channel?.isPublic ? channel.publicVisitorName : channel?.name}</h3>
+                                {channel?.description && <p className="text-xs text-muted-foreground truncate">{channel.description}</p>}
+                            </div>
+                        </>
+                    )}
+                </div>
             </div>
+            {channel && <EndChatButton channel={channel} onChannelDeleted={onChannelDeleted} />}
         </div>
     );
 }
@@ -125,7 +206,6 @@ export default function ChatPage() {
                             selectedChannelId={selectedChannelId}
                             onSelectChannel={setSelectedChannelId}
                             openCreateChannelDialog={() => setIsCreateChannelOpen(true)}
-                            onChannelDeleted={handleChannelDeleted}
                             isLiveChat={false}
                         />
                     </TabsContent>
@@ -134,7 +214,6 @@ export default function ChatPage() {
                             channels={liveChats}
                             selectedChannelId={selectedChannelId}
                             onSelectChannel={setSelectedChannelId}
-                            onChannelDeleted={handleChannelDeleted}
                             isLiveChat={true}
                         />
                     </TabsContent>
@@ -151,6 +230,7 @@ export default function ChatPage() {
                         <MessagePaneHeader 
                             channelId={selectedChannelId} 
                             onBack={() => setSelectedChannelId(null)}
+                            onChannelDeleted={handleChannelDeleted}
                         />
                         <MessageView channelId={selectedChannelId} user={user} />
                         <MessageInput channelId={selectedChannelId} user={user} />
@@ -169,98 +249,8 @@ export default function ChatPage() {
     );
 }
 
-function ChannelActions({ channel, onChannelDeleted }: { channel: ChatChannel, onChannelDeleted: (id: string) => void }) {
-    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-    const [isDeleting, setIsDeleting] = useState(false);
-    const firestore = useFirestore();
-    const { toast } = useToast();
-    const { user } = useUser();
-
-    const handleDeleteChannel = async () => {
-        if (!firestore || !user) return;
-        setIsDeleting(true);
-
-        try {
-            const batch = writeBatch(firestore);
-            
-            const messagesRef = collection(firestore, `chat_channels/${channel.id}/messages`);
-            const messagesSnapshot = await getDocs(messagesRef);
-            messagesSnapshot.forEach(doc => {
-                batch.delete(doc.ref);
-            });
-
-            const channelRef = doc(firestore, 'chat_channels', channel.id);
-            batch.delete(channelRef);
-
-            await batch.commit();
-
-            logActivity({
-                firestore,
-                user,
-                action: 'delete',
-                entityType: 'ChatChannel',
-                entityId: channel.id,
-                details: `Deleted channel: #${channel.name}`
-            });
-            
-            toast({ title: "Channel Deleted", description: `Channel #${channel.name} has been deleted.` });
-            onChannelDeleted(channel.id);
-
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not delete channel.' });
-            console.error(error);
-        } finally {
-            setIsDeleting(false);
-            setIsDeleteDialogOpen(false);
-        }
-    };
-
-    return (
-        <>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-6 w-6">
-                        <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                    <DropdownMenuItem
-                        className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                        onSelect={(e) => { e.preventDefault(); setIsDeleteDialogOpen(true); }}
-                    >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete Channel
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
-            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            This will permanently delete the <strong>#{channel.name}</strong> channel and all of its messages. This action cannot be undone.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={handleDeleteChannel}
-                            disabled={isDeleting}
-                            className="bg-destructive hover:bg-destructive/90"
-                        >
-                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </>
-    );
-}
-
 // ChannelList Component
-function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog, onChannelDeleted, isLiveChat }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog?: () => void, onChannelDeleted: (id: string) => void, isLiveChat: boolean }) {
+function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog, isLiveChat }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog?: () => void, isLiveChat: boolean }) {
     return (
         <div className="flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between p-2 border-b">
@@ -272,29 +262,22 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
             <ScrollArea className="flex-1">
                 <div className="space-y-1 p-2">
                 {channels.map(channel => (
-                    <div
+                    <button
                         key={channel.id}
                         className={cn(
-                            "w-full flex items-center justify-between rounded-md transition-colors",
+                            "w-full text-left justify-start flex-col items-start h-auto py-2 px-3 min-w-0 rounded-md transition-colors",
                             selectedChannelId === channel.id
                                 ? 'bg-primary/20'
                                 : cn(generateLightBgColorFromString(channel.id), 'hover:bg-accent')
                         )}
+                        onClick={() => onSelectChannel(channel.id)}
                     >
-                        <button
-                            className="flex-1 text-left justify-start flex-col items-start h-auto py-2 px-3 min-w-0"
-                            onClick={() => onSelectChannel(channel.id)}
-                        >
-                            <div className="font-semibold truncate flex items-center gap-2">
-                                {channel.isPublic ? <UserIcon className="h-4 w-4 text-muted-foreground" /> : '#'}
-                                {channel.isPublic ? channel.publicVisitorName : channel.name}
-                            </div>
-                            <div className="text-xs text-muted-foreground truncate">{channel.lastMessageAuthor}: {channel.lastMessageText}</div>
-                        </button>
-                        <div className="pr-2">
-                            <ChannelActions channel={channel} onChannelDeleted={onChannelDeleted} />
+                        <div className="font-semibold truncate flex items-center gap-2">
+                            {channel.isPublic ? <UserIcon className="h-4 w-4 text-muted-foreground" /> : '#'}
+                            {channel.isPublic ? channel.publicVisitorName : channel.name}
                         </div>
-                    </div>
+                        <div className="text-xs text-muted-foreground truncate">{channel.lastMessageAuthor}: {channel.lastMessageText}</div>
+                    </button>
                 ))}
                 </div>
             </ScrollArea>
