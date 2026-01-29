@@ -1,4 +1,3 @@
-
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -25,7 +24,6 @@ export function AppSidebarNav() {
 
   const navItems = [
     { href: '/dashboard', icon: Home, label: 'Dashboard' },
-    { href: '/chat', icon: MessageSquare, label: 'Chat', notificationCount: unreadCount },
     { href: '/customers', icon: UserPlus, label: 'Customers' },
     { href: '/transactions', icon: Receipt, label: 'Transactions' },
     ...(companyProfile?.enablePrintQueue ? [{ href: '/queue', icon: List, label: 'Queue' }] : []),

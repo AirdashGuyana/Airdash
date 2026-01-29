@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -71,13 +70,6 @@ export function AppHeader() {
                         <span className="sr-only">{companyProfile?.name || 'Adroit Admin'}</span>
                     </Link>
                     <Link href="/dashboard" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Home className="h-5 w-5" />Dashboard</Link>
-                    <Link href="/chat" className="relative flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground">
-                        <MessageSquare className="h-5 w-5" />
-                        Chat
-                        {unreadCount > 0 && (
-                            <span className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-destructive text-xs font-medium text-destructive-foreground">{unreadCount > 9 ? '9+' : unreadCount}</span>
-                        )}
-                    </Link>
                     <Link href="/customers" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><UserPlus className="h-5 w-5" />Customers</Link>
                     <Link href="/transactions" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Receipt className="h-5 w-5" />Transactions</Link>
                     {companyProfile?.enablePrintQueue && <Link href="/queue" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><List className="h-5 w-5" />Queue</Link>}
@@ -97,6 +89,18 @@ export function AppHeader() {
           <GoldPriceChart />
           <GydUsdRate />
       </div>
+
+      <Button asChild variant="ghost" size="icon" className="relative hidden sm:inline-flex">
+        <Link href="/chat">
+          <MessageSquare />
+          <span className="sr-only">Chat</span>
+          {unreadCount > 0 && (
+            <div className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">
+                {unreadCount > 9 ? '9+' : unreadCount}
+            </div>
+          )}
+        </Link>
+      </Button>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
