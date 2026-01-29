@@ -141,7 +141,7 @@ function MessagePaneHeader({ channelId, onBack, onChannelDeleted }: { channelId:
                     )}
                 </div>
             </div>
-            {channel && <EndChatButton channel={channel} onChannelDeleted={onChannelDeleted} />}
+            {channel && channel.isPublic && <EndChatButton channel={channel} onChannelDeleted={onChannelDeleted} />}
         </div>
     );
 }
