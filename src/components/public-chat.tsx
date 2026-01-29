@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { MessageSquare, Send, X, User as UserIcon, Loader2 } from 'lucide-react';
+import { MessageSquare, Send, X, User as UserIcon, Loader2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInAnonymously, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
@@ -254,9 +254,14 @@ export function PublicChat() {
                         <CardTitle className="text-lg">Live Chat Support</CardTitle>
                         <CardDescription className="text-primary-foreground/80 text-sm">We're here to help!</CardDescription>
                      </div>
-                      <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground" onClick={handleCloseChat}>
-                        <X className="h-5 w-5" />
-                      </Button>
+                     <div className="flex items-center">
+                        <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-destructive/80 hover:text-destructive-foreground" onClick={handleCloseChat} title="End Chat Session">
+                            <Trash2 className="h-5 w-5" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground" onClick={() => setIsOpen(false)} title="Close Chat">
+                            <X className="h-5 w-5" />
+                        </Button>
+                     </div>
                  </CardHeader>
 
                  {step === 'collect_name' ? (
