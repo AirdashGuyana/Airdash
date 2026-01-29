@@ -632,7 +632,9 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "lastMessageAt": { "type": "string", "format": "date-time" },
         "lastMessageText": { "type": "string" },
-        "lastMessageAuthor": { "type": "string" }
+        "lastMessageAuthor": { "type": "string" },
+        "isPublic": { "type": "boolean", "description": "Flag for public-facing chat channels." },
+        "publicVisitorName": { "type": "string", "description": "Display name for the public visitor." }
       },
       "required": ["id", "name", "memberIds", "createdAt"]
     },

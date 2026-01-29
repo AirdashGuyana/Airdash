@@ -190,6 +190,8 @@ export interface ChatChannel {
   lastMessageAt?: any;
   lastMessageText?: string;
   lastMessageAuthor?: string;
+  isPublic?: boolean;
+  publicVisitorName?: string;
 }
 
 export interface ChatMessage {

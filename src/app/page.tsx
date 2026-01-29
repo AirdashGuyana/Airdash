@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DynamicIcon } from '@/components/dynamic-icon';
+import { PublicChat } from '@/components/public-chat';
 
 
 // This function can now run on the server because it uses a server-side Firebase instance.
@@ -351,6 +352,7 @@ export default async function LandingPage() {
           </div>
         </nav>
       </footer>
+      <PublicChat />
     </div>
   );
 }

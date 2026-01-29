@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2, X, ArrowLeft } from 'lucide-react';
+import { Loader2, MessageSquare, Plus, Send, Paperclip, File as FileIcon, Image as ImageIcon, MoreHorizontal, Trash2, X, ArrowLeft, User as UserIcon } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { cn, generateColorFromString, generateLightBgColorFromString } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -49,10 +49,12 @@ function MessagePaneHeader({ channelId, onBack }: { channelId: string, onBack: (
                 {isLoading ? <Loader2 className="h-8 w-8 animate-spin" /> : (
                     <>
                         <Avatar className="h-8 w-8 border">
-                            <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">#</AvatarFallback>
+                             <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">
+                                {channel?.isPublic ? <UserIcon className="h-5 w-5" /> : '#'}
+                            </AvatarFallback>
                         </Avatar>
                         <div className="grid gap-0.5">
-                            <h3 className="font-semibold text-base">{channel?.name}</h3>
+                            <h3 className="font-semibold text-base">{channel?.isPublic ? channel.publicVisitorName : channel?.name}</h3>
                             {channel?.description && <p className="text-xs text-muted-foreground truncate">{channel.description}</p>}
                         </div>
                     </>
@@ -245,7 +247,10 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
                             className="flex-1 text-left justify-start flex-col items-start h-auto py-2 px-3 min-w-0"
                             onClick={() => onSelectChannel(channel.id)}
                         >
-                            <div className="font-semibold truncate"># {channel.name}</div>
+                            <div className="font-semibold truncate flex items-center gap-2">
+                                {channel.isPublic ? <UserIcon className="h-4 w-4 text-muted-foreground" /> : '#'}
+                                {channel.isPublic ? channel.publicVisitorName : channel.name}
+                            </div>
                             <div className="text-xs text-muted-foreground truncate">{channel.lastMessageAuthor}: {channel.lastMessageText}</div>
                         </button>
                         <div className="pr-2">
