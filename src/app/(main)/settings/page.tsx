@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IconPicker } from "@/components/icon-picker";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { hexToHslString, hslStringToHex } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 
 
 // Schemas for individual forms
@@ -34,6 +35,7 @@ const companyProfileSchema = z.object({
     email: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')),
     website: z.string().optional().or(z.literal('')),
     tin: z.string().optional(),
+    enablePrintQueue: z.boolean().default(true).optional(),
 });
 const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDescription: z.string().optional(), heroButtonText: z.string().optional(), heroButtonLink: z.string().optional(), heroImageUrl: z.string().optional() });
 const aboutUsSettingsSchema = z.object({ aboutUsTagline: z.string().optional(), aboutUsHeading: z.string().optional(), aboutUsDescription: z.string().optional(), aboutUsImageUrl: z.string().optional() });
@@ -715,7 +717,7 @@ function CompanyProfileForm() {
 
     const form = useForm<z.infer<typeof companyProfileSchema>>({
         resolver: zodResolver(companyProfileSchema),
-        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "" },
+        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "", enablePrintQueue: true },
     });
 
     useEffect(() => {
@@ -776,6 +778,29 @@ function CompanyProfileForm() {
                                 <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}><Upload className="mr-2" />{preview ? 'Update Logo' : 'Upload Logo'}</Button>
                             </div>
                         </div>
+                        <Separator />
+                        <FormField
+                            control={form.control}
+                            name="enablePrintQueue"
+                            render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                    <div className="space-y-0.5">
+                                        <FormLabel className="text-base">
+                                            Transaction Print Queue
+                                        </FormLabel>
+                                        <FormDescription>
+                                            Enable to send transactions to a queue for batch printing. Disable for remote offices.
+                                        </FormDescription>
+                                    </div>
+                                    <FormControl>
+                                        <Switch
+                                            checked={field.value}
+                                            onCheckedChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
                     </CardContent>
                     <CardFooter><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}Save Company Profile</Button></CardFooter>
                 </form>

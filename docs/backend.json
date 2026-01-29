@@ -336,6 +336,10 @@
         "tin": {
             "type": "string",
             "description": "The company's Taxpayer Identification Number."
+        },
+        "enablePrintQueue": {
+          "type": "boolean",
+          "description": "Enable or disable the transaction print queue."
         }
       },
       "required": [

@@ -34,8 +34,8 @@ import { Loader2, Plus, PlusCircle, Printer, Upload, Camera, MoreHorizontal, Tra
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { Customer, Transaction } from '@/lib/types';
+import { useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
+import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -225,6 +225,9 @@ export default function TransactionsPage() {
 
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
   
+  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
+  const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
+
   const filteredTransactions = useMemo(() => {
     if (!transactions) return [];
     const lowercasedFilter = transactionSearchTerm.toLowerCase();
@@ -580,11 +583,13 @@ export default function TransactionsPage() {
         const txRef = doc(firestore, 'transactions', transactionId);
         await setDoc(txRef, transactionData);
 
-        // Add to print queue
-        const queueRef = doc(firestore, 'queues', 'print_queue');
-        await setDoc(queueRef, {
-            transactionIds: arrayUnion(transactionId)
-        }, { merge: true });
+        // Add to print queue only if enabled
+        if (companyProfile?.enablePrintQueue) {
+            const queueRef = doc(firestore, 'queues', 'print_queue');
+            await setDoc(queueRef, {
+                transactionIds: arrayUnion(transactionId)
+            }, { merge: true });
+        }
         
         logActivity({
           firestore,
@@ -597,12 +602,14 @@ export default function TransactionsPage() {
 
         toast({
           title: 'Transaction Added',
-          description: `Transaction for ${formattedCustomerName} sent to print queue.`,
+          description: companyProfile?.enablePrintQueue
+            ? `Transaction for ${formattedCustomerName} sent to print queue.`
+            : `Transaction for ${formattedCustomerName} created successfully.`,
           action: (
              <Button asChild variant="secondary" size="sm">
                 <Link href={`/transactions/${transactionId}/print`} target="_blank">
                     <Printer className="mr-2 h-4 w-4" />
-                    Print Customer Receipt
+                    Print Receipt
                 </Link>
             </Button>
           )

@@ -5,17 +5,10 @@ import { usePathname } from 'next/navigation';
 import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
-
-const navItems = [
-  { href: '/dashboard', icon: Home, label: 'Dashboard' },
-  { href: '/chat', icon: MessageSquare, label: 'Chat' },
-  { href: '/customers', icon: UserPlus, label: 'Customers' },
-  { href: '/transactions', icon: Receipt, label: 'Transactions' },
-  { href: '/queue', icon: List, label: 'Queue' },
-  { href: '/reports', icon: BarChart, label: 'Reports' },
-  { href: '/users', icon: Users, label: 'Users' },
-  { href: '/logs', icon: BookText, label: 'Activity Logs' },
-];
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { CompanyProfile } from '@/lib/types';
 
 const bottomItems = [
     { href: '/billing', icon: CreditCard, label: 'Billing & Usage' },
@@ -24,6 +17,20 @@ const bottomItems = [
 
 export function AppSidebarNav() {
   const pathname = usePathname();
+  const firestore = useFirestore();
+  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
+  const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
+
+  const navItems = [
+    { href: '/dashboard', icon: Home, label: 'Dashboard' },
+    { href: '/chat', icon: MessageSquare, label: 'Chat' },
+    { href: '/customers', icon: UserPlus, label: 'Customers' },
+    { href: '/transactions', icon: Receipt, label: 'Transactions' },
+    ...(companyProfile?.enablePrintQueue ? [{ href: '/queue', icon: List, label: 'Queue' }] : []),
+    { href: '/reports', icon: BarChart, label: 'Reports' },
+    { href: '/users', icon: Users, label: 'Users' },
+    { href: '/logs', icon: BookText, label: 'Activity Logs' },
+  ];
 
   const renderLink = (item: { href: string; icon: React.ElementType; label: string }) => {
     const Icon = item.icon;

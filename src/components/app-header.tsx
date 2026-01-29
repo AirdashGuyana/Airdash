@@ -72,7 +72,7 @@ export function AppHeader() {
                     <Link href="/chat" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><MessageSquare className="h-5 w-5" />Chat</Link>
                     <Link href="/customers" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><UserPlus className="h-5 w-5" />Customers</Link>
                     <Link href="/transactions" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Receipt className="h-5 w-5" />Transactions</Link>
-                     <Link href="/queue" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><List className="h-5 w-5" />Queue</Link>
+                    {companyProfile?.enablePrintQueue && <Link href="/queue" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><List className="h-5 w-5" />Queue</Link>}
                     <Link href="/reports" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><BarChart className="h-5 w-5" />Reports</Link>
                     <Link href="/users" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Users className="h-5 w-5" />Users</Link>
                     <Link href="/logs" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><BookText className="h-5 w-5" />Activity Logs</Link>
