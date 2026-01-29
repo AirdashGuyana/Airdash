@@ -24,14 +24,14 @@ export function AppSidebarNav() {
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
 
   const navItems = [
-    { href: '/dashboard', icon: Home, label: 'Dashboard', notificationCount: 0 },
+    { href: '/dashboard', icon: Home, label: 'Dashboard' },
     { href: '/chat', icon: MessageSquare, label: 'Chat', notificationCount: unreadCount },
-    { href: '/customers', icon: UserPlus, label: 'Customers', notificationCount: 0 },
-    { href: '/transactions', icon: Receipt, label: 'Transactions', notificationCount: 0 },
-    ...(companyProfile?.enablePrintQueue ? [{ href: '/queue', icon: List, label: 'Queue', notificationCount: 0 }] : []),
-    { href: '/reports', icon: BarChart, label: 'Reports', notificationCount: 0 },
-    { href: '/users', icon: Users, label: 'Users', notificationCount: 0 },
-    { href: '/logs', icon: BookText, label: 'Activity Logs', notificationCount: 0 },
+    { href: '/customers', icon: UserPlus, label: 'Customers' },
+    { href: '/transactions', icon: Receipt, label: 'Transactions' },
+    ...(companyProfile?.enablePrintQueue ? [{ href: '/queue', icon: List, label: 'Queue' }] : []),
+    { href: '/reports', icon: BarChart, label: 'Reports' },
+    { href: '/users', icon: Users, label: 'Users' },
+    { href: '/logs', icon: BookText, label: 'Activity Logs' },
   ];
 
   const renderLink = (item: { href: string; icon: React.ElementType; label: string; notificationCount?: number }) => {
