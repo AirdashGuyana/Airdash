@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -34,7 +33,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { logActivity } from '@/lib/activity-log';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { collectionGroup, getDocs as getDocsFromCollectionGroup, where, Timestamp } from 'firebase/firestore';
 
 
 // Mobile-responsive chat header
@@ -77,43 +75,9 @@ export default function ChatPage() {
     const [activeTab, setActiveTab] = useState('channels');
 
     const channelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'chat_channels'), orderBy('lastMessageAt', 'desc')) : null, [firestore]);
-    const { data: channels, isLoading: areChannelsLoading, forceRefetch } = useCollection<ChatChannel>(channelsQuery);
+    const { data: channels, isLoading: areChannelsLoading } = useCollection<ChatChannel>(channelsQuery);
     
     const { data: allUsers, isLoading: areUsersLoading } = useCollection<AppUser>(useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]));
-
-    useEffect(() => {
-        if (!firestore) return;
-
-        const cleanupStaleChats = async () => {
-            const now = Timestamp.now();
-            const oneDayAgo = new Date(now.toDate().getTime() - 24 * 60 * 60 * 1000);
-            const oneHourAgo = new Date(now.toDate().getTime() - 60 * 60 * 1000);
-            
-            const q = query(
-                collection(firestore, 'chat_channels'),
-                where('isPublic', '==', true),
-                where('createdAt', '<', oneDayAgo),
-                where('lastMessageAt', '<', oneHourAgo)
-            );
-            
-            const staleChannelsSnapshot = await getDocs(q);
-            if (staleChannelsSnapshot.empty) return;
-
-            const batch = writeBatch(firestore);
-
-            for (const channelDoc of staleChannelsSnapshot.docs) {
-                const messagesRef = collection(firestore, `chat_channels/${channelDoc.id}/messages`);
-                const messagesSnapshot = await getDocs(messagesRef);
-                messagesSnapshot.forEach(msgDoc => batch.delete(msgDoc.ref));
-                batch.delete(channelDoc.ref);
-            }
-            
-            await batch.commit();
-            forceRefetch(); // Force a re-fetch of the channels list
-        };
-
-        cleanupStaleChats();
-    }, [firestore, forceRefetch]);
 
     const { teamChannels, liveChats } = useMemo(() => {
         const teamChannels = channels?.filter(c => !c.isPublic) || [];
