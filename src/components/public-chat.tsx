@@ -10,10 +10,21 @@ import { MessageSquare, Send, X, User as UserIcon, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInAnonymously, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { collection, doc, addDoc, setDoc, serverTimestamp, query, orderBy, onSnapshot, where, getDocs, updateDoc } from 'firebase/firestore';
+import { collection, doc, addDoc, setDoc, serverTimestamp, query, orderBy, onSnapshot, where, getDocs, updateDoc, writeBatch } from 'firebase/firestore';
 import { ChatMessage, ChatChannel } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
 
 const SESSION_STORAGE_KEY_USER_ID = 'public-chat-user-id';
 const SESSION_STORAGE_KEY_CHANNEL_ID = 'public-chat-channel-id';
@@ -27,6 +38,7 @@ export function PublicChat() {
   const [newMessage, setNewMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isConfirmCloseOpen, setIsConfirmCloseOpen] = useState(false);
 
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [channelId, setChannelId] = useState<string | null>(null);
@@ -54,8 +66,6 @@ export function PublicChat() {
             if (storedUserId === authUser.uid) {
                 setUser(authUser);
             } else {
-                // This case handles if the stored user is different from current auth state.
-                // We trust the current auth state and might need to create a new session.
                 sessionStorage.removeItem(SESSION_STORAGE_KEY_CHANNEL_ID);
                 sessionStorage.removeItem(SESSION_STORAGE_KEY_VISITOR_NAME);
                 setUser(authUser);
@@ -117,7 +127,6 @@ export function PublicChat() {
   const createChannelAndSendMessage = async (text: string) => {
       if (!firestore || !user || !visitorName) return;
 
-      // 1. Create Channel
       const newChannelRef = doc(collection(firestore, 'chat_channels'));
       const newChannel: Omit<ChatChannel, 'id'> = {
           name: `Visitor: ${visitorName}`,
@@ -133,7 +142,6 @@ export function PublicChat() {
       setChannelId(newChannelRef.id);
       sessionStorage.setItem(SESSION_STORAGE_KEY_CHANNEL_ID, newChannelRef.id);
 
-      // 2. Send Message
       const messageData: Omit<ChatMessage, 'id'> = {
           channelId: newChannelRef.id,
           authorId: user.uid,
@@ -187,6 +195,48 @@ export function PublicChat() {
     }
   };
 
+  const handleCloseChat = () => {
+    setIsConfirmCloseOpen(true);
+  };
+
+  const handleEndChatSession = async () => {
+    if (!firestore || !channelId) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not end chat session.' });
+        return;
+    }
+    
+    setIsSending(true);
+    try {
+        const batch = writeBatch(firestore);
+
+        const messagesRef = collection(firestore, `chat_channels/${channelId}/messages`);
+        const messagesSnapshot = await getDocs(messagesRef);
+        messagesSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        const channelRef = doc(firestore, 'chat_channels', channelId);
+        batch.delete(channelRef);
+
+        await batch.commit();
+
+        sessionStorage.removeItem(SESSION_STORAGE_KEY_CHANNEL_ID);
+        sessionStorage.removeItem(SESSION_STORAGE_KEY_VISITOR_NAME);
+        
+        setChannelId(null);
+        setMessages([]);
+        setStep('collect_name');
+        setIsOpen(false);
+        toast({ title: 'Chat Ended', description: 'Your chat session has been closed.' });
+    } catch (error) {
+        console.error("Error ending chat:", error);
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not end the chat session.' });
+    } finally {
+        setIsSending(false);
+        setIsConfirmCloseOpen(false);
+    }
+  };
+
 
   if (!firestore) return null;
 
@@ -204,7 +254,7 @@ export function PublicChat() {
                         <CardTitle className="text-lg">Live Chat Support</CardTitle>
                         <CardDescription className="text-primary-foreground/80 text-sm">We're here to help!</CardDescription>
                      </div>
-                      <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground" onClick={() => setIsOpen(false)}>
+                      <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground" onClick={handleCloseChat}>
                         <X className="h-5 w-5" />
                       </Button>
                  </CardHeader>
@@ -284,6 +334,28 @@ export function PublicChat() {
         >
             <MessageSquare className="h-8 w-8" />
         </Button>
+
+        <AlertDialog open={isConfirmCloseOpen} onOpenChange={setIsConfirmCloseOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>End Chat Session?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will permanently delete your conversation history. Are you sure you want to end this chat?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={handleEndChatSession}
+                        disabled={isSending}
+                        className="bg-destructive hover:bg-destructive/90"
+                    >
+                        {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        End Chat
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </>
   );
 }
