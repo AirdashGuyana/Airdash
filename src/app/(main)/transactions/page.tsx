@@ -100,7 +100,7 @@ const transactionFormSchema = z.object({
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\\w\\S*/g,
+    /\w\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -275,8 +275,43 @@ export default function TransactionsPage() {
   useEffect(() => {
     const subscription = form.watch((values, { name, type }) => {
       if (type !== 'change' || !name) return;
+      
+      let newTotal: number | null = null;
 
-      // Purity Calculation
+      // Update total if amount or price changes
+      if (name === 'amountDwt' || name === 'priceDwt') {
+        const amountDwt = parseFloat(String(values.amountDwt) || '0');
+        const priceDwt = parseFloat(String(values.priceDwt) || '0');
+        if (amountDwt > 0 && priceDwt > 0) {
+          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
+          if (newTotal !== values.total) {
+            form.setValue('total', newTotal, { shouldValidate: true });
+          }
+        }
+      }
+
+      // Determine the total to use for tax calculation
+      const totalForTaxes = newTotal !== null ? newTotal : parseFloat(String(values.total) || '0');
+
+      // Update taxes if total has changed (or was just changed)
+      if (name === 'amountDwt' || name === 'priceDwt' || name === 'total') {
+        if (totalForTaxes > 0) {
+            const g = totalForTaxes * 1.075;
+            const r = g * 0.05;
+            const t = g * 0.025;
+
+            // Use getValues to avoid stale closures and be safer
+            if (Math.abs(g - (form.getValues('g') || 0)) > 0.01) form.setValue('g', parseFloat(g.toFixed(2)));
+            if (Math.abs(r - (form.getValues('r') || 0)) > 0.01) form.setValue('r', parseFloat(r.toFixed(2)));
+            if (Math.abs(t - (form.getValues('t') || 0)) > 0.01) form.setValue('t', parseFloat(t.toFixed(2)));
+        } else {
+            if (form.getValues('g') !== 0) form.setValue('g', 0);
+            if (form.getValues('r') !== 0) form.setValue('r', 0);
+            if (form.getValues('t') !== 0) form.setValue('t', 0);
+        }
+      }
+      
+      // Purity Calculation (independent)
       if (name === 'wetWeight' || name === 'dryWeight') {
         const wetWeight = parseFloat(String(values.wetWeight) || '0');
         const dryWeight = parseFloat(String(values.dryWeight) || '0');
@@ -287,49 +322,6 @@ export default function TransactionsPage() {
             form.setValue('purity', finalPurity, { shouldValidate: true });
         } else {
             form.setValue('purity', 0, { shouldValidate: true });
-        }
-      }
-
-      const amountDwt = parseFloat(String(values.amountDwt) || '0');
-      const priceDwt = parseFloat(String(values.priceDwt) || '0');
-      const total = parseFloat(String(values.total) || '0');
-      
-      let newTotal = total;
-      let recalculateTaxes = false;
-
-      if (name === 'amountDwt' || name === 'priceDwt') {
-        if (amountDwt > 0 && priceDwt > 0) {
-          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
-          if (newTotal !== total) {
-            form.setValue('total', newTotal, { shouldValidate: true });
-            recalculateTaxes = true;
-          }
-        }
-      } 
-      else if (name === 'total') {
-        if (amountDwt > 0 && total >= 0) {
-          const newPriceDwt = parseFloat((total / amountDwt).toFixed(2));
-          if (Math.abs(newPriceDwt - priceDwt) > 0.001) {
-            form.setValue('priceDwt', newPriceDwt, { shouldValidate: true });
-          }
-        }
-        recalculateTaxes = true;
-        newTotal = total;
-      }
-      
-      if (recalculateTaxes) {
-        if (newTotal > 0) {
-          const g = newTotal * 1.075;
-          const r = g * 0.05;
-          const t = g * 0.025;
-          
-          if (g !== values.g) form.setValue('g', parseFloat(g.toFixed(2)));
-          if (r !== values.r) form.setValue('r', parseFloat(r.toFixed(2)));
-          if (t !== values.t) form.setValue('t', parseFloat(t.toFixed(2)));
-        } else {
-          if (values.g !== 0) form.setValue('g', 0);
-          if (values.r !== 0) form.setValue('r', 0);
-          if (values.t !== 0) form.setValue('t', 0);
         }
       }
     });
@@ -1222,7 +1214,5 @@ export default function TransactionsPage() {
     </div>
   );
 }
-
-    
 
     
