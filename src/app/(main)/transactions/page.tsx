@@ -320,9 +320,8 @@ export default function TransactionsPage() {
       if (recalculateTaxes) {
         if (newTotal > 0) {
           const g = (newTotal / 92.5) * 100;
-          const totalTax = g - newTotal;
-          const t = totalTax / 3;
-          const r = t * 2;
+          const r = g * 0.05;
+          const t = g * 0.025;
           if (g !== values.g) form.setValue('g', parseFloat(g.toFixed(2)));
           if (r !== values.r) form.setValue('r', parseFloat(r.toFixed(2)));
           if (t !== values.t) form.setValue('t', parseFloat(t.toFixed(2)));
@@ -1222,3 +1221,5 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
+    
