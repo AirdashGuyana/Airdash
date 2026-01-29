@@ -43,7 +43,7 @@ import { logActivity } from '@/lib/activity-log';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
-const toTitleCase = (str: string) => str ? str.replace(/\\w\\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()) : '';
+const toTitleCase = (str: string) => str ? str.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()) : '';
 const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
 const DeleteTransactionMenuItem = ({ transaction }: { transaction: Transaction }) => {
@@ -220,13 +220,14 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
       const router = useRouter();
       const { toast } = useToast();
 
-      const handleDownloadPdf = () => {
-        if (!companyProfile) {
-            toast({ variant: "destructive", title: "Error", description: "Company profile not loaded." });
+      const handleDownloadPdf = async () => {
+        if (!customer || !companyProfile) {
+            toast({ variant: "destructive", title: "Error", description: "Data not ready for PDF generation." });
             return;
         }
 
         const doc = new jsPDF();
+        const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
         const formatDate = (dateStr: string) => {
             if (!dateStr) return 'N/A';
             try {
@@ -236,37 +237,116 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
                 return isValid(date) ? format(date, 'd MMMM yyyy') : dateStr;
             } catch { return dateStr; }
         };
-        
-        doc.setFontSize(20);
-        doc.text(companyProfile.name, 105, 20, { align: 'center' });
-        doc.setFontSize(12);
-        doc.text('Transaction Receipt', 105, 28, { align: 'center' });
-        doc.setFontSize(10);
-        doc.text(`Date: ${formatDate(transaction.date)}`, 14, 40);
-        doc.text(`Transaction ID: ${transaction.id}`, 14, 45, { charSpace: -0.5, maxWidth: 180 });
 
-        doc.text(`Customer: ${toTitleCase(customer.name)}`, 14, 55);
-        doc.text(`ID: ${customer.idNumber} (${customer.idType})`, 14, 60);
-        if(customer.tin) doc.text(`TIN: ${customer.tin}`, 14, 65);
+        const page_width = doc.internal.pageSize.getWidth();
+        const page_center = page_width / 2;
+        let y = 15;
+
+        // --- Header ---
+        if (companyProfile.logoUrl) {
+            try {
+                const response = await fetch(companyProfile.logoUrl);
+                const blob = await response.blob();
+                const reader = new FileReader();
+                await new Promise((resolve, reject) => {
+                    reader.onload = resolve;
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
+                const imgData = reader.result as string;
+                doc.addImage(imgData, 'PNG', 15, y, 25, 25);
+            } catch (e) {
+                console.error("Could not load company logo for PDF");
+            }
+        }
+
+        doc.setFontSize(22);
+        doc.setFont('helvetica', 'bold');
+        doc.text(companyProfile.name, 45, y + 10);
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'normal');
+        doc.text('Transaction Receipt', 45, y + 18);
+
+        doc.setFontSize(10);
+        doc.text(formatDate(transaction.date), page_width - 15, y + 10, { align: 'right' });
+        doc.text(`ID: ${transaction.id}`, page_width - 15, y + 15, { align: 'right' });
+        
+        y += 35;
+
+        // --- Customer & Transaction Info ---
+        doc.setLineWidth(0.2);
+        doc.line(15, y, page_width - 15, y);
+        y += 7;
+        
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Customer Details', 15, y);
+        doc.text('Transaction Info', page_center, y);
+        y += 6;
+        
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`${toTitleCase(customer.name)}`, 15, y);
+        doc.text(`District: ${transaction.district}`, page_center, y);
+        y += 5;
+        if(customer.address) {
+            const addressLines = doc.splitTextToSize(customer.address, (page_center - 20));
+            doc.text(addressLines, 15, y);
+            y += (addressLines.length * 4);
+        }
+        doc.text(`SD Number: ${transaction.sdNumber}`, page_center, y - (customer.address ? (doc.splitTextToSize(customer.address, (page_center - 20)).length * 4) : 0));
+        y = Math.max(y, y + 5);
+
+        doc.text(`TIN: ${customer.tin || 'N/A'}`, 15, y);
+        y += 5;
+        doc.text(`${customer.idType}: ${customer.idNumber}`, 15, y);
+        y += 10;
+        
+        // --- Purchase Summary ---
+        doc.line(15, y, page_width - 15, y);
+        y += 7;
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Purchase Summary', 15, y);
+        y += 5;
+
+        const summaryBody = [];
+        if (transaction.wetWeight) summaryBody.push(['Wet Weight', transaction.wetWeight.toFixed(2)]);
+        if (transaction.dryWeight) summaryBody.push(['Dry Weight', transaction.dryWeight.toFixed(2)]);
+        if (transaction.beforeSmelt) summaryBody.push(['Before Smelt', transaction.beforeSmelt.toFixed(2)]);
+        summaryBody.push(['Amount (DWT)', transaction.amountDwt.toFixed(2)]);
+        summaryBody.push(['Price (DWT)', formatCurrency(transaction.priceDwt)]);
+        if (transaction.purity) summaryBody.push(['Purity', `${transaction.purity}%`]);
+        summaryBody.push(['Total', formatCurrency(transaction.total)]);
 
         autoTable(doc, {
-          startY: 75,
-          head: [['Description', 'Value']],
-          body: [
-            ['Amount (DWT)', transaction.amountDwt.toFixed(2)],
-            ['Price (DWT)', formatCurrency(transaction.priceDwt)],
-            ...(transaction.purity ? [['Purity', `${transaction.purity}%`]] : []),
-            ['Total', { content: formatCurrency(transaction.total), styles: { fontStyle: 'bold' } }],
-          ],
-          theme: 'striped',
-          headStyles: { fillColor: [40, 40, 40] }
+            startY: y,
+            body: summaryBody,
+            theme: 'grid',
+            styles: { fontSize: 10, cellPadding: 1.5, lineWidth: 0.1 },
+            headStyles: { lineWidth: 0 },
+            didParseCell: (data) => {
+                if (data.row.raw?.[0] === 'Total') {
+                    data.cell.styles.fillColor = '#000000';
+                    data.cell.styles.textColor = '#FBBF24'; // Primary color from CSS
+                    data.cell.styles.fontStyle = 'bold';
+                    data.cell.styles.fontSize = 11;
+                }
+            },
         });
 
-        const finalY = (doc as any).lastAutoTable.finalY;
-
-        doc.text('Tax Calculation', 14, finalY + 10);
+        y = (doc as any).lastAutoTable.finalY + 10;
+        
+        // --- Tax Calculation ---
+        doc.line(15, y, page_width - 15, y);
+        y += 7;
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Tax Calculation', 15, y);
+        y += 5;
+        
         autoTable(doc, {
-            startY: finalY + 15,
+            startY: y,
             body: [
                 ['ER$', formatCurrency(transaction.er)],
                 ['US Rate', formatCurrency(transaction.usRate)],
@@ -275,17 +355,45 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
                 ['T$', formatCurrency(transaction.t)],
             ],
             theme: 'plain',
+            styles: { fontSize: 10 },
             columnStyles: { 0: { fontStyle: 'bold' } },
         });
-        
-        const finalFinalY = (doc as any).lastAutoTable.finalY;
-        
+
+        y = (doc as any).lastAutoTable.finalY + 20;
+
+        // --- Signatures ---
+        doc.line(30, y, 90, y);
+        doc.text('Managing Director', 45, y + 5);
+
+        doc.line(page_width - 90, y, page_width - 30, y);
+        doc.text('Received by', page_center + 35, y + 5);
+
+        y = page_width > 200 ? 260 : 250; 
+
+        // --- Footer ---
+        doc.line(15, y, page_width - 15, y);
+        y += 5;
         doc.setFontSize(8);
-        doc.text('Signatures', 14, finalFinalY + 20);
-        doc.line(14, finalFinalY + 25, 74, finalFinalY + 25);
-        doc.text('Managing Director', 32, finalFinalY + 30);
-        doc.line(136, finalFinalY + 25, 196, finalFinalY + 25);
-        doc.text('Received by', 158, finalFinalY + 30);
+        doc.text(companyProfile.name, page_center, y, { align: 'center' });
+        y += 3;
+        if (companyProfile.tin) {
+          doc.text(`TIN: ${companyProfile.tin}`, page_center, y, { align: 'center' });
+          y+= 3;
+        }
+        const footerLine2 = [companyProfile.email, companyProfile.website].filter(Boolean).join(' | ');
+        doc.text(footerLine2, page_center, y, { align: 'center' });
+        y += 3;
+        doc.text(companyProfile.phone, page_center, y, { align: 'center' });
+        y += 5;
+        
+        // --- Color bar ---
+        const bar_width = (page_width - 30) / 3;
+        doc.setFillColor(220, 38, 38);
+        doc.rect(15, y, bar_width, 1.5, 'F');
+        doc.setFillColor(252, 211, 77);
+        doc.rect(15 + bar_width, y, bar_width, 1.5, 'F');
+        doc.setFillColor(22, 163, 74);
+        doc.rect(15 + bar_width * 2, y, bar_width, 1.5, 'F');
 
         doc.save(`Receipt-${transaction.id}.pdf`);
       };
