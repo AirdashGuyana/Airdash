@@ -116,7 +116,7 @@ export default function ChatPage() {
                             channelId={selectedChannelId} 
                             onBack={() => setSelectedChannelId(null)}
                         />
-                        <MessageView channelId={selectedChannelId} />
+                        <MessageView channelId={selectedChannelId} user={user} />
                         <MessageInput channelId={selectedChannelId} user={user} />
                     </>
                 ) : (
@@ -265,7 +265,7 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
 }
 
 // MessageView Component
-function MessageView({ channelId }: { channelId: string }) {
+function MessageView({ channelId, user }: { channelId: string; user: AppUser }) {
     const firestore = useFirestore();
     const messagesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, `chat_channels/${channelId}/messages`), orderBy('createdAt', 'asc')) : null, [firestore, channelId]);
     const { data: messages, isLoading } = useCollection<ChatMessage>(messagesQuery);
@@ -284,26 +284,44 @@ function MessageView({ channelId }: { channelId: string }) {
     return (
         <ScrollArea className="flex-1 p-4" viewportRef={scrollAreaRef}>
             <div className="space-y-4">
-            {messages?.map(msg => (
-                <div key={msg.id} className="flex items-start gap-3">
-                    <Avatar>
-                        <AvatarImage src={msg.authorAvatar} />
-                        <AvatarFallback className={cn(generateColorFromString(msg.authorId), 'font-bold')}>
-                           {msg.authorName.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                        <div className="flex items-baseline gap-2">
-                            <span className="font-semibold">{msg.authorName}</span>
-                            <span className="text-xs text-muted-foreground">
-                                {msg.createdAt ? formatDistanceToNow(msg.createdAt.toDate(), { addSuffix: true }) : ''}
-                            </span>
+            {messages?.map(msg => {
+                const isMyMessage = msg.authorId === user.uid;
+                return (
+                    <div key={msg.id} className={cn("flex items-start gap-3", isMyMessage && "justify-end")}>
+                        {!isMyMessage && (
+                            <Avatar className="h-8 w-8 shrink-0">
+                                <AvatarImage src={msg.authorAvatar} />
+                                <AvatarFallback className={cn(generateColorFromString(msg.authorId), 'font-bold text-sm')}>
+                                {msg.authorName.charAt(0).toUpperCase()}
+                                </AvatarFallback>
+                            </Avatar>
+                        )}
+                        <div className="flex-1 max-w-[75%]">
+                            <div className={cn("flex items-center gap-2 mb-1", isMyMessage && "justify-end")}>
+                                <span className="font-semibold text-sm">{isMyMessage ? "You" : msg.authorName}</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {msg.createdAt ? formatDistanceToNow(msg.createdAt.toDate(), { addSuffix: true }) : ''}
+                                </span>
+                            </div>
+                            <div className={cn(
+                                "rounded-lg px-3 py-2",
+                                isMyMessage ? "bg-primary text-primary-foreground" : "bg-muted"
+                            )}>
+                                {msg.text && <p className="whitespace-pre-wrap text-sm">{msg.text}</p>}
+                                {msg.fileUrl && <MessageFile file={msg} />}
+                            </div>
                         </div>
-                        {msg.text && <p className="whitespace-pre-wrap">{msg.text}</p>}
-                        {msg.fileUrl && <MessageFile file={msg} />}
+                         {isMyMessage && (
+                            <Avatar className="h-8 w-8 shrink-0">
+                                <AvatarImage src={user.photoURL || undefined} />
+                                <AvatarFallback className={cn(generateColorFromString(user.uid), 'font-bold text-sm')}>
+                                {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                                </AvatarFallback>
+                            </Avatar>
+                        )}
                     </div>
-                </div>
-            ))}
+                );
+            })}
             {messages?.length === 0 && <div className="text-center text-muted-foreground py-8">No messages yet. Say hello!</div>}
             </div>
         </ScrollArea>

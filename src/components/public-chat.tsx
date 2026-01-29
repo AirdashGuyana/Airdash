@@ -191,22 +191,27 @@ export function PublicChat() {
   if (!firestore) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
-        <div className={cn("transition-all duration-300", isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none')}>
-             <Card className="w-[350px] h-[500px] flex flex-col shadow-2xl">
-                 <CardHeader className="flex flex-row items-center justify-between">
-                     <div className="space-y-1">
-                        <CardTitle>Live Chat Support</CardTitle>
-                        <CardDescription>We're here to help!</CardDescription>
+    <>
+        <div className={cn(
+            "fixed bottom-0 right-0 sm:bottom-4 sm:right-4 z-50 transition-all duration-300",
+            isOpen 
+                ? "opacity-100 translate-y-0" 
+                : "opacity-0 translate-y-10 pointer-events-none"
+        )}>
+             <Card className="w-screen h-[75vh] rounded-b-none sm:rounded-lg sm:w-[380px] sm:h-[600px] flex flex-col shadow-2xl border-t sm:border">
+                 <CardHeader className="flex flex-row items-center justify-between bg-primary text-primary-foreground p-4">
+                     <div className="space-y-0.5">
+                        <CardTitle className="text-lg">Live Chat Support</CardTitle>
+                        <CardDescription className="text-primary-foreground/80 text-sm">We're here to help!</CardDescription>
                      </div>
-                      <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)}>
-                        <X className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground" onClick={() => setIsOpen(false)}>
+                        <X className="h-5 w-5" />
                       </Button>
                  </CardHeader>
 
                  {step === 'collect_name' ? (
-                     <CardContent className="flex-1 flex flex-col items-center justify-center">
-                        <form onSubmit={handleStartChat} className="w-full space-y-4">
+                     <CardContent className="flex-1 flex flex-col items-center justify-center bg-background">
+                        <form onSubmit={handleStartChat} className="w-full space-y-4 p-4">
                             <p className="text-sm text-muted-foreground text-center">Please enter your name to start chatting.</p>
                             <div className="relative">
                                 <UserIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -226,24 +231,33 @@ export function PublicChat() {
                      </CardContent>
                  ) : (
                      <>
-                        <ScrollArea className="flex-1 border-t border-b" viewportRef={scrollAreaRef}>
+                        <ScrollArea className="flex-1 bg-background" viewportRef={scrollAreaRef}>
                             <div className="p-4 space-y-4">
-                                {messages.map((msg, index) => (
-                                    <div key={index} className={cn(
-                                        "flex items-end gap-2",
-                                        msg.authorId === user?.uid ? "justify-end" : "justify-start"
+                                {messages.map((msg) => (
+                                    <div key={msg.id} className={cn(
+                                        "flex w-full max-w-xs items-end gap-2",
+                                        msg.authorId === user?.uid && "ml-auto flex-row-reverse"
                                     )}>
                                         <div className={cn(
-                                            "max-w-[75%] rounded-lg px-3 py-2",
-                                            msg.authorId === user?.uid ? "bg-primary text-primary-foreground" : "bg-muted"
+                                            "rounded-lg px-3 py-2",
+                                            msg.authorId === user?.uid 
+                                                ? "bg-primary text-primary-foreground rounded-br-none" 
+                                                : "bg-muted rounded-bl-none"
                                         )}>
-                                            <p className="text-sm">{msg.text}</p>
+                                            {msg.text && <p className="text-sm">{msg.text}</p>}
+                                             <p className={cn(
+                                                "text-xs mt-1",
+                                                msg.authorId === user?.uid ? "text-primary-foreground/70" : "text-muted-foreground",
+                                                "text-right"
+                                            )}>
+                                                {msg.createdAt ? formatDistanceToNow(msg.createdAt.toDate(), { addSuffix: true }) : ''}
+                                            </p>
                                         </div>
                                     </div>
                                 ))}
                             </div>
                         </ScrollArea>
-                        <CardFooter className="p-2">
+                        <CardFooter className="p-2 border-t bg-background">
                              <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
                                 <Input
                                     placeholder="Type a message..."
@@ -263,13 +277,13 @@ export function PublicChat() {
       
         <Button 
             className={cn(
-                "rounded-full h-16 w-16 shadow-lg transition-all duration-300",
-                isOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                "fixed bottom-4 right-4 z-40 rounded-full h-16 w-16 shadow-lg transition-all duration-300",
+                isOpen ? 'opacity-0 scale-75' : 'opacity-100 scale-100'
             )} 
             onClick={() => setIsOpen(true)}
         >
             <MessageSquare className="h-8 w-8" />
         </Button>
-    </div>
+    </>
   );
 }
