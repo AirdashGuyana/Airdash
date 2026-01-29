@@ -318,18 +318,19 @@ export default function TransactionsPage() {
       }
       
       if (recalculateTaxes) {
-          if (newTotal > 0) {
-            const g = newTotal / 0.925;
-            const r = g * 0.05; // 5% of Gross
-            const t = g * 0.025; // 2.5% of Gross
-            if (g !== values.g) form.setValue('g', parseFloat(g.toFixed(2)));
-            if (r !== values.r) form.setValue('r', parseFloat(r.toFixed(2)));
-            if (t !== values.t) form.setValue('t', parseFloat(t.toFixed(2)));
-          } else {
-            if (values.g !== 0) form.setValue('g', 0);
-            if (values.r !== 0) form.setValue('r', 0);
-            if (values.t !== 0) form.setValue('t', 0);
-          }
+        if (newTotal > 0) {
+          const g = (newTotal / 92.5) * 100;
+          const totalTax = g - newTotal;
+          const t = totalTax / 3;
+          const r = t * 2;
+          if (g !== values.g) form.setValue('g', parseFloat(g.toFixed(2)));
+          if (r !== values.r) form.setValue('r', parseFloat(r.toFixed(2)));
+          if (t !== values.t) form.setValue('t', parseFloat(t.toFixed(2)));
+        } else {
+          if (values.g !== 0) form.setValue('g', 0);
+          if (values.r !== 0) form.setValue('r', 0);
+          if (values.t !== 0) form.setValue('t', 0);
+        }
       }
     });
     return () => subscription.unsubscribe();
