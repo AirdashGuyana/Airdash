@@ -33,6 +33,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { logActivity } from '@/lib/activity-log';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // Mobile-responsive chat header
 function MessagePaneHeader({ channelId, onBack }: { channelId: string, onBack: () => void }) {
@@ -71,15 +72,30 @@ export default function ChatPage() {
 
     const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
     const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
+    const [activeTab, setActiveTab] = useState('channels');
 
     const channelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'chat_channels'), orderBy('lastMessageAt', 'desc')) : null, [firestore]);
     const { data: channels, isLoading: areChannelsLoading } = useCollection<ChatChannel>(channelsQuery);
     
     const { data: allUsers, isLoading: areUsersLoading } = useCollection<AppUser>(useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]));
 
+    const { teamChannels, liveChats } = useMemo(() => {
+        const teamChannels = channels?.filter(c => !c.isPublic) || [];
+        const liveChats = channels?.filter(c => c.isPublic) || [];
+        return { teamChannels, liveChats };
+    }, [channels]);
+
+    useEffect(() => {
+        const currentList = activeTab === 'channels' ? teamChannels : liveChats;
+        if (selectedChannelId && !currentList.find(c => c.id === selectedChannelId)) {
+            setSelectedChannelId(null);
+        }
+    }, [activeTab, teamChannels, liveChats, selectedChannelId]);
+
      const handleChannelDeleted = (deletedChannelId: string) => {
         if (selectedChannelId === deletedChannelId) {
-            const nextChannel = channels?.find(c => c.id !== deletedChannelId);
+            const currentList = activeTab === 'channels' ? teamChannels : liveChats;
+            const nextChannel = currentList.find(c => c.id !== deletedChannelId);
             setSelectedChannelId(nextChannel ? nextChannel.id : null);
         }
     };
@@ -96,13 +112,33 @@ export default function ChatPage() {
                 "border-r",
                 selectedChannelId ? "hidden md:flex" : "flex"
             )}>
-                <ChannelList
-                    channels={channels || []}
-                    selectedChannelId={selectedChannelId}
-                    onSelectChannel={setSelectedChannelId}
-                    openCreateChannelDialog={() => setIsCreateChannelOpen(true)}
-                    onChannelDeleted={handleChannelDeleted}
-                />
+                 <Tabs defaultValue="channels" onValueChange={setActiveTab} className="flex flex-col h-full">
+                    <div className="p-2 border-b">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="channels">Channels</TabsTrigger>
+                            <TabsTrigger value="live-chat">Live Chat</TabsTrigger>
+                        </TabsList>
+                    </div>
+                     <TabsContent value="channels" className="flex-1 min-h-0 mt-0">
+                        <ChannelList
+                            channels={teamChannels}
+                            selectedChannelId={selectedChannelId}
+                            onSelectChannel={setSelectedChannelId}
+                            openCreateChannelDialog={() => setIsCreateChannelOpen(true)}
+                            onChannelDeleted={handleChannelDeleted}
+                            isLiveChat={false}
+                        />
+                    </TabsContent>
+                    <TabsContent value="live-chat" className="flex-1 min-h-0 mt-0">
+                        <ChannelList
+                            channels={liveChats}
+                            selectedChannelId={selectedChannelId}
+                            onSelectChannel={setSelectedChannelId}
+                            onChannelDeleted={handleChannelDeleted}
+                            isLiveChat={true}
+                        />
+                    </TabsContent>
+                </Tabs>
             </div>
 
             {/* Message View */}
@@ -122,8 +158,8 @@ export default function ChatPage() {
                 ) : (
                     <div className="flex-1 flex flex-col gap-4 items-center justify-center text-muted-foreground p-8 text-center">
                         <MessageSquare className="h-16 w-16" />
-                        <h3 className="text-lg font-semibold">Select a channel</h3>
-                        <p className="max-w-xs">Choose a channel from the list to view messages, or create a new one to start a conversation.</p>
+                        <h3 className="text-lg font-semibold">Select a conversation</h3>
+                        <p className="max-w-xs">Choose a conversation from the list to view messages, or create a new channel to start a conversation.</p>
                     </div>
                 )}
             </div>
@@ -224,12 +260,14 @@ function ChannelActions({ channel, onChannelDeleted }: { channel: ChatChannel, o
 }
 
 // ChannelList Component
-function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog, onChannelDeleted }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog: () => void, onChannelDeleted: (id: string) => void }) {
+function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateChannelDialog, onChannelDeleted, isLiveChat }: { channels: ChatChannel[], selectedChannelId: string | null, onSelectChannel: (id: string) => void, openCreateChannelDialog?: () => void, onChannelDeleted: (id: string) => void, isLiveChat: boolean }) {
     return (
         <div className="flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between p-2 border-b">
-                <h3 className="font-semibold px-2">Channels</h3>
-                <Button variant="ghost" size="icon" onClick={openCreateChannelDialog}><Plus className="h-4 w-4" /></Button>
+                <h3 className="font-semibold px-2">{isLiveChat ? 'Live Chats' : 'Channels'}</h3>
+                {!isLiveChat && openCreateChannelDialog && (
+                    <Button variant="ghost" size="icon" onClick={openCreateChannelDialog}><Plus className="h-4 w-4" /></Button>
+                )}
             </div>
             <ScrollArea className="flex-1">
                 <div className="space-y-1 p-2">
