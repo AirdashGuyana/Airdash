@@ -36,6 +36,7 @@ const companyProfileSchema = z.object({
     website: z.string().optional().or(z.literal('')),
     tin: z.string().optional(),
     enablePrintQueue: z.boolean().default(true).optional(),
+    notificationSoundUrl: z.string().url().optional().or(z.literal('')),
 });
 const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDescription: z.string().optional(), heroButtonText: z.string().optional(), heroButtonLink: z.string().optional(), heroImageUrl: z.string().optional() });
 const aboutUsSettingsSchema = z.object({ aboutUsTagline: z.string().optional(), aboutUsHeading: z.string().optional(), aboutUsDescription: z.string().optional(), aboutUsImageUrl: z.string().optional() });
@@ -712,34 +713,52 @@ function CompanyProfileForm() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
     const { data: companyProfile, isLoading } = useDoc<CompanyProfile>(companyProfileRef);
-    const [preview, setPreview] = useState<string | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [logoPreview, setLogoPreview] = useState<string | null>(null);
+    const [soundUrl, setSoundUrl] = useState<string | null>(null);
+    
+    const logoInputRef = useRef<HTMLInputElement>(null);
+    const soundInputRef = useRef<HTMLInputElement>(null);
 
     const form = useForm<z.infer<typeof companyProfileSchema>>({
         resolver: zodResolver(companyProfileSchema),
-        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "", enablePrintQueue: true },
+        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "", enablePrintQueue: true, notificationSoundUrl: "" },
     });
 
     useEffect(() => {
         if (companyProfile) {
             form.reset(companyProfile);
-            setPreview(companyProfile.logoUrl || null);
+            setLogoPreview(companyProfile.logoUrl || null);
+            setSoundUrl(companyProfile.notificationSoundUrl || null);
         }
     }, [companyProfile, form]);
     
-    const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>, fileType: 'logo' | 'sound') => {
         const file = e.target.files?.[0];
         if (!file) return;
+
+        const endpoint = fileType === 'logo' ? '/api/upload-logo' : '/api/upload-sound';
+        const formKey = fileType === 'logo' ? 'logoUrl' : 'notificationSoundUrl';
+        const stateSetter = fileType === 'logo' ? setLogoPreview : setSoundUrl;
+        
         setIsSubmitting(true);
         try {
-            const publicUrl = await handleImageUpload(file, '/api/upload-logo');
-            form.setValue('logoUrl', publicUrl);
-            setPreview(publicUrl);
-            toast({ title: 'Success', description: 'Logo uploaded.' });
+            const formData = new FormData();
+            formData.append('file', file);
+            const response = await fetch(endpoint, { method: 'POST', body: formData });
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `Failed to upload ${fileType}.`);
+            }
+            const { publicUrl } = await response.json();
+            
+            form.setValue(formKey, publicUrl);
+            stateSetter(publicUrl);
+            toast({ title: 'Success', description: `${fileType === 'logo' ? 'Logo' : 'Sound'} uploaded.` });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
         } finally {
             setIsSubmitting(false);
+            if (e.target) e.target.value = '';
         }
     };
 
@@ -773,10 +792,17 @@ function CompanyProfileForm() {
                         <div className="space-y-2">
                             <FormLabel>Company Logo</FormLabel>
                             <div className="flex items-center gap-4">
-                                {preview ? <div className="relative h-20 w-20 rounded-full overflow-hidden border p-1"><Image src={preview} alt="Logo preview" fill className="object-cover" /></div> : <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center text-xs text-muted-foreground">No Logo</div>}
-                                <Input type="file" ref={fileInputRef} onChange={onFileChange} className="hidden" accept="image/*" />
-                                <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}><Upload className="mr-2" />{preview ? 'Update Logo' : 'Upload Logo'}</Button>
+                                {logoPreview ? <div className="relative h-20 w-20 rounded-full overflow-hidden border p-1"><Image src={logoPreview} alt="Logo preview" fill className="object-cover" /></div> : <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center text-xs text-muted-foreground">No Logo</div>}
+                                <Input type="file" ref={logoInputRef} onChange={(e) => onFileChange(e, 'logo')} className="hidden" accept="image/*" />
+                                <Button type="button" variant="outline" onClick={() => logoInputRef.current?.click()} disabled={isSubmitting}><Upload className="mr-2" />{logoPreview ? 'Update Logo' : 'Upload Logo'}</Button>
                             </div>
+                        </div>
+                        <div className="space-y-2">
+                            <FormLabel>Notification Sound</FormLabel>
+                            {soundUrl && <audio controls src={soundUrl} className="w-full max-w-sm" />}
+                            <Input type="file" ref={soundInputRef} onChange={(e) => onFileChange(e, 'sound')} className="hidden" accept="audio/*" />
+                            <Button type="button" variant="outline" onClick={() => soundInputRef.current?.click()} disabled={isSubmitting}><Upload className="mr-2" />{soundUrl ? 'Update Sound' : 'Upload Sound'}</Button>
+                            <FormDescription>Upload a sound file (.mp3, .wav) for new chat notifications.</FormDescription>
                         </div>
                         <Separator />
                         <FormField

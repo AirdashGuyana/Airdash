@@ -99,6 +99,7 @@ export interface CompanyProfile {
   website?: string;
   tin?: string;
   enablePrintQueue?: boolean;
+  notificationSoundUrl?: string;
 }
 
 export interface FeatureSetting {
@@ -192,6 +193,7 @@ export interface ChatChannel {
   lastMessageAuthor?: string;
   isPublic?: boolean;
   publicVisitorName?: string;
+  hasUnreadAdminMessages?: boolean;
 }
 
 export interface ChatMessage {

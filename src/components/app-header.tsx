@@ -25,12 +25,14 @@ import { GoldPriceChart } from './gold-price-chart';
 import { GydUsdRate } from './gyd-usd-rate';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { cn, generateColorFromString } from '@/lib/utils';
+import { useUnreadChats } from '@/hooks/use-unread-chats';
 
 export function AppHeader() {
   const auth = useAuth();
   const { user } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
+  const { unreadCount } = useUnreadChats();
 
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
@@ -69,7 +71,13 @@ export function AppHeader() {
                         <span className="sr-only">{companyProfile?.name || 'Adroit Admin'}</span>
                     </Link>
                     <Link href="/dashboard" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Home className="h-5 w-5" />Dashboard</Link>
-                    <Link href="/chat" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><MessageSquare className="h-5 w-5" />Chat</Link>
+                    <Link href="/chat" className="relative flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground">
+                        <MessageSquare className="h-5 w-5" />
+                        Chat
+                        {unreadCount > 0 && (
+                            <span className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-destructive text-xs font-medium text-destructive-foreground">{unreadCount}</span>
+                        )}
+                    </Link>
                     <Link href="/customers" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><UserPlus className="h-5 w-5" />Customers</Link>
                     <Link href="/transactions" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><Receipt className="h-5 w-5" />Transactions</Link>
                     {companyProfile?.enablePrintQueue && <Link href="/queue" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><List className="h-5 w-5" />Queue</Link>}

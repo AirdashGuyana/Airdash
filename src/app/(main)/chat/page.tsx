@@ -180,6 +180,18 @@ export default function ChatPage() {
             setSelectedChannelId(nextChannel ? nextChannel.id : null);
         }
     };
+    
+    const handleSelectChannel = async (id: string) => {
+        setSelectedChannelId(id);
+        if (firestore) {
+            const channelRef = doc(firestore, 'chat_channels', id);
+            try {
+                await updateDoc(channelRef, { hasUnreadAdminMessages: false });
+            } catch (e) {
+                console.error("Failed to mark channel as read:", e);
+            }
+        }
+    }
 
     if (areChannelsLoading || areUsersLoading || !user) {
         return <div className="flex h-[calc(100vh-8.5rem)] w-full items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -204,7 +216,7 @@ export default function ChatPage() {
                         <ChannelList
                             channels={teamChannels}
                             selectedChannelId={selectedChannelId}
-                            onSelectChannel={setSelectedChannelId}
+                            onSelectChannel={handleSelectChannel}
                             openCreateChannelDialog={() => setIsCreateChannelOpen(true)}
                             isLiveChat={false}
                         />
@@ -213,7 +225,7 @@ export default function ChatPage() {
                         <ChannelList
                             channels={liveChats}
                             selectedChannelId={selectedChannelId}
-                            onSelectChannel={setSelectedChannelId}
+                            onSelectChannel={handleSelectChannel}
                             isLiveChat={true}
                         />
                     </TabsContent>
@@ -265,13 +277,20 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
                     <button
                         key={channel.id}
                         className={cn(
-                            "w-full text-left justify-start flex-col items-start h-auto py-2 px-3 min-w-0 rounded-md transition-colors",
+                            "w-full text-left justify-start flex-col items-start h-auto py-2 px-3 min-w-0 rounded-md transition-colors relative",
                             selectedChannelId === channel.id
                                 ? 'bg-primary/20'
-                                : cn(generateLightBgColorFromString(channel.id), 'hover:bg-accent')
+                                : cn(generateLightBgColorFromString(channel.id), 'hover:bg-accent'),
+                            channel.hasUnreadAdminMessages && "font-bold text-primary-foreground"
                         )}
                         onClick={() => onSelectChannel(channel.id)}
                     >
+                         {channel.hasUnreadAdminMessages && (
+                            <span className="absolute top-2 right-2 flex h-3 w-3">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
+                            </span>
+                        )}
                         <div className="font-semibold truncate flex items-center gap-2">
                             {channel.isPublic ? <UserIcon className="h-4 w-4 text-muted-foreground" /> : '#'}
                             {channel.isPublic ? channel.publicVisitorName : channel.name}
@@ -406,6 +425,7 @@ function MessageInput({ channelId, user }: { channelId: string, user: AppUser })
                 lastMessageText: text.trim() || fileData?.originalName || 'Sent a file',
                 lastMessageAt: messageData.createdAt,
                 lastMessageAuthor: messageData.authorName,
+                hasUnreadAdminMessages: false,
             });
 
             setText('');

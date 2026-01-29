@@ -137,6 +137,7 @@ export function PublicChat() {
           lastMessageAt: serverTimestamp(),
           lastMessageText: text,
           lastMessageAuthor: visitorName,
+          hasUnreadAdminMessages: true,
       };
       await setDoc(newChannelRef, newChannel);
       setChannelId(newChannelRef.id);
@@ -169,6 +170,7 @@ export function PublicChat() {
         lastMessageText: text,
         lastMessageAt: serverTimestamp(),
         lastMessageAuthor: visitorName,
+        hasUnreadAdminMessages: true,
       });
   }
 

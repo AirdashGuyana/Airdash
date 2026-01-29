@@ -340,6 +340,11 @@
         "enablePrintQueue": {
           "type": "boolean",
           "description": "Enable or disable the transaction print queue."
+        },
+        "notificationSoundUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL for the chat notification sound."
         }
       },
       "required": [
@@ -634,7 +639,8 @@
         "lastMessageText": { "type": "string" },
         "lastMessageAuthor": { "type": "string" },
         "isPublic": { "type": "boolean", "description": "Flag for public-facing chat channels." },
-        "publicVisitorName": { "type": "string", "description": "Display name for the public visitor." }
+        "publicVisitorName": { "type": "string", "description": "Display name for the public visitor." },
+        "hasUnreadAdminMessages": { "type": "boolean", "description": "True if there are new messages for the admin to read." }
       },
       "required": ["id", "name", "memberIds", "createdAt"]
     },

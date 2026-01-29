@@ -8,6 +8,7 @@ import { useUser } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 import { UnpaidBillBanner } from '@/components/unpaid-bill-banner';
+import { ChatNotificationHandler } from '@/components/ChatNotificationHandler';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -46,6 +47,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         <AppHeader />
         <UnpaidBillBanner />
         <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
+            <ChatNotificationHandler />
             {children}
         </main>
       </div>
