@@ -9,12 +9,15 @@ import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, Printer } from 'lucide-react';
+import { Loader2, ArrowLeft, Printer, Download } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { format, isValid, parse } from 'date-fns';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { QRCode } from '@/components/qrcode';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -232,6 +235,87 @@ export default function PrintReceiptPage() {
   }, [transactionId]);
 
   const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
+  
+  const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+  const formatDate = (dateStr: string) => {
+      if (!dateStr) return 'N/A';
+      try {
+          let date: Date;
+          if (dateStr.includes('.')) {
+              date = parse(dateStr, 'dd.MM.yyyy', new Date());
+          } else {
+              date = new Date(dateStr);
+          }
+          if (!isValid(date)) {
+              return dateStr;
+          }
+          return format(date, 'd MMMM yyyy');
+      } catch (e) {
+          return dateStr;
+      }
+  };
+
+  const handleDownloadPdf = () => {
+    if (!transaction || !customer || !companyProfile) return;
+
+    const doc = new jsPDF();
+    
+    // Header
+    doc.setFontSize(20);
+    doc.text(companyProfile.name, 105, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.text('Transaction Receipt', 105, 28, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${formatDate(transaction.date)}`, 14, 40);
+    doc.text(`Transaction ID: ${transaction.id}`, 14, 45, { charSpace: -0.5, maxWidth: 180 });
+
+    doc.text(`Customer: ${toTitleCase(customer.name)}`, 14, 55);
+    doc.text(`ID: ${customer.idNumber} (${customer.idType})`, 14, 60);
+    if(customer.tin) doc.text(`TIN: ${customer.tin}`, 14, 65);
+
+    // Items table
+    autoTable(doc, {
+      startY: 75,
+      head: [['Description', 'Value']],
+      body: [
+        ['Amount (DWT)', transaction.amountDwt.toFixed(2)],
+        ['Price (DWT)', formatCurrency(transaction.priceDwt)],
+        ...(transaction.purity ? [['Purity', `${transaction.purity}%`]] : []),
+        ['Total', { content: formatCurrency(transaction.total), styles: { fontStyle: 'bold' } }],
+      ],
+      theme: 'striped',
+      headStyles: { fillColor: [40, 40, 40] }
+    });
+
+    const finalY = (doc as any).lastAutoTable.finalY;
+
+    // Tax table
+    doc.text('Tax Calculation', 14, finalY + 10);
+    autoTable(doc, {
+        startY: finalY + 15,
+        body: [
+            ['ER$', formatCurrency(transaction.er)],
+            ['US Rate', formatCurrency(transaction.usRate)],
+            ['G$', formatCurrency(transaction.g)],
+            ['R$', formatCurrency(transaction.r)],
+            ['T$', formatCurrency(transaction.t)],
+        ],
+        theme: 'plain',
+        columnStyles: { 0: { fontStyle: 'bold' } },
+    });
+    
+    const finalFinalY = (doc as any).lastAutoTable.finalY;
+    
+    doc.setFontSize(8);
+    doc.text('Signatures', 14, finalFinalY + 20);
+    doc.line(14, finalFinalY + 25, 74, finalFinalY + 25); // Line for MD
+    doc.text('Managing Director', 32, finalFinalY + 30);
+    doc.line(136, finalFinalY + 25, 196, finalFinalY + 25); // Line for Receiver
+    doc.text('Received by', 158, finalFinalY + 30);
+
+
+    doc.save(`Receipt-${transaction.id}.pdf`);
+  };
 
   if (isLoading) {
     return (
@@ -302,10 +386,16 @@ export default function PrintReceiptPage() {
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back
                 </Button>
-                <Button onClick={() => window.print()}>
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Receipt
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button onClick={() => window.print()}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Print
+                    </Button>
+                    <Button variant="secondary" onClick={handleDownloadPdf}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Download PDF
+                    </Button>
+                </div>
             </div>
             
             <div className="space-y-0">
