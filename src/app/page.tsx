@@ -113,6 +113,11 @@ export default async function LandingPage() {
                                {heroButtonText} <ArrowRight className="ml-2 h-5 w-5" />
                             </Link>
                         </Button>
+                        <Button asChild size="lg" variant="outline" className="bg-transparent text-white border-white/50 hover:bg-white/10 hover:text-white transition-transform hover:scale-105">
+                            <Link href="/portal/login">
+                                Customer Portal
+                            </Link>
+                        </Button>
                     </div>
                 </div>
             </div>

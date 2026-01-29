@@ -51,9 +51,6 @@ export function LandingHeader() {
         </span>
       </Link>
       <nav className="ml-auto flex gap-4 sm:gap-6">
-        <Button asChild variant="outline">
-            <Link href="/portal/login">Customer Portal</Link>
-        </Button>
         <Button asChild variant="default" className="shadow-lg shadow-primary/20">
           <Link href="/login">Admin Login</Link>
         </Button>
