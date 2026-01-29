@@ -154,8 +154,8 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
             const response = await fetch(companyProfile.logoUrl);
             const blob = await response.blob();
             const reader = new FileReader();
-            await new Promise((resolve, reject) => {
-                reader.onload = resolve;
+            await new Promise<void>((resolve, reject) => {
+                reader.onload = () => resolve();
                 reader.onerror = reject;
                 reader.readAsDataURL(blob);
             });
@@ -194,19 +194,20 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
     doc.setFont('helvetica', 'normal');
     doc.text(`${toTitleCase(customer.name)}`, 15, y);
     doc.text(`District: ${transaction.district}`, page_center, y);
-    y += 5;
+    let customerDetailsY = y + 5;
     if(customer.address) {
         const addressLines = doc.splitTextToSize(customer.address, (page_center - 20));
-        doc.text(addressLines, 15, y);
-        y += (addressLines.length * 4);
+        doc.text(addressLines, 15, customerDetailsY);
+        customerDetailsY += (addressLines.length * 4);
     }
-    doc.text(`SD Number: ${transaction.sdNumber}`, page_center, y - (customer.address ? (doc.splitTextToSize(customer.address, (page_center - 20)).length * 4) : 0));
-    y = Math.max(y, y + 5);
-
-    doc.text(`TIN: ${customer.tin || 'N/A'}`, 15, y);
-    y += 5;
-    doc.text(`${customer.idType}: ${customer.idNumber}`, 15, y);
-    y += 10;
+    doc.text(`TIN: ${customer.tin || 'N/A'}`, 15, customerDetailsY);
+    customerDetailsY += 5;
+    doc.text(`${customer.idType}: ${customer.idNumber}`, 15, customerDetailsY);
+    
+    let transactionInfoY = y + 5;
+    doc.text(`SD Number: ${transaction.sdNumber}`, page_center, transactionInfoY);
+    
+    y = Math.max(customerDetailsY, transactionInfoY) + 10;
     
     // --- Purchase Summary ---
     doc.line(15, y, page_width - 15, y);
@@ -230,7 +231,8 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
         body: summaryBody,
         theme: 'grid',
         styles: { fontSize: 10, cellPadding: 1.5, lineWidth: 0.1 },
-        headStyles: { lineWidth: 0 },
+        columnStyles: { 1: { halign: 'right' } },
+        head: [],
         didParseCell: (data) => {
             if (data.row.raw?.[0] === 'Total') {
                 data.cell.styles.fillColor = '#000000';
@@ -249,23 +251,32 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
     doc.text('Tax Calculation', 15, y);
-    y += 5;
+    y += 6;
     
-    autoTable(doc, {
-        startY: y,
-        body: [
-            ['ER$', formatCurrency(transaction.er)],
-            ['US Rate', formatCurrency(transaction.usRate)],
-            ['G$', formatCurrency(transaction.g)],
-            ['R$', formatCurrency(transaction.r)],
-            ['T$', formatCurrency(transaction.t)],
-        ],
-        theme: 'plain',
-        styles: { fontSize: 10 },
-        columnStyles: { 0: { fontStyle: 'bold' } },
+    const taxItems = [
+        { label: 'ER$', value: formatCurrency(transaction.er) },
+        { label: 'US Rate', value: formatCurrency(transaction.usRate) },
+        { label: 'G$', value: formatCurrency(transaction.g) },
+        { label: 'R$', value: formatCurrency(transaction.r) },
+        { label: 'T$', value: formatCurrency(transaction.t) },
+    ];
+    
+    const taxColWidth = (page_width - 30) / 5;
+    let taxStartX = 15;
+
+    doc.setFontSize(9);
+    taxItems.forEach((item) => {
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(100);
+        doc.text(item.label, taxStartX, y);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(0);
+        doc.text(item.value, taxStartX, y + 5);
+        taxStartX += taxColWidth;
     });
 
-    y = (doc as any).lastAutoTable.finalY + 20;
+    y += 20;
+
 
     // --- Signatures ---
     doc.line(30, y, 90, y);
