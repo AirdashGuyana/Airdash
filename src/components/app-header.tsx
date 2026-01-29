@@ -75,7 +75,7 @@ export function AppHeader() {
                         <MessageSquare className="h-5 w-5" />
                         Chat
                         {unreadCount > 0 && (
-                            <span className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-destructive text-xs font-medium text-destructive-foreground">{unreadCount}</span>
+                            <span className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-destructive text-xs font-medium text-destructive-foreground">{unreadCount > 9 ? '9+' : unreadCount}</span>
                         )}
                     </Link>
                     <Link href="/customers" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"><UserPlus className="h-5 w-5" />Customers</Link>
