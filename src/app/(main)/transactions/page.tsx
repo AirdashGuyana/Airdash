@@ -30,7 +30,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Plus, PlusCircle, Printer, Upload, Camera, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Loader2, Plus, PlusCircle, Printer, Upload, Camera, MoreHorizontal, Trash2, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc } from 'firebase/firestore';
@@ -45,7 +45,7 @@ import Link from 'next/link';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
 import { CalculatorDialog } from '@/components/calculator-dialog';
 import Image from 'next/image';
-import { format, parse } from 'date-fns';
+import { format, parse, isValid } from 'date-fns';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -69,6 +69,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Separator } from '@/components/ui/separator';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const transactionFormSchema = z.object({
   customerName: z.string().min(1, { message: 'Customer name is required.' }),
@@ -100,7 +102,7 @@ const transactionFormSchema = z.object({
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\w\S*/g,
+    /\\w\\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -163,8 +165,85 @@ const DeleteTransactionAction = ({ transactionId, customerName }: { transactionI
   );
 };
 
-const TransactionActions = ({ transaction }: { transaction: Transaction }) => {
+const TransactionActions = ({ transaction, customers, companyProfile }: { transaction: Transaction, customers: Customer[] | null, companyProfile: CompanyProfile | null }) => {
   const router = useRouter();
+  const { toast } = useToast();
+  
+  const handleDownloadPdf = () => {
+    if (!customers || !companyProfile) {
+        toast({ variant: "destructive", title: "Error", description: "Data not ready for PDF generation." });
+        return;
+    }
+    const customer = customers.find(c => c.id === transaction.customerId);
+    if (!customer) {
+        toast({ variant: "destructive", title: "Error", description: "Customer for transaction not found." });
+        return;
+    }
+
+    const doc = new jsPDF();
+    const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+    const formatDate = (dateStr: string) => {
+        if (!dateStr) return 'N/A';
+        try {
+            let date: Date;
+            if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
+            else { date = new Date(dateStr); }
+            return isValid(date) ? format(date, 'd MMMM yyyy') : dateStr;
+        } catch { return dateStr; }
+    };
+
+    doc.setFontSize(20);
+    doc.text(companyProfile.name, 105, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.text('Transaction Receipt', 105, 28, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${formatDate(transaction.date)}`, 14, 40);
+    doc.text(`Transaction ID: ${transaction.id}`, 14, 45, { charSpace: -0.5, maxWidth: 180 });
+
+    doc.text(`Customer: ${toTitleCase(customer.name)}`, 14, 55);
+    doc.text(`ID: ${customer.idNumber} (${customer.idType})`, 14, 60);
+    if(customer.tin) doc.text(`TIN: ${customer.tin}`, 14, 65);
+
+    autoTable(doc, {
+      startY: 75,
+      head: [['Description', 'Value']],
+      body: [
+        ['Amount (DWT)', transaction.amountDwt.toFixed(2)],
+        ['Price (DWT)', formatCurrency(transaction.priceDwt)],
+        ...(transaction.purity ? [['Purity', `${transaction.purity}%`]] : []),
+        ['Total', { content: formatCurrency(transaction.total), styles: { fontStyle: 'bold' } }],
+      ],
+      theme: 'striped',
+      headStyles: { fillColor: [40, 40, 40] }
+    });
+
+    const finalY = (doc as any).lastAutoTable.finalY;
+
+    doc.text('Tax Calculation', 14, finalY + 10);
+    autoTable(doc, {
+        startY: finalY + 15,
+        body: [
+            ['ER$', formatCurrency(transaction.er)],
+            ['US Rate', formatCurrency(transaction.usRate)],
+            ['G$', formatCurrency(transaction.g)],
+            ['R$', formatCurrency(transaction.r)],
+            ['T$', formatCurrency(transaction.t)],
+        ],
+        theme: 'plain',
+        columnStyles: { 0: { fontStyle: 'bold' } },
+    });
+    
+    const finalFinalY = (doc as any).lastAutoTable.finalY;
+    
+    doc.setFontSize(8);
+    doc.text('Signatures', 14, finalFinalY + 20);
+    doc.line(14, finalFinalY + 25, 74, finalFinalY + 25);
+    doc.text('Managing Director', 32, finalFinalY + 30);
+    doc.line(136, finalFinalY + 25, 196, finalFinalY + 25);
+    doc.text('Received by', 158, finalFinalY + 30);
+
+    doc.save(`Receipt-${transaction.id}.pdf`);
+  };
 
   return (
     <DropdownMenu>
@@ -182,6 +261,10 @@ const TransactionActions = ({ transaction }: { transaction: Transaction }) => {
         <DropdownMenuItem onClick={() => router.push(`/transactions/${transaction.id}/print`)}>
           <Printer className="mr-2 h-4 w-4" />
           Print Receipt
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handleDownloadPdf}>
+          <Download className="mr-2 h-4 w-4" />
+          Download PDF
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DeleteTransactionAction transactionId={transaction.id} customerName={transaction.customerName} />
@@ -1176,7 +1259,7 @@ export default function TransactionsPage() {
                                                 </CardTitle>
                                                 <CardDescription>{formatDate(transaction.date)}</CardDescription>
                                             </div>
-                                            <TransactionActions transaction={transaction} />
+                                            <TransactionActions transaction={transaction} customers={customers} companyProfile={companyProfile} />
                                         </div>
                                       </CardHeader>
                                       <CardContent className="space-y-3 flex-grow">
@@ -1221,5 +1304,3 @@ export default function TransactionsPage() {
     </div>
   );
 }
-
-    

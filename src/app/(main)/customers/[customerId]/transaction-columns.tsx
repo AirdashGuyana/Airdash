@@ -1,11 +1,12 @@
 
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
-import { Transaction } from '@/lib/types';
+import { Transaction, Customer, CompanyProfile } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ArrowUpDown, MoreHorizontal, Image as ImageIcon, Printer } from 'lucide-react';
-import { format, parse } from 'date-fns';
+import { ArrowUpDown, MoreHorizontal, Image as ImageIcon, Printer, Download } from 'lucide-react';
+import { format, parse, isValid } from 'date-fns';
 import Image from 'next/image';
 import {
     Dialog,
@@ -39,6 +40,11 @@ import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { logActivity } from '@/lib/activity-log';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+const toTitleCase = (str: string) => str ? str.replace(/\\w\\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()) : '';
+const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
 const DeleteTransactionMenuItem = ({ transaction }: { transaction: Transaction }) => {
   const firestore = useFirestore();
@@ -97,7 +103,7 @@ const DeleteTransactionMenuItem = ({ transaction }: { transaction: Transaction }
   );
 };
 
-export const transactionColumns: ColumnDef<Transaction>[] = [
+export const getTransactionColumns = (customer: Customer, companyProfile: CompanyProfile | null): ColumnDef<Transaction>[] => ([
   {
     accessorKey: 'date',
     header: ({ column }) => {
@@ -208,9 +214,81 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
   },
     {
     id: 'actions',
-    cell: ({ row }) => {
+    cell: ({ row, table }) => {
       const transaction = row.original;
+      const { customer, companyProfile } = table.options.meta as { customer: Customer; companyProfile: CompanyProfile | null };
       const router = useRouter();
+      const { toast } = useToast();
+
+      const handleDownloadPdf = () => {
+        if (!companyProfile) {
+            toast({ variant: "destructive", title: "Error", description: "Company profile not loaded." });
+            return;
+        }
+
+        const doc = new jsPDF();
+        const formatDate = (dateStr: string) => {
+            if (!dateStr) return 'N/A';
+            try {
+                let date: Date;
+                if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
+                else { date = new Date(dateStr); }
+                return isValid(date) ? format(date, 'd MMMM yyyy') : dateStr;
+            } catch { return dateStr; }
+        };
+        
+        doc.setFontSize(20);
+        doc.text(companyProfile.name, 105, 20, { align: 'center' });
+        doc.setFontSize(12);
+        doc.text('Transaction Receipt', 105, 28, { align: 'center' });
+        doc.setFontSize(10);
+        doc.text(`Date: ${formatDate(transaction.date)}`, 14, 40);
+        doc.text(`Transaction ID: ${transaction.id}`, 14, 45, { charSpace: -0.5, maxWidth: 180 });
+
+        doc.text(`Customer: ${toTitleCase(customer.name)}`, 14, 55);
+        doc.text(`ID: ${customer.idNumber} (${customer.idType})`, 14, 60);
+        if(customer.tin) doc.text(`TIN: ${customer.tin}`, 14, 65);
+
+        autoTable(doc, {
+          startY: 75,
+          head: [['Description', 'Value']],
+          body: [
+            ['Amount (DWT)', transaction.amountDwt.toFixed(2)],
+            ['Price (DWT)', formatCurrency(transaction.priceDwt)],
+            ...(transaction.purity ? [['Purity', `${transaction.purity}%`]] : []),
+            ['Total', { content: formatCurrency(transaction.total), styles: { fontStyle: 'bold' } }],
+          ],
+          theme: 'striped',
+          headStyles: { fillColor: [40, 40, 40] }
+        });
+
+        const finalY = (doc as any).lastAutoTable.finalY;
+
+        doc.text('Tax Calculation', 14, finalY + 10);
+        autoTable(doc, {
+            startY: finalY + 15,
+            body: [
+                ['ER$', formatCurrency(transaction.er)],
+                ['US Rate', formatCurrency(transaction.usRate)],
+                ['G$', formatCurrency(transaction.g)],
+                ['R$', formatCurrency(transaction.r)],
+                ['T$', formatCurrency(transaction.t)],
+            ],
+            theme: 'plain',
+            columnStyles: { 0: { fontStyle: 'bold' } },
+        });
+        
+        const finalFinalY = (doc as any).lastAutoTable.finalY;
+        
+        doc.setFontSize(8);
+        doc.text('Signatures', 14, finalFinalY + 20);
+        doc.line(14, finalFinalY + 25, 74, finalFinalY + 25);
+        doc.text('Managing Director', 32, finalFinalY + 30);
+        doc.line(136, finalFinalY + 25, 196, finalFinalY + 25);
+        doc.text('Received by', 158, finalFinalY + 30);
+
+        doc.save(`Receipt-${transaction.id}.pdf`);
+      };
 
       return (
         <div className="flex justify-end">
@@ -230,6 +308,10 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
                   <Printer className="mr-2 h-4 w-4" />
                   Print Receipt
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleDownloadPdf}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Download PDF
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DeleteTransactionMenuItem transaction={transaction} />
             </DropdownMenuContent>
@@ -238,4 +320,4 @@ export const transactionColumns: ColumnDef<Transaction>[] = [
       );
     },
   },
-];
+]);

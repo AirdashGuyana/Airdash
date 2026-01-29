@@ -1,15 +1,16 @@
+
 'use client';
 
 import { useMemo } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { Customer, Transaction } from '@/lib/types';
+import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt, MoreHorizontal, Printer, Trash2 } from 'lucide-react';
+import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt, MoreHorizontal, Printer, Trash2, Download } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
-import { format, parse, startOfMonth, getMonth, getYear } from 'date-fns';
+import { format, parse, startOfMonth, getMonth, getYear, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Bar, BarChart, Line, LineChart, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
@@ -42,13 +43,17 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useDoc } from '@/firebase/firestore/use-doc';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
 
 const SALES_THRESHOLD = 2000000;
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\w\S*/g,
+    /\\w\\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -111,8 +116,85 @@ const DeleteTransactionAction = ({ transactionId, customerName }: { transactionI
   );
 };
 
-const TransactionActions = ({ transaction }: { transaction: Transaction }) => {
+const TransactionActions = ({ transaction, customers, companyProfile }: { transaction: Transaction, customers: Customer[] | null, companyProfile: CompanyProfile | null }) => {
   const router = useRouter();
+  const { toast } = useToast();
+
+  const handleDownloadPdf = () => {
+    if (!customers || !companyProfile) {
+        toast({ variant: "destructive", title: "Error", description: "Data not ready for PDF generation." });
+        return;
+    }
+    const customer = customers.find(c => c.id === transaction.customerId);
+    if (!customer) {
+        toast({ variant: "destructive", title: "Error", description: "Customer for transaction not found." });
+        return;
+    }
+
+    const doc = new jsPDF();
+    const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+    const formatDate = (dateStr: string) => {
+        if (!dateStr) return 'N/A';
+        try {
+            let date: Date;
+            if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
+            else { date = new Date(dateStr); }
+            return isValid(date) ? format(date, 'd MMMM yyyy') : dateStr;
+        } catch { return dateStr; }
+    };
+
+    doc.setFontSize(20);
+    doc.text(companyProfile.name, 105, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.text('Transaction Receipt', 105, 28, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${formatDate(transaction.date)}`, 14, 40);
+    doc.text(`Transaction ID: ${transaction.id}`, 14, 45, { charSpace: -0.5, maxWidth: 180 });
+
+    doc.text(`Customer: ${toTitleCase(customer.name)}`, 14, 55);
+    doc.text(`ID: ${customer.idNumber} (${customer.idType})`, 14, 60);
+    if(customer.tin) doc.text(`TIN: ${customer.tin}`, 14, 65);
+
+    autoTable(doc, {
+      startY: 75,
+      head: [['Description', 'Value']],
+      body: [
+        ['Amount (DWT)', transaction.amountDwt.toFixed(2)],
+        ['Price (DWT)', formatCurrency(transaction.priceDwt)],
+        ...(transaction.purity ? [['Purity', `${transaction.purity}%`]] : []),
+        ['Total', { content: formatCurrency(transaction.total), styles: { fontStyle: 'bold' } }],
+      ],
+      theme: 'striped',
+      headStyles: { fillColor: [40, 40, 40] }
+    });
+
+    const finalY = (doc as any).lastAutoTable.finalY;
+
+    doc.text('Tax Calculation', 14, finalY + 10);
+    autoTable(doc, {
+        startY: finalY + 15,
+        body: [
+            ['ER$', formatCurrency(transaction.er)],
+            ['US Rate', formatCurrency(transaction.usRate)],
+            ['G$', formatCurrency(transaction.g)],
+            ['R$', formatCurrency(transaction.r)],
+            ['T$', formatCurrency(transaction.t)],
+        ],
+        theme: 'plain',
+        columnStyles: { 0: { fontStyle: 'bold' } },
+    });
+    
+    const finalFinalY = (doc as any).lastAutoTable.finalY;
+    
+    doc.setFontSize(8);
+    doc.text('Signatures', 14, finalFinalY + 20);
+    doc.line(14, finalFinalY + 25, 74, finalFinalY + 25);
+    doc.text('Managing Director', 32, finalFinalY + 30);
+    doc.line(136, finalFinalY + 25, 196, finalFinalY + 25);
+    doc.text('Received by', 158, finalFinalY + 30);
+
+    doc.save(`Receipt-${transaction.id}.pdf`);
+  };
 
   return (
     <DropdownMenu>
@@ -130,6 +212,10 @@ const TransactionActions = ({ transaction }: { transaction: Transaction }) => {
         <DropdownMenuItem onClick={() => window.open(`/transactions/${transaction.id}/print`, '_blank')}>
           <Printer className="mr-2 h-4 w-4" />
           Print Receipt
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handleDownloadPdf}>
+          <Download className="mr-2 h-4 w-4" />
+          Download PDF
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DeleteTransactionAction transactionId={transaction.id} customerName={transaction.customerName} />
@@ -151,6 +237,7 @@ export default function DashboardPage() {
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
   const { data: recentTransactions, isLoading: areRecentTransactionsLoading } = useCollection<Transaction>(recentTransactionsQuery);
+  const { data: companyProfile } = useDoc<CompanyProfile>(useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]));
 
 
   const { topCustomers, totalMonthlySales, monthlyChartData, totalMonthlyTransactions } = useMemo(() => {
@@ -363,7 +450,7 @@ export default function DashboardPage() {
                                 <p className="font-semibold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(tx.total)}</p>
                                 <Link href={`/customers/${tx.customerId}`} className="text-sm text-muted-foreground hover:underline">View Customer</Link>
                             </div>
-                            <TransactionActions transaction={tx} />
+                            <TransactionActions transaction={tx} customers={customers} companyProfile={companyProfile} />
                         </div>
                     ))}
                      <Button asChild variant="outline" className="w-full mt-4">

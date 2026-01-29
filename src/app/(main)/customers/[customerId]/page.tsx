@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -6,18 +7,18 @@ import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { doc, collection, query, where, updateDoc, arrayUnion, arrayRemove, Timestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { Customer, Transaction, CustomerDocument } from '@/lib/types';
+import { Customer, Transaction, CustomerDocument, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Loader2, FilePenLine, ArrowLeft, Printer, Download, FileText, Trash2, Upload, Eye, KeyRound } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import Image from 'next/image';
-import { transactionColumns } from './transaction-columns';
+import { getTransactionColumns } from './transaction-columns';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
@@ -37,7 +38,7 @@ const generateAccountNumber = (fullName: string) => {
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\w\S*/g,
+    /\\w\\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -200,9 +201,12 @@ export default function CustomerDetailsPage() {
     if (!firestore || !customerId) return null;
     return query(collection(firestore, 'transactions'), where('customerId', '==', customerId));
   }, [firestore, customerId]);
+  
+  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
 
   const { data: customer, isLoading: isCustomerLoading } = useDoc<Customer>(customerRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   useEffect(() => {
     // Backfill accountNumber for existing customers
@@ -306,7 +310,12 @@ export default function CustomerDetailsPage() {
     return '...';
   };
 
-  if (isCustomerLoading) {
+  const transactionColumns = useMemo(() => {
+    if (!customer || !companyProfile) return [];
+    return getTransactionColumns(customer, companyProfile);
+  }, [customer, companyProfile]);
+
+  if (isCustomerLoading || isProfileLoading) {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-4">
@@ -436,6 +445,7 @@ export default function CustomerDetailsPage() {
                     data={transactions || []}
                     filterColumn="date"
                     filterPlaceholder="Filter by date..."
+                    meta={{ customer, companyProfile }}
                     />
                 )}
                 </CardContent>
