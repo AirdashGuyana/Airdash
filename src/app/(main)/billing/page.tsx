@@ -91,27 +91,25 @@ export default function BillingPage() {
             totalFiles: 0,
         };
         
-        // --- New Accumulator Logic ---
+        // --- ONE-TIME CHARGES (for new items since last bill) ---
         const deltaCustomers = Math.max(0, currentUsage.totalCustomers - lastBilledUsage.totalCustomers);
         const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastBilledUsage.totalTransactions);
-        const deltaFiles = Math.max(0, currentUsage.totalFiles - lastBilledUsage.totalFiles);
         const deltaUsers = Math.max(0, currentUsage.totalUsers - lastBilledUsage.totalUsers);
 
         const customerCost = deltaCustomers * rates.perCustomerRate;
         const transactionCost = deltaTransactions * rates.perTransactionRate;
-        const fileCost = deltaFiles * rates.perFileRate;
         const userCost = deltaUsers * rates.perUserRate;
     
-        const usageCharges = customerCost + transactionCost + fileCost + userCost;
+        const oneTimeCharges = customerCost + transactionCost + userCost;
 
-        // --- Hosting Fee Calculation ---
-        let hostingCost = 0;
+        // --- RECURRING CHARGES (Hosting + File Storage) ---
+        let recurringCharges = 0;
         const lastBillDate = lastBill?.createdAt?.toDate ? lastBill.createdAt.toDate() : (lastBill?.createdAt ? new Date(lastBill.createdAt) : null);
 
         let startDate: Date | null = lastBillDate;
 
         if (!startDate) {
-            // If no last bill, find the earliest customer creation date
+            // If no last bill, find the earliest customer creation date to start the clock
             const firstCustomerDate = customers?.reduce((earliest: Date | null, c) => {
                 if (!c.createdAt) return earliest;
                 const cDate = c.createdAt.toDate ? c.createdAt.toDate() : new Date(c.createdAt);
@@ -123,13 +121,16 @@ export default function BillingPage() {
 
         if (startDate) {
             const monthsPassed = differenceInCalendarMonths(new Date(), startDate);
-            hostingCost = monthsPassed * HOSTING_FEE_MONTHLY;
-        } else if (customers?.length || transactions?.length || users?.length) {
-            // Fallback if no dates are found but activity exists
-            hostingCost = HOSTING_FEE_MONTHLY;
+            const monthlyFileCost = currentUsage.totalFiles * rates.perFileRate;
+            recurringCharges = monthsPassed * (HOSTING_FEE_MONTHLY + monthlyFileCost);
+
+        } else if (currentUsage.totalFiles > 0 || currentUsage.totalCustomers > 0) {
+            // Fallback for the very first period of activity if no start date is found
+            const monthlyFileCost = currentUsage.totalFiles * rates.perFileRate;
+            recurringCharges = HOSTING_FEE_MONTHLY + monthlyFileCost;
         }
         
-        const totalAccumulatedCharges = usageCharges + hostingCost;
+        const totalAccumulatedCharges = oneTimeCharges + recurringCharges;
         
         const isBillingThresholdReached = totalAccumulatedCharges >= BILLING_THRESHOLD;
         
