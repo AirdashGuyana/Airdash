@@ -145,13 +145,13 @@ export default function EditTransactionPage() {
       
       if (recalculateTaxes) {
         if (newTotal > 0) {
-          const g = parseFloat((newTotal / 0.925).toFixed(2));
-          const r = parseFloat((g * 0.05).toFixed(2));
-          const t = parseFloat((g * 0.025).toFixed(2));
+          const g = newTotal * 1.075;
+          const r = g * 0.05;
+          const t = g * 0.025;
 
-          if (g !== values.g) form.setValue('g', g);
-          if (r !== values.r) form.setValue('r', r);
-          if (t !== values.t) form.setValue('t', t);
+          if (g !== values.g) form.setValue('g', parseFloat(g.toFixed(2)));
+          if (r !== values.r) form.setValue('r', parseFloat(r.toFixed(2)));
+          if (t !== values.t) form.setValue('t', parseFloat(t.toFixed(2)));
         } else {
           if (values.g !== 0) form.setValue('g', 0);
           if (values.r !== 0) form.setValue('r', 0);
