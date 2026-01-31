@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -14,7 +15,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, ArrowLeft, ArrowRight, Wallet, User, FileText, Check } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight } from 'lucide-react';
 import { format } from 'date-fns';
 import { CalculatorDialog } from '../calculator-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
@@ -22,25 +23,32 @@ import { PlusCircle } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Separator } from '../ui/separator';
 import Link from 'next/link';
-import { Textarea } from '../ui/textarea';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
 
 const fullSchema = z.object({
-  customerName: z.string().min(1, 'Customer name is required.'),
-  address: z.string().optional(),
+  customerName: z.string().min(1, { message: 'Customer name is required.' }),
+  date: z.string().min(1, { message: 'A date is required.' }),
+  district: z.string().min(1, { message: 'District is required.' }),
+  amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
+  priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
+  purity: z.coerce.number().min(0).optional(),
+  total: z.coerce.number(),
+  er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
+  usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
+  g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
+  r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
+  t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
+  sdNumber: z.string().min(1, { message: 'An SD number is required.' }),
   phoneNumber: z.string().optional(),
+  address: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
   tin: z.string().optional(),
-  date: z.string().min(1, 'Date is required.'),
-  district: z.string().min(1, 'District is required.'),
-  sdNumber: z.string().min(1, 'SD Number is required.'),
-  amountDwt: z.coerce.number().positive('Amount must be positive.'),
-  priceDwt: z.coerce.number().positive('Price must be positive.'),
-  total: z.coerce.number(),
-  g: z.coerce.number().optional(),
-  r: z.coerce.number().optional(),
-  t: z.coerce.number().optional(),
+  beforeSmelt: z.coerce.number().optional(),
+  dryWeight: z.coerce.number().optional(),
+  wetWeight: z.coerce.number().optional(),
 });
+
 
 type FieldName = keyof z.infer<typeof fullSchema>;
 
@@ -64,13 +72,34 @@ const toTitleCase = (str: string) => {
   );
 };
 
+const allSteps: Step[] = [
+    { id: 'customer', name: "Customer's Name?", field: 'customerName' },
+    { id: 'address', name: "Customer's Address?", field: 'address' },
+    { id: 'idNumber', name: "Customer's ID Number?", field: 'idNumber' },
+    { id: 'tin', name: "Customer's TIN?", field: 'tin' },
+    { id: 'date', name: 'Transaction Date?', field: 'date' },
+    { id: 'district', name: 'District?', field: 'district' },
+    { id: 'sdNumber', name: 'SD Number?', field: 'sdNumber' },
+    { id: 'amountDwt', name: 'Amount (DWT)?', field: 'amountDwt' },
+    { id: 'priceDwt', name: 'Price per DWT?', field: 'priceDwt' },
+    { id: 'optional_gateway', name: 'Add optional weights or rates?', field: 'customerName' },
+    { id: 'wetWeight', name: 'Wet Weight?', field: 'wetWeight' },
+    { id: 'dryWeight', name: 'Dry Weight?', field: 'dryWeight' },
+    { id: 'beforeSmelt', name: 'Weight Before Smelt?', field: 'beforeSmelt' },
+    { id: 'usRate', name: 'US Rate?', field: 'usRate' },
+    { id: 'er', name: 'ER$?', field: 'er' },
+    { id: 'review', name: 'Review', field: 'customerName' }, 
+];
+
 export function SimplifiedTransactionForm({ customers, areCustomersLoading, companyProfile }: SimplifiedTransactionFormProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [customerNameInput, setCustomerNameInput] = useState('');
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
   const [newSdNumber, setNewSdNumber] = useState('');
   const [isAddingSd, setIsAddingSd] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showOptional, setShowOptional] = useState(false);
 
   const { user } = useUser();
   const firestore = useFirestore();
@@ -85,7 +114,10 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
+      purity: 0,
       total: 0,
+      er: 210,
+      usRate: 0,
       g: 0,
       r: 0,
       t: 0,
@@ -94,84 +126,106 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       idType: 'ID',
       idNumber: '',
       tin: '',
-      sdNumber: ''
+      sdNumber: '',
+      beforeSmelt: 0,
+      dryWeight: 0,
+      wetWeight: 0,
     },
   });
   
   const formData = useWatch({ control: form.control });
 
-  // Define the master list of all possible steps
-  const allSteps: Step[] = [
-    { id: 'customer', name: "Customer's Name?", field: 'customerName' },
-    { id: 'address', name: "Customer's Address?", field: 'address' },
-    { id: 'idNumber', name: "Customer's ID Number?", field: 'idNumber' },
-    { id: 'tin', name: "Customer's TIN?", field: 'tin' },
-    { id: 'date', name: 'Transaction Date?', field: 'date' },
-    { id: 'district', name: 'District?', field: 'district' },
-    { id: 'sdNumber', name: 'SD Number?', field: 'sdNumber' },
-    { id: 'amountDwt', name: 'Amount (DWT)?', field: 'amountDwt' },
-    { id: 'priceDwt', name: 'Price per DWT?', field: 'priceDwt' },
-    { id: 'review', name: 'Review', field: 'customerName' }, // dummy field
-  ];
-
-  // Dynamically generate the steps for the current flow
   const steps = useMemo(() => {
-    const baseFlow: Step[] = [
+    const flow: Step[] = [
       allSteps.find(s => s.id === 'customer')!,
+    ];
+
+    if (isNewCustomer) {
+      flow.push(allSteps.find(s => s.id === 'address')!);
+      flow.push(allSteps.find(s => s.id === 'idNumber')!);
+      flow.push(allSteps.find(s => s.id === 'tin')!);
+    }
+
+    flow.push(
       allSteps.find(s => s.id === 'date')!,
       allSteps.find(s => s.id === 'district')!,
       allSteps.find(s => s.id === 'sdNumber')!,
       allSteps.find(s => s.id === 'amountDwt')!,
       allSteps.find(s => s.id === 'priceDwt')!,
-      allSteps.find(s => s.id === 'review')!,
-    ];
-
-    if (isNewCustomer) {
-      // Insert new customer steps after the 'customer' step
-      const customerStepIndex = baseFlow.findIndex(s => s.id === 'customer');
-      const newCustomerSteps = [
-        allSteps.find(s => s.id === 'address')!,
-        allSteps.find(s => s.id === 'idNumber')!,
-        allSteps.find(s => s.id === 'tin')!,
-      ].filter(Boolean) as Step[];
-      if (customerStepIndex !== -1) {
-          baseFlow.splice(customerStepIndex + 1, 0, ...newCustomerSteps);
-      }
+      allSteps.find(s => s.id === 'optional_gateway')!
+    );
+    
+    if (showOptional) {
+        flow.push(
+            allSteps.find(s => s.id === 'wetWeight')!,
+            allSteps.find(s => s.id === 'dryWeight')!,
+            allSteps.find(s => s.id === 'beforeSmelt')!,
+            allSteps.find(s => s.id === 'usRate')!,
+            allSteps.find(s => s.id === 'er')!
+        );
     }
-    return baseFlow;
-  }, [isNewCustomer]);
-  
+    
+    flow.push(allSteps.find(s => s.id === 'review')!);
+    
+    return flow;
+  }, [isNewCustomer, showOptional]);
+
   const currentStep = steps[currentStepIndex];
 
   useEffect(() => {
-    const subscription = form.watch((values, { name }) => {
-        if (name === 'amountDwt' || name === 'priceDwt') {
-            const amountDwt = parseFloat(String(values.amountDwt) || '0');
-            const priceDwt = parseFloat(String(values.priceDwt) || '0');
-            const newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
+    const subscription = form.watch((values) => {
+        let newTotal: number | null = null;
+        const amountDwt = parseFloat(String(values.amountDwt) || '0');
+        const priceDwt = parseFloat(String(values.priceDwt) || '0');
+        if (amountDwt > 0 && priceDwt > 0) {
+            newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
             if (newTotal !== values.total) {
                 form.setValue('total', newTotal);
-                
-                const g = newTotal * 1.075;
-                const r = g * 0.05;
-                const t = g * 0.025;
-                form.setValue('g', parseFloat(g.toFixed(2)));
-                form.setValue('r', parseFloat(r.toFixed(2)));
-                form.setValue('t', parseFloat(t.toFixed(2)));
+            }
+        }
+
+        const totalForTaxes = newTotal !== null ? newTotal : parseFloat(String(values.total) || '0');
+        if (totalForTaxes > 0) {
+            const g = totalForTaxes * 1.075;
+            const r = g * 0.05;
+            const t = g * 0.025;
+            if (Math.abs(g - (form.getValues('g') || 0)) > 0.01) form.setValue('g', parseFloat(g.toFixed(2)));
+            if (Math.abs(r - (form.getValues('r') || 0)) > 0.01) form.setValue('r', parseFloat(r.toFixed(2)));
+            if (Math.abs(t - (form.getValues('t') || 0)) > 0.01) form.setValue('t', parseFloat(t.toFixed(2)));
+        } else {
+            if (form.getValues('g') !== 0) form.setValue('g', 0);
+            if (form.getValues('r') !== 0) form.setValue('r', 0);
+            if (form.getValues('t') !== 0) form.setValue('t', 0);
+        }
+
+        const wetWeight = parseFloat(String(values.wetWeight) || '0');
+        const dryWeight = parseFloat(String(values.dryWeight) || '0');
+        if (wetWeight > 0 && dryWeight > 0) {
+            const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
+            const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
+            if (Math.abs(finalPurity - (form.getValues('purity') || 0)) > 0.01) {
+                form.setValue('purity', finalPurity, { shouldValidate: true });
+            }
+        } else {
+            if (form.getValues('purity') !== 0) {
+                form.setValue('purity', 0, { shouldValidate: true });
             }
         }
     });
     return () => subscription.unsubscribe();
   }, [form]);
 
-  const handleCustomerSearch = (name: string) => {
+
+  const handleCustomerChange = (name: string) => {
+    setCustomerNameInput(name);
+    form.setValue('customerName', name, { shouldValidate: true });
+
     if (name && customers) {
       const formattedName = toTitleCase(name);
       const foundCustomer = customers.find(c => c.name.toLowerCase() === formattedName.toLowerCase());
       if (foundCustomer) {
         setIsNewCustomer(false);
         setExistingCustomer(foundCustomer);
-        form.setValue('customerName', foundCustomer.name, { shouldValidate: true });
         form.setValue('address', foundCustomer.address, { shouldValidate: true });
         form.setValue('idType', foundCustomer.idType, { shouldValidate: true });
         form.setValue('idNumber', foundCustomer.idNumber, { shouldValidate: true });
@@ -185,8 +239,6 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       } else {
         setIsNewCustomer(true);
         setExistingCustomer(null);
-        form.setValue('customerName', formattedName, { shouldValidate: true });
-        // Reset fields for new customer, but keep the name
         form.setValue('address', '', { shouldValidate: true });
         form.setValue('phoneNumber', '', { shouldValidate: true });
         form.setValue('idType', 'ID', { shouldValidate: true });
@@ -210,7 +262,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
             await updateDoc(customerRef, { sdNumbers: arrayUnion(newSdNumberTrimmed) });
             setExistingCustomer(prev => {
                 if (!prev) return null;
-                const newSdNumbers = [...(prev.sdNumbers || []), newSdNumberTrimmed];
+                const newSdNumbers = [...(prev?.sdNumbers || []), newSdNumberTrimmed];
                 return { ...prev, sdNumbers: newSdNumbers };
             });
             form.setValue('sdNumber', newSdNumberTrimmed, { shouldValidate: true });
@@ -224,12 +276,12 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
 
     const nextStep = async () => {
-        if (currentStep.id === 'customer') {
-            handleCustomerSearch(form.getValues('customerName'));
+        if (currentStep.id === 'optional_gateway') {
+            setCurrentStepIndex(prev => prev + 1);
+            return;
         }
 
         const isValid = await form.trigger(currentStep.field);
-
         if (isValid && currentStepIndex < steps.length - 1) {
             setCurrentStepIndex(prev => prev + 1);
         }
@@ -311,6 +363,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       form.reset();
       setExistingCustomer(null);
       setIsNewCustomer(false);
+      setCustomerNameInput('');
       setCurrentStepIndex(0);
     } catch (e) {
       toast({ variant: 'destructive', title: 'Error', description: (e as Error).message });
@@ -323,9 +376,22 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
   const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
 
   const renderCurrentStep = () => {
-    if (currentStep.id === 'review') {
+    if (currentStep.id === 'optional_gateway') {
         return (
-            <Card>
+            <div key={currentStep.id} className="flex flex-col items-center justify-center min-h-[300px] w-full space-y-8 text-center">
+                <h2 className="text-3xl font-semibold">{currentStep.name}</h2>
+                <div className="flex gap-4">
+                    <Button type="button" size="lg" onClick={() => { setShowOptional(true); nextStep(); }}>Yes, add details</Button>
+                    <Button type="button" size="lg" variant="outline" onClick={() => { setShowOptional(false); nextStep(); }}>No, skip to review</Button>
+                </div>
+            </div>
+        )
+    }
+    
+    if (currentStep.id === 'review') {
+        const formatCurrency = (amount?: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount || 0);
+        return (
+            <Card key={currentStep.id}>
               <CardHeader><CardTitle>Review & Submit</CardTitle><CardDescription>Please review the transaction details before submitting.</CardDescription></CardHeader>
               <CardContent className="space-y-4 text-lg">
                 <div className="p-4 border rounded-md space-y-3">
@@ -335,18 +401,41 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                   <div className="flex justify-between"><span className="text-muted-foreground">SD Number:</span><span className="font-medium">{formData.sdNumber}</span></div>
                   <Separator />
                   <div className="flex justify-between"><span className="text-muted-foreground">Amount DWT:</span><span className="font-medium">{formData.amountDwt}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Price DWT:</span><span className="font-medium">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.priceDwt || 0)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Price DWT:</span><span className="font-medium">{formatCurrency(formData.priceDwt)}</span></div>
                   <Separator />
-                  <div className="flex justify-between text-2xl"><span className="text-muted-foreground">Total:</span><span className="font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.total || 0)}</span></div>
+                  <div className="flex justify-between text-2xl"><span className="text-muted-foreground">Total:</span><span className="font-bold">{formatCurrency(formData.total)}</span></div>
                 </div>
+                <Accordion type="single" collapsible>
+                    <AccordionItem value="optional-details">
+                        <AccordionTrigger>View Optional Details & Calculations</AccordionTrigger>
+                        <AccordionContent>
+                            <div className="p-2 space-y-2 text-base">
+                               <div className="flex justify-between"><span className="text-muted-foreground">Wet Weight:</span><span className="font-medium">{formData.wetWeight || 'N/A'}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">Dry Weight:</span><span className="font-medium">{formData.dryWeight || 'N/A'}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">Before Smelt:</span><span className="font-medium">{formData.beforeSmelt || 'N/A'}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">Purity:</span><span className="font-medium">{formData.purity?.toFixed(2) || '0.00'}%</span></div>
+                               <Separator className="my-2" />
+                               <div className="flex justify-between"><span className="text-muted-foreground">US Rate:</span><span className="font-medium">{formatCurrency(formData.usRate)}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">ER$:</span><span className="font-medium">{formatCurrency(formData.er)}</span></div>
+                               <Separator className="my-2" />
+                               <div className="flex justify-between"><span className="text-muted-foreground">G$:</span><span className="font-medium">{formatCurrency(formData.g)}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">R$:</span><span className="font-medium">{formatCurrency(formData.r)}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">T$:</span><span className="font-medium">{formatCurrency(formData.t)}</span></div>
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
               </CardContent>
             </Card>
         )
     }
 
-    let inputType = "text";
-    if (['amountDwt', 'priceDwt'].includes(currentStep.field)) {
+    let inputType: "text" | "number" | "textarea" = "text";
+    if (['amountDwt', 'priceDwt', 'wetWeight', 'dryWeight', 'beforeSmelt', 'usRate', 'er'].includes(currentStep.field)) {
         inputType = "number";
+    }
+    if (currentStep.id === 'address') {
+        inputType = "textarea";
     }
 
     let inputComponent;
@@ -354,18 +443,13 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
 
     if (currentStep.id === 'customer') {
         inputComponent = (
-            <FormField
-                control={form.control}
-                name="customerName"
-                render={({ field }) => (
-                    <Input
-                      {...field}
-                      placeholder="Start typing..."
-                      list="customer-suggestions"
-                      className="text-2xl h-16 max-w-lg text-center"
-                      autoComplete="off"
-                    />
-                )}
+             <Input
+              value={customerNameInput}
+              onChange={(e) => handleCustomerChange(e.target.value)}
+              placeholder="Start typing..."
+              list="customer-suggestions"
+              className="text-2xl h-16 max-w-lg text-center"
+              autoComplete="off"
             />
         );
     } else if (currentStep.id === 'sdNumber' && existingCustomer) {
@@ -400,7 +484,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                 </Popover>
             </div>
         )
-    } else if (['amountDwt', 'priceDwt'].includes(currentStep.id)) {
+    } else if (['amountDwt', 'priceDwt', 'wetWeight', 'dryWeight', 'beforeSmelt', 'usRate', 'er'].includes(currentStep.id)) {
         inputComponent = (
              <FormField
                 control={form.control}
@@ -421,6 +505,19 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                 )}
             />
         )
+    } else if (inputType === 'textarea') {
+         inputComponent = (
+            <FormField
+                control={form.control}
+                name={fieldName}
+                render={({ field }) => (
+                   <Textarea 
+                     {...field}
+                     className="text-2xl h-32 max-w-lg text-center"
+                   />
+                )}
+            />
+        );
     } else {
          inputComponent = (
             <FormField
@@ -439,14 +536,16 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
 
     return (
         <div key={currentStep.id} className="flex flex-col items-center justify-center min-h-[300px] w-full space-y-8 text-center">
-            <FormLabel className="text-3xl font-semibold">{currentStep.name}</FormLabel>
+            <h2 className="text-3xl font-semibold">{currentStep.name}</h2>
             <FormControl>
                 {inputComponent}
             </FormControl>
              <datalist id="customer-suggestions">
                 {customers?.map(c => <option key={c.id} value={c.name} />)}
             </datalist>
-            <FormMessage>{form.formState.errors[fieldName]?.message}</FormMessage>
+            <div className="h-5">
+              <FormMessage>{form.formState.errors[fieldName]?.message}</FormMessage>
+            </div>
         </div>
     );
   }
@@ -463,7 +562,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
             {currentStepIndex > 0 ? (
               <Button type="button" size="lg" variant="outline" onClick={prevStep}><ArrowLeft className="mr-2 h-5 w-5" />Back</Button>
             ) : <div />}
-            {currentStepIndex < steps.length - 1 ? (
+            {currentStep.id !== 'review' ? (
               <Button type="button" size="lg" onClick={nextStep}>Next<ArrowRight className="ml-2 h-5 w-5" /></Button>
             ) : (
               <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Add Transaction'}</Button>
