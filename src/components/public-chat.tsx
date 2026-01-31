@@ -24,6 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useDebouncedCallback } from 'use-debounce';
 
 
 const SESSION_STORAGE_KEY_USER_ID = 'public-chat-user-id';
@@ -124,74 +125,81 @@ export function PublicChat() {
     }
   };
 
-  const createChannelAndSendMessage = async (text: string) => {
-      if (!firestore || !user || !visitorName) return;
+  const debouncedStopTyping = useDebouncedCallback(() => {
+    if (!firestore || !channelId) return;
+    const channelRef = doc(firestore, 'chat_channels', channelId);
+    updateDoc(channelRef, {
+        visitorIsTyping: false,
+    });
+  }, 2000);
 
-      const newChannelRef = doc(collection(firestore, 'chat_channels'));
-      const newChannel: Omit<ChatChannel, 'id'> = {
-          name: `Visitor: ${visitorName}`,
-          isPublic: true,
-          publicVisitorName: visitorName,
-          memberIds: [user.uid],
-          createdAt: serverTimestamp(),
-          lastMessageAt: serverTimestamp(),
-          lastMessageText: text,
-          lastMessageAuthor: visitorName,
-          hasUnreadAdminMessages: true,
-      };
-      await setDoc(newChannelRef, newChannel);
-      setChannelId(newChannelRef.id);
-      sessionStorage.setItem(SESSION_STORAGE_KEY_CHANNEL_ID, newChannelRef.id);
+  const handleNewMessageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const text = e.target.value;
+    setNewMessage(text);
+    
+    if (!firestore || !channelId) return;
 
-      const messageData: Omit<ChatMessage, 'id'> = {
-          channelId: newChannelRef.id,
-          authorId: user.uid,
-          authorName: visitorName,
-          text: text.trim(),
-          createdAt: serverTimestamp(),
-      };
-      await addDoc(collection(firestore, `chat_channels/${newChannelRef.id}/messages`), messageData);
-  }
+    updateDoc(doc(firestore, 'chat_channels', channelId), {
+        visitorIsTyping: true,
+        visitorTypingPreview: text
+    });
 
-  const sendMessageToExistingChannel = async (text: string) => {
-      if (!firestore || !user || !channelId || !visitorName) return;
-
-      const messageData: Omit<ChatMessage, 'id'> = {
-          channelId: channelId,
-          authorId: user.uid,
-          authorName: visitorName,
-          text: text.trim(),
-          createdAt: serverTimestamp(),
-      };
-      await addDoc(collection(firestore, `chat_channels/${channelId}/messages`), messageData);
-      
-      const channelRef = doc(firestore, 'chat_channels', channelId);
-      await updateDoc(channelRef, {
-        lastMessageText: text,
-        lastMessageAt: serverTimestamp(),
-        lastMessageAuthor: visitorName,
-        hasUnreadAdminMessages: true,
-      });
+    debouncedStopTyping();
   }
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !user || !firestore) return;
-    
+
     setIsSending(true);
     const messageText = newMessage;
     setNewMessage('');
-    
+    debouncedStopTyping.cancel();
+
     try {
-        if (channelId) {
-            await sendMessageToExistingChannel(messageText);
-        } else {
-            await createChannelAndSendMessage(messageText);
+        let currentChannelId = channelId;
+        if (!currentChannelId) {
+            const newChannelRef = doc(collection(firestore, 'chat_channels'));
+            const newChannel: Omit<ChatChannel, 'id'> = {
+                name: `Visitor: ${visitorName}`,
+                isPublic: true,
+                publicVisitorName: visitorName,
+                memberIds: [user.uid],
+                createdAt: serverTimestamp(),
+                lastMessageAt: serverTimestamp(),
+                lastMessageText: messageText,
+                lastMessageAuthor: visitorName,
+                hasUnreadAdminMessages: true,
+            };
+            await setDoc(newChannelRef, newChannel);
+            currentChannelId = newChannelRef.id;
+            setChannelId(currentChannelId);
+            sessionStorage.setItem(SESSION_STORAGE_KEY_CHANNEL_ID, currentChannelId);
         }
+
+        const messageData: Omit<ChatMessage, 'id'> = {
+            channelId: currentChannelId,
+            authorId: user.uid,
+            authorName: visitorName,
+            text: messageText.trim(),
+            createdAt: serverTimestamp(),
+        };
+        await addDoc(collection(firestore, `chat_channels/${currentChannelId}/messages`), messageData);
+
+        const channelRef = doc(firestore, 'chat_channels', currentChannelId);
+        await updateDoc(channelRef, {
+            lastMessageText: messageText,
+            lastMessageAt: serverTimestamp(),
+            lastMessageAuthor: visitorName,
+            hasUnreadAdminMessages: true,
+            visitorIsTyping: false,
+            visitorTypingPreview: ''
+        });
+
     } catch(error) {
         console.error(error);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not send message.' });
-        setNewMessage(messageText); // Put message back on error
+        setNewMessage(messageText);
     } finally {
         setIsSending(false);
     }
@@ -319,7 +327,7 @@ export function PublicChat() {
                                 <Input
                                     placeholder="Type a message..."
                                     value={newMessage}
-                                    onChange={(e) => setNewMessage(e.target.value)}
+                                    onChange={handleNewMessageChange}
                                     autoComplete="off"
                                 />
                                 <Button type="submit" size="icon" disabled={isSending}>

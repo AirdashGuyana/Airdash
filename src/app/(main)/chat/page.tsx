@@ -114,11 +114,7 @@ function EndChatButton({ channel, onChannelDeleted }: { channel: ChatChannel; on
 }
 
 // Mobile-responsive chat header
-function MessagePaneHeader({ channelId, onBack, onChannelDeleted }: { channelId: string; onBack: () => void; onChannelDeleted: (id: string) => void; }) {
-    const firestore = useFirestore();
-    const channelRef = useMemoFirebase(() => firestore ? doc(firestore, 'chat_channels', channelId) : null, [firestore, channelId]);
-    const { data: channel, isLoading } = useDoc<ChatChannel>(channelRef);
-
+function MessagePaneHeader({ channel, isLoading, onBack, onChannelDeleted }: { channel: ChatChannel | null; isLoading: boolean; onBack: () => void; onChannelDeleted: (id: string) => void; }) {
     return (
         <div className="flex items-center justify-between p-2 border-b gap-2">
             <div className="flex items-center gap-2">
@@ -159,6 +155,9 @@ export default function ChatPage() {
     const { data: channels, isLoading: areChannelsLoading } = useCollection<ChatChannel>(channelsQuery);
     
     const { data: allUsers, isLoading: areUsersLoading } = useCollection<AppUser>(useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]));
+
+    const selectedChannelRef = useMemoFirebase(() => (firestore && selectedChannelId) ? doc(firestore, 'chat_channels', selectedChannelId) : null, [firestore, selectedChannelId]);
+    const { data: selectedChannel, isLoading: isSelectedChannelLoading } = useDoc<ChatChannel>(selectedChannelRef);
 
     const { teamChannels, liveChats } = useMemo(() => {
         const teamChannels = channels?.filter(c => !c.isPublic) || [];
@@ -240,11 +239,17 @@ export default function ChatPage() {
                 {selectedChannelId ? (
                     <>
                         <MessagePaneHeader 
-                            channelId={selectedChannelId} 
+                            channel={selectedChannel}
+                            isLoading={isSelectedChannelLoading}
                             onBack={() => setSelectedChannelId(null)}
                             onChannelDeleted={handleChannelDeleted}
                         />
-                        <MessageView channelId={selectedChannelId} user={user} />
+                        <MessageView channel={selectedChannel} user={user} />
+                        {selectedChannel?.isPublic && selectedChannel.visitorIsTyping && selectedChannel.visitorTypingPreview && (
+                            <div className="text-sm text-muted-foreground italic px-4 py-2 border-t truncate">
+                                {selectedChannel.visitorTypingPreview}
+                            </div>
+                        )}
                         <MessageInput channelId={selectedChannelId} user={user} />
                     </>
                 ) : (
@@ -305,19 +310,19 @@ function ChannelList({ channels, selectedChannelId, onSelectChannel, openCreateC
 }
 
 // MessageView Component
-function MessageView({ channelId, user }: { channelId: string; user: AppUser }) {
+function MessageView({ channel, user }: { channel: ChatChannel | null; user: AppUser }) {
     const firestore = useFirestore();
-    const messagesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, `chat_channels/${channelId}/messages`), orderBy('createdAt', 'asc')) : null, [firestore, channelId]);
+    const messagesQuery = useMemoFirebase(() => channel ? query(collection(firestore, `chat_channels/${channel.id}/messages`), orderBy('createdAt', 'asc')) : null, [firestore, channel]);
     const { data: messages, isLoading } = useCollection<ChatMessage>(messagesQuery);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (scrollAreaRef.current) {
-            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight });
+            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
         }
-    }, [messages]);
+    }, [messages, channel?.visitorIsTyping]);
 
-    if (isLoading) {
+    if (isLoading && !messages) {
         return <div className="flex-1 flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>;
     }
 
@@ -364,6 +369,24 @@ function MessageView({ channelId, user }: { channelId: string; user: AppUser }) 
             })}
             {messages?.length === 0 && <div className="text-center text-muted-foreground py-8">No messages yet. Say hello!</div>}
             </div>
+             {channel?.isPublic && channel?.visitorIsTyping && (
+                 <div className="flex items-end gap-3 pt-4">
+                    <Avatar className="h-8 w-8 shrink-0">
+                         <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">
+                            <UserIcon className="h-5 w-5" />
+                        </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 max-w-[75%]">
+                        <div className={cn("rounded-lg px-3 py-2 bg-muted")}>
+                             <div className="flex items-center gap-1.5 h-5">
+                               <span className="h-2 w-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+                               <span className="h-2 w-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+                               <span className="h-2 w-2 bg-muted-foreground rounded-full animate-bounce"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </ScrollArea>
     );
 }

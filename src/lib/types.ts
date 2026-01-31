@@ -194,6 +194,8 @@ export interface ChatChannel {
   isPublic?: boolean;
   publicVisitorName?: string;
   hasUnreadAdminMessages?: boolean;
+  visitorIsTyping?: boolean;
+  visitorTypingPreview?: string;
 }
 
 export interface ChatMessage {

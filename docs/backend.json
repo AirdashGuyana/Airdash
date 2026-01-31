@@ -640,7 +640,9 @@
         "lastMessageAuthor": { "type": "string" },
         "isPublic": { "type": "boolean", "description": "Flag for public-facing chat channels." },
         "publicVisitorName": { "type": "string", "description": "Display name for the public visitor." },
-        "hasUnreadAdminMessages": { "type": "boolean", "description": "True if there are new messages for the admin to read." }
+        "hasUnreadAdminMessages": { "type": "boolean", "description": "True if there are new messages for the admin to read." },
+        "visitorIsTyping": { "type": "boolean", "description": "True if the public visitor is currently typing in a live chat." },
+        "visitorTypingPreview": { "type": "string", "description": "A real-time preview of what the visitor is typing." }
       },
       "required": ["id", "name", "memberIds", "createdAt"]
     },
