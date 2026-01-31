@@ -77,7 +77,6 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
-  const [customerNameInput, setCustomerNameInput] = useState('');
   const [newSdNumber, setNewSdNumber] = useState('');
   const [isAddingSd, setIsAddingSd] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -228,7 +227,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     const isValid = await form.trigger(currentStep.field);
     if (isValid && currentStepIndex < steps.length - 1) {
       if (currentStep.id === 'customer') {
-          handleCustomerSearch(customerNameInput);
+          handleCustomerSearch(form.getValues('customerName'));
       }
       setCurrentStepIndex(prev => prev + 1);
     }
@@ -303,7 +302,6 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         )
       });
       form.reset();
-      setCustomerNameInput('');
       setExistingCustomer(null);
       setIsNewCustomer(false);
       setCurrentStepIndex(0);
@@ -348,12 +346,17 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
 
     if (currentStep.id === 'customer') {
         inputComponent = (
-            <Input 
-              placeholder="Start typing to search or create..." 
-              list="customer-suggestions"
-              value={customerNameInput}
-              onChange={(e) => setCustomerNameInput(e.target.value)}
-              className="text-2xl h-16 max-w-lg text-center" 
+            <FormField
+                control={form.control}
+                name="customerName"
+                render={({ field }) => (
+                    <Input
+                        {...field}
+                        placeholder="Start typing to search or create..."
+                        list="customer-suggestions"
+                        className="text-2xl h-16 max-w-lg text-center"
+                    />
+                )}
             />
         );
     } else if (currentStep.id === 'sdNumber' && existingCustomer) {
