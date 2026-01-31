@@ -25,22 +25,16 @@ import { Separator } from '../ui/separator';
 import Link from 'next/link';
 import { Textarea } from '../ui/textarea';
 
-const customerSchema = z.object({
+const fullSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required.'),
   address: z.string().optional(),
   phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
   tin: z.string().optional(),
-});
-
-const detailsSchema = z.object({
   date: z.string().min(1, 'Date is required.'),
   district: z.string().min(1, 'District is required.'),
   sdNumber: z.string().min(1, 'SD Number is required.'),
-});
-
-const financialsSchema = z.object({
   amountDwt: z.coerce.number().positive('Amount must be positive.'),
   priceDwt: z.coerce.number().positive('Price must be positive.'),
   total: z.coerce.number(),
@@ -48,8 +42,6 @@ const financialsSchema = z.object({
   r: z.coerce.number().optional(),
   t: z.coerce.number().optional(),
 });
-
-const fullSchema = customerSchema.merge(detailsSchema).merge(financialsSchema);
 
 type FieldName = keyof z.infer<typeof fullSchema>;
 
@@ -80,6 +72,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
   const [newSdNumber, setNewSdNumber] = useState('');
   const [isAddingSd, setIsAddingSd] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [customerNameInput, setCustomerNameInput] = useState('');
 
   const { user } = useUser();
   const firestore = useFirestore();
@@ -98,6 +91,12 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       g: 0,
       r: 0,
       t: 0,
+      address: '',
+      phoneNumber: '',
+      idType: 'ID',
+      idNumber: '',
+      tin: '',
+      sdNumber: ''
     },
   });
   
@@ -136,8 +135,10 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         allSteps.find(s => s.id === 'address')!,
         allSteps.find(s => s.id === 'idNumber')!,
         allSteps.find(s => s.id === 'tin')!,
-      ];
-      baseFlow.splice(customerStepIndex + 1, 0, ...newCustomerSteps);
+      ].filter(Boolean) as Step[];
+      if (customerStepIndex !== -1) {
+          baseFlow.splice(customerStepIndex + 1, 0, ...newCustomerSteps);
+      }
     }
     return baseFlow;
   }, [isNewCustomer]);
@@ -187,6 +188,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         setIsNewCustomer(true);
         setExistingCustomer(null);
         form.setValue('customerName', formattedName, { shouldValidate: true });
+        // Reset fields for new customer, but keep the name
         form.setValue('address', '', { shouldValidate: true });
         form.setValue('phoneNumber', '', { shouldValidate: true });
         form.setValue('idType', 'ID', { shouldValidate: true });
@@ -224,10 +226,14 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
 
   const nextStep = async () => {
-    const isValid = await form.trigger(currentStep.field);
+    // For the customer step, we just need to know if there's a name to proceed.
+    // The blur event will handle the logic of setting new/existing customer.
+    const fieldToValidate = currentStep.id === 'customer' ? 'customerName' : currentStep.field;
+    const isValid = await form.trigger(fieldToValidate);
+
     if (isValid && currentStepIndex < steps.length - 1) {
       if (currentStep.id === 'customer') {
-          handleCustomerSearch(form.getValues('customerName'));
+          handleCustomerSearch(customerNameInput);
       }
       setCurrentStepIndex(prev => prev + 1);
     }
@@ -256,6 +262,11 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
 
     try {
       if (isNewCustomer) {
+        if (!values.address || !values.idNumber || !values.tin) {
+            toast({ variant: 'destructive', title: 'Missing Information', description: 'Address, ID Number, and TIN are required for new customers.'})
+            setIsSubmitting(false);
+            return;
+        }
         const accountNumber = generateAccountNumber(formattedCustomerName);
         const newCustomerId = doc(collection(firestore, 'customers')).id;
         const newCustomerData = {
@@ -302,6 +313,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         )
       });
       form.reset();
+      setCustomerNameInput('');
       setExistingCustomer(null);
       setIsNewCustomer(false);
       setCurrentStepIndex(0);
@@ -343,6 +355,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
 
     let inputComponent;
+    const fieldName = currentStep.field as FieldName;
 
     if (currentStep.id === 'customer') {
         inputComponent = (
@@ -351,10 +364,12 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                 name="customerName"
                 render={({ field }) => (
                     <Input
-                        {...field}
-                        placeholder="Start typing to search or create..."
-                        list="customer-suggestions"
-                        className="text-2xl h-16 max-w-lg text-center"
+                      {...field}
+                      value={customerNameInput}
+                      onChange={(e) => setCustomerNameInput(e.target.value)}
+                      placeholder="Start typing..."
+                      list="customer-suggestions"
+                      className="text-2xl h-16 max-w-lg text-center"
                     />
                 )}
             />
@@ -362,16 +377,22 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     } else if (currentStep.id === 'sdNumber' && existingCustomer) {
         inputComponent = (
              <div className="flex items-center gap-2 max-w-lg mx-auto">
-                <Select onValueChange={(value) => form.setValue('sdNumber', value, { shouldValidate: true })} defaultValue={form.getValues('sdNumber')}>
-                    <FormControl>
-                        <SelectTrigger className="text-2xl h-16">
-                            <SelectValue placeholder="Select SD Number" />
-                        </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                        {uniqueSdNumbers.map(sd => (<SelectItem key={sd} value={sd}>{sd}</SelectItem>))}
-                    </SelectContent>
-                </Select>
+                <FormField
+                    control={form.control}
+                    name="sdNumber"
+                    render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                                <SelectTrigger className="text-2xl h-16">
+                                    <SelectValue placeholder="Select SD Number" />
+                                </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                {uniqueSdNumbers.map(sd => (<SelectItem key={sd} value={sd}>{sd}</SelectItem>))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                />
                 <Popover>
                     <PopoverTrigger asChild>
                         <Button type="button" variant="outline" size="icon" className="h-16 w-16 shrink-0"><PlusCircle className="h-8 w-8" /></Button>
@@ -389,7 +410,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         inputComponent = (
              <FormField
                 control={form.control}
-                name={currentStep.field as FieldName}
+                name={fieldName}
                 render={({ field }) => (
                     <div className="flex items-center gap-2 max-w-lg mx-auto">
                         <Input
@@ -400,7 +421,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                         />
                         <CalculatorDialog
                             initialValue={field.value as number}
-                            onConfirm={(v) => form.setValue(currentStep.field as FieldName, v, { shouldValidate: true })}
+                            onConfirm={(v) => form.setValue(fieldName, v, { shouldValidate: true })}
                         />
                     </div>
                 )}
@@ -410,7 +431,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
          inputComponent = (
             <FormField
                 control={form.control}
-                name={currentStep.field as FieldName}
+                name={fieldName}
                 render={({ field }) => (
                     <Input
                         {...field}
@@ -422,7 +443,6 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         );
     }
 
-
     return (
         <div className="flex flex-col items-center justify-center min-h-[300px] w-full space-y-8 text-center">
             <FormLabel className="text-3xl font-semibold">{currentStep.name}</FormLabel>
@@ -432,7 +452,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
              <datalist id="customer-suggestions">
                 {customers?.map(c => <option key={c.id} value={c.name} />)}
             </datalist>
-            <FormMessage>{form.formState.errors[currentStep.field]?.message}</FormMessage>
+            <FormMessage>{form.formState.errors[fieldName]?.message}</FormMessage>
         </div>
     );
   }
