@@ -15,6 +15,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Loader2, ArrowLeft, ArrowRight } from 'lucide-react';
 import { format } from 'date-fns';
 import { CalculatorDialog } from '../calculator-dialog';
@@ -376,6 +377,8 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
   const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
 
   const renderCurrentStep = () => {
+    if (!currentStep) return null;
+
     if (currentStep.id === 'optional_gateway') {
         return (
             <div key={currentStep.id} className="flex flex-col items-center justify-center min-h-[300px] w-full space-y-8 text-center">
@@ -573,3 +576,5 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     </div>
   );
 }
+
+    
