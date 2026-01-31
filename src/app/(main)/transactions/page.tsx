@@ -1,5 +1,4 @@
 
-
 'use client';
 import {
   Card,
@@ -9,44 +8,19 @@ import {
   CardTitle,
   CardFooter,
 } from '@/components/ui/card';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
+
 import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Plus, PlusCircle, Printer, Upload, Camera, MoreHorizontal, Trash2, Download } from 'lucide-react';
+import { Loader2, Plus, Printer, MoreHorizontal, Trash2, Download, ChevronsUpDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, addDoc, updateDoc, doc, arrayUnion, setDoc, query } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { Customer, Transaction, CompanyProfile } from '@/lib/types';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { logActivity } from '@/lib/activity-log';
 import Link from 'next/link';
-import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
-import { CalculatorDialog } from '@/components/calculator-dialog';
-import Image from 'next/image';
-import { format, parse, isValid } from 'date-fns';
-import { useRouter } from 'next/navigation';
 
 import {
   DropdownMenu,
@@ -65,39 +39,20 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { Input } from '@/components/ui/input';
+import { format, parse, isValid } from 'date-fns';
+import { useRouter } from 'next/navigation';
+import { AdvancedTransactionForm } from '@/components/transactions/advanced-form';
+import { SimplifiedTransactionForm } from '@/components/transactions/simplified-form';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
-const transactionFormSchema = z.object({
-  customerName: z.string().min(1, { message: 'Customer name is required.' }),
-  date: z.string().min(1, { message: 'A date is required.'}),
-  district: z.string().min(1, { message: 'District is required.' }),
-  amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
-  priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
-  purity: z.coerce.number().min(0).optional(),
-  total: z.coerce.number(),
-  er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
-  usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
-  g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
-  r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
-  t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
-  receiptUrl: z.string().optional(),
-  sdNumber: z.string().min(1, { message: 'An SD number is required.' }),
-  phoneNumber: z.string().optional(),
-  address: z.string().optional(),
-  idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
-  idNumber: z.string().optional(),
-  tin: z.string().optional(),
-  idImageUrlFront: z.string().optional(),
-  idImageUrlBack: z.string().optional(),
-  beforeSmelt: z.coerce.number().optional(),
-  dryWeight: z.coerce.number().optional(),
-  wetWeight: z.coerce.number().optional(),
-});
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -113,11 +68,11 @@ const DeleteTransactionAction = ({ transactionId, customerName }: { transactionI
   const { user } = useUser();
 
   const handleDelete = () => {
-    if (!firestore) {
+    if (!firestore || !user) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'Firestore is not available.',
+        description: 'Could not perform action.',
       });
       return;
     }
@@ -391,42 +346,30 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
 };
 
 export default function TransactionsPage() {
-  const { user, isUserLoading } = useUser();
-  const { toast } = useToast();
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
-  const [isNewCustomer, setIsNewCustomer] = useState(false);
-  const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
-  const [newSdNumber, setNewSdNumber] = useState('');
-  const [isAddingSd, setIsAddingSd] = useState(false);
-  
-  const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
-  const [isUploadingId, setIsUploadingId] = useState(false);
-
-  const [capturedReceiptImage, setCapturedReceiptImage] = useState<string | null>(null);
-  const [capturedIdImageFront, setCapturedIdImageFront] = useState<string | null>(null);
-  const [capturedIdImageBack, setCapturedIdImageBack] = useState<string | null>(null);
-  const [customerNameInput, setCustomerNameInput] = useState('');
   const [transactionSearchTerm, setTransactionSearchTerm] = useState('');
+  const [isSimplifyMode, setIsSimplifyMode] = useState(false);
+
+  const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(
+    useMemoFirebase(() => firestore ? collection(firestore, 'customers') : null, [firestore])
+  );
   
-  const receiptFileInputRef = useRef<HTMLInputElement>(null);
-
-  const customersQuery = useMemoFirebase(() => {
-    if (!firestore || isUserLoading) return null;
-    return collection(firestore, 'customers');
-  }, [firestore, isUserLoading]);
-
-  const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
-
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'transactions');
-  }, [firestore]);
-
-  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(
+    useMemoFirebase(() => firestore ? query(collection(firestore, 'transactions'),) : null, [firestore])
+  );
   
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
+
+  useEffect(() => {
+    const savedMode = localStorage.getItem('simplifyMode') === 'true';
+    setIsSimplifyMode(savedMode);
+  }, []);
+
+  const handleModeChange = (checked: boolean) => {
+    setIsSimplifyMode(checked);
+    localStorage.setItem('simplifyMode', String(checked));
+  }
 
   const filteredTransactions = useMemo(() => {
     if (!transactions) return [];
@@ -443,395 +386,6 @@ export default function TransactionsPage() {
       );
     });
   }, [transactions, transactionSearchTerm]);
-
-
-  const form = useForm<z.infer<typeof transactionFormSchema>>({
-    resolver: zodResolver(transactionFormSchema),
-    defaultValues: {
-      customerName: '',
-      date: format(new Date(), 'dd.MM.yyyy'),
-      district: '2',
-      amountDwt: 0,
-      priceDwt: 0,
-      purity: 0,
-      total: 0,
-      er: 210,
-      usRate: 0,
-      g: 0,
-      r: 0,
-      t: 0,
-      phoneNumber: '',
-      address: '',
-      idType: 'ID',
-      idNumber: '',
-      tin: '',
-      sdNumber: '',
-      receiptUrl: '',
-      idImageUrlFront: '',
-      idImageUrlBack: '',
-      beforeSmelt: 0,
-      dryWeight: 0,
-      wetWeight: 0,
-    },
-  });
-  
-  useEffect(() => {
-    const subscription = form.watch((values, { name, type }) => {
-      if (type !== 'change' || !name) return;
-      
-      let newTotal: number | null = null;
-
-      // Update total if amount or price changes
-      if (name === 'amountDwt' || name === 'priceDwt') {
-        const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const priceDwt = parseFloat(String(values.priceDwt) || '0');
-        if (amountDwt > 0 && priceDwt > 0) {
-          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
-          if (newTotal !== values.total) {
-            form.setValue('total', newTotal, { shouldValidate: true });
-          }
-        }
-      }
-
-      // Determine the total to use for tax calculation
-      const totalForTaxes = newTotal !== null ? newTotal : parseFloat(String(values.total) || '0');
-
-      // Update taxes if total has changed (or was just changed)
-      if (name === 'amountDwt' || name === 'priceDwt' || name === 'total') {
-        if (totalForTaxes > 0) {
-            const g = totalForTaxes * 1.075;
-            const r = g * 0.05;
-            const t = g * 0.025;
-
-            // Use getValues to avoid stale closures and be safer
-            if (Math.abs(g - (form.getValues('g') || 0)) > 0.01) form.setValue('g', parseFloat(g.toFixed(2)));
-            if (Math.abs(r - (form.getValues('r') || 0)) > 0.01) form.setValue('r', parseFloat(r.toFixed(2)));
-            if (Math.abs(t - (form.getValues('t') || 0)) > 0.01) form.setValue('t', parseFloat(t.toFixed(2)));
-        } else {
-            if (form.getValues('g') !== 0) form.setValue('g', 0);
-            if (form.getValues('r') !== 0) form.setValue('r', 0);
-            if (form.getValues('t') !== 0) form.setValue('t', 0);
-        }
-      }
-      
-      // Purity Calculation (independent)
-      if (name === 'wetWeight' || name === 'dryWeight') {
-        const wetWeight = parseFloat(String(values.wetWeight) || '0');
-        const dryWeight = parseFloat(String(values.dryWeight) || '0');
-
-        if (wetWeight > 0 && dryWeight > 0) {
-            const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
-            const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
-            form.setValue('purity', finalPurity, { shouldValidate: true });
-        } else {
-            form.setValue('purity', 0, { shouldValidate: true });
-        }
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form]);
-
-  const handleCustomerSearch = (name: string) => {
-    if (name && customers) {
-      const formattedName = toTitleCase(name);
-      const foundCustomer = customers.find(c => c.name.toLowerCase() === formattedName.toLowerCase());
-      if (foundCustomer) {
-        setIsNewCustomer(false);
-        setExistingCustomer(foundCustomer);
-        form.setValue('customerName', foundCustomer.name);
-        form.setValue('address', foundCustomer.address);
-        form.setValue('idType', foundCustomer.idType);
-        form.setValue('idNumber', foundCustomer.idNumber);
-        form.setValue('phoneNumber', foundCustomer.phoneNumber || '');
-        form.setValue('tin', foundCustomer.tin);
-        if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
-          form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
-        } else {
-          form.setValue('sdNumber', '');
-        }
-        form.setValue('idImageUrlFront', foundCustomer.idImageUrlFront || '');
-        setCapturedIdImageFront(foundCustomer.idImageUrlFront || null);
-        form.setValue('idImageUrlBack', foundCustomer.idImageUrlBack || '');
-        setCapturedIdImageBack(foundCustomer.idImageUrlBack || null);
-      } else {
-        setIsNewCustomer(true);
-        setExistingCustomer(null);
-        form.setValue('customerName', formattedName);
-        form.reset({
-            ...form.getValues(),
-            customerName: formattedName,
-            address: '',
-            phoneNumber: '',
-            idType: 'ID',
-            idNumber: '',
-            tin: '',
-            sdNumber: '',
-            idImageUrlFront: '',
-            idImageUrlBack: '',
-        });
-        setCapturedIdImageFront(null);
-        setCapturedIdImageBack(null);
-      }
-    } else if (!name) {
-      setExistingCustomer(null);
-      setIsNewCustomer(false);
-    }
-  };
-  
-  const handleReceiptFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    handleReceiptUpload(file);
-  };
-  
-  const handleReceiptUpload = async (file: File) => {
-      setIsUploadingReceipt(true);
-      try {
-          const formData = new FormData();
-          formData.append('file', file);
-
-          const response = await fetch('/api/upload-receipt', { method: 'POST', body: formData });
-          if (!response.ok) throw new Error('Failed to upload.');
-          const { publicUrl } = await response.json();
-          
-          form.setValue('receiptUrl', publicUrl);
-          setCapturedReceiptImage(publicUrl);
-
-          toast({ title: 'Success', description: `Receipt uploaded.` });
-      } catch (error) {
-          toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-          setCapturedReceiptImage(null);
-      } finally {
-          setIsUploadingReceipt(false);
-      }
-  };
-    
-    const handleIdCaptureComplete = async (images: { front: string, back: string }) => {
-        setIsUploadingId(true);
-        const uploadImage = async (dataUrl: string) => {
-            const blob = await(await fetch(dataUrl)).blob();
-            const formData = new FormData();
-            formData.append('file', blob, 'captured-id.jpg');
-            const response = await fetch('/api/upload-id', { method: 'POST', body: formData });
-            if (!response.ok) throw new Error('Failed to upload ID image.');
-            const { publicUrl } = await response.json();
-            return publicUrl;
-        };
-
-        try {
-            const [frontUrl, backUrl] = await Promise.all([
-                uploadImage(images.front),
-                uploadImage(images.back)
-            ]);
-            
-            form.setValue('idImageUrlFront', frontUrl);
-            setCapturedIdImageFront(frontUrl);
-            form.setValue('idImageUrlBack', backUrl);
-            setCapturedIdImageBack(backUrl);
-
-            if (existingCustomer && firestore) {
-                const customerRef = doc(firestore, 'customers', existingCustomer.id);
-                await updateDoc(customerRef, { idImageUrlFront: frontUrl, idImageUrlBack: backUrl });
-                setExistingCustomer(prev => prev ? { ...prev, idImageUrlFront: frontUrl, idImageUrlBack: backUrl } : null);
-            }
-
-            toast({ title: 'Upload Complete', description: 'Both ID images have been captured and uploaded.' });
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Upload Failed', description: (error as Error).message });
-        } finally {
-            setIsUploadingId(false);
-        }
-    };
-    
-    const handleAddNewSdNumber = async () => {
-        if (!newSdNumber.trim() || !existingCustomer || !firestore) return;
-        
-        setIsAddingSd(true);
-        const newSdNumberTrimmed = newSdNumber.trim();
-        try {
-            const customerRef = doc(firestore, 'customers', existingCustomer.id);
-            await updateDoc(customerRef, {
-                sdNumbers: arrayUnion(newSdNumberTrimmed)
-            });
-            
-            setExistingCustomer(prev => {
-                if (!prev) return null;
-                const newSdNumbers = [...(prev.sdNumbers || []), newSdNumberTrimmed];
-                return { ...prev, sdNumbers: newSdNumbers };
-            });
-
-            form.setValue('sdNumber', newSdNumberTrimmed);
-            setNewSdNumber('');
-            toast({ title: "SD Number Added", description: `Added ${newSdNumberTrimmed} to ${existingCustomer.name}` });
-        } catch (error) {
-            toast({ variant: 'destructive', title: "Error", description: "Failed to add SD number." });
-        } finally {
-            setIsAddingSd(false);
-        }
-    }
-  
-  const generateAccountNumber = (fullName: string) => {
-    const names = fullName.split(' ').filter(Boolean);
-    const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
-    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
-    const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
-    return `${firstInitial}${lastInitial}-${uniqueId}`;
-  };
-
-
-  async function onSubmit(values: z.infer<typeof transactionFormSchema>) {
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Firestore is unavailable.' });
-      return;
-    }
-    setIsSubmitting(true);
-    
-    let customerId = existingCustomer?.id;
-    const formattedCustomerName = toTitleCase(values.customerName);
-
-    try {
-        if (isNewCustomer) {
-            const accountNumber = generateAccountNumber(formattedCustomerName);
-            const newCustomerId = doc(collection(firestore, 'customers')).id;
-            const newCustomerData: Partial<Customer> & { id: string } = {
-                id: newCustomerId,
-                name: formattedCustomerName,
-                accountNumber: accountNumber,
-                address: values.address,
-                phoneNumber: values.phoneNumber,
-                idType: values.idType,
-                idNumber: values.idNumber,
-                tin: values.tin,
-                sdNumbers: values.sdNumber ? [values.sdNumber] : [],
-                createdAt: serverTimestamp(),
-                idImageUrlFront: values.idImageUrlFront,
-                idImageUrlBack: values.idImageUrlBack,
-            };
-
-            for (const key in newCustomerData) {
-                if (newCustomerData[key as keyof typeof newCustomerData] === undefined) {
-                    delete newCustomerData[key as keyof typeof newCustomerData];
-                }
-            }
-            
-            const customerDocRef = doc(firestore, 'customers', newCustomerId);
-            await setDoc(customerDocRef, newCustomerData);
-            customerId = newCustomerId;
-
-            logActivity({
-              firestore,
-              user,
-              action: 'create',
-              entityType: 'Customer',
-              entityId: customerId,
-              details: `Created new customer via transaction form: ${formattedCustomerName}`
-            });
-
-            toast({
-                title: 'Customer Added',
-                description: `Successfully added new customer ${formattedCustomerName}.`,
-            });
-        } else if (existingCustomer && values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
-             const customerRef = doc(firestore, 'customers', existingCustomer.id);
-             await updateDoc(customerRef, { phoneNumber: values.phoneNumber });
-             toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.name}.` });
-        }
-        
-        if (!customerId) {
-             toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: 'Could not determine customer. Please select or create one.',
-            });
-            setIsSubmitting(false);
-            return;
-        }
-
-        const now = new Date();
-        const transactionId = `VGT-${format(now, 'yyyyMMdd-HHmmss')}`;
-
-        const transactionData: Omit<Transaction, 'id'> & { id: string } = {
-            id: transactionId,
-            customerId: customerId,
-            customerName: formattedCustomerName,
-            address: existingCustomer?.address || values.address || '',
-            idType: existingCustomer?.idType || values.idType || 'ID',
-            idNumber: existingCustomer?.idNumber || values.idNumber || '',
-            tin: existingCustomer?.tin || values.tin || '',
-            phoneNumber: values.phoneNumber || '',
-            sdNumber: values.sdNumber,
-            date: values.date,
-            district: values.district,
-            amountDwt: values.amountDwt,
-            priceDwt: values.priceDwt,
-            purity: values.purity,
-            total: values.total,
-            er: values.er,
-            usRate: values.usRate,
-            g: values.g,
-            r: values.r,
-            t: values.t,
-            createdAt: serverTimestamp(),
-            receiptUrl: values.receiptUrl || '',
-            isPrinted: false, // Always false on creation for the queue
-            beforeSmelt: values.beforeSmelt,
-            dryWeight: values.dryWeight,
-            wetWeight: values.wetWeight,
-        };
-        
-        const txRef = doc(firestore, 'transactions', transactionId);
-        await setDoc(txRef, transactionData);
-
-        // Add to print queue only if enabled
-        if (companyProfile?.enablePrintQueue) {
-            const queueRef = doc(firestore, 'queues', 'print_queue');
-            await setDoc(queueRef, {
-                transactionIds: arrayUnion(transactionId)
-            }, { merge: true });
-        }
-        
-        logActivity({
-          firestore,
-          user,
-          action: 'create',
-          entityType: 'Transaction',
-          entityId: transactionId,
-          details: `Created transaction for ${formattedCustomerName} totaling $${values.total}`
-        });
-
-        toast({
-          title: 'Transaction Added',
-          description: companyProfile?.enablePrintQueue
-            ? `Transaction for ${formattedCustomerName} sent to print queue.`
-            : `Transaction for ${formattedCustomerName} created successfully.`,
-          action: (
-             <Button asChild variant="secondary" size="sm">
-                <Link href={`/transactions/${transactionId}/print`} target="_blank">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Receipt
-                </Link>
-            </Button>
-          )
-        });
-        form.reset();
-        setCustomerNameInput('');
-        setCapturedReceiptImage(null);
-        setCapturedIdImageFront(null);
-        setCapturedIdImageBack(null);
-        setIsNewCustomer(false);
-        setExistingCustomer(null);
-
-    } catch(error) {
-         toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: (error as Error).message || 'Could not create transaction.',
-        });
-    } finally {
-        setIsSubmitting(false);
-    }
-  }
 
   const formatDate = (dateStr: string) => {
     if (!dateStr) return 'No date';
@@ -851,573 +405,115 @@ export default function TransactionsPage() {
     }
   };
   
-  const isLoading = isUserLoading || areCustomersLoading;
-  const isUploading = isUploadingReceipt || isUploadingId;
-  const isButtonDisabled = isSubmitting || areCustomersLoading || (!existingCustomer && !isNewCustomer && !customerNameInput) || isUploading;
-  const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
-
-
   return (
     <div className="space-y-8">
       <Card>
         <CardHeader>
-          <CardTitle>Point of Sale</CardTitle>
-          <CardDescription>
-            Create a new transaction for a walk-in customer.
-          </CardDescription>
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <div>
+              <CardTitle>Point of Sale</CardTitle>
+              <CardDescription>
+                Create a new transaction for a walk-in customer.
+              </CardDescription>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch id="simplify-mode" checked={isSimplifyMode} onCheckedChange={handleModeChange} />
+              <Label htmlFor="simplify-mode">Simplify Mode</Label>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
-                
-                {/* Customer and Date */}
-                <div className="space-y-6">
-                   <FormItem>
-                      <FormLabel>Customer Name</FormLabel>
-                      <FormControl>
-                          <Input 
-                            placeholder="Start typing to search or create..." 
-                            list="customer-suggestions"
-                            value={customerNameInput}
-                            onChange={(e) => setCustomerNameInput(e.target.value)}
-                            onBlur={(e) => handleCustomerSearch(e.target.value)}
-                          />
-                      </FormControl>
-                      <datalist id="customer-suggestions">
-                          {customers?.map(c => <option key={c.id} value={c.name} />)}
-                      </datalist>
-                      <FormMessage />
-                    </FormItem>
-                     <FormField
-                      control={form.control}
-                      name="date"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Date</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g. 27.12.2025" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                </div>
-
-                {/* District and SD Number */}
-                 <div className="space-y-6">
-                     <FormField
-                        control={form.control}
-                        name="district"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>District</FormLabel>
-                            <FormControl>
-                              <Input placeholder="e.g. Paramaribo" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      {existingCustomer ? (
-                          <FormField
-                              control={form.control}
-                              name="sdNumber"
-                              render={({ field }) => (
-                                  <FormItem>
-                                      <FormLabel>SD Number</FormLabel>
-                                      <div className="flex items-center gap-2">
-                                          <Select onValueChange={field.onChange} value={field.value}>
-                                              <FormControl>
-                                                  <SelectTrigger>
-                                                      <SelectValue placeholder="Select an SD Number" />
-                                                  </SelectTrigger>
-                                              </FormControl>
-                                              <SelectContent>
-                                                  {uniqueSdNumbers.map(sd => (
-                                                      <SelectItem key={sd} value={sd}>{sd}</SelectItem>
-                                                  ))}
-                                              </SelectContent>
-                                          </Select>
-                                          <Popover>
-                                              <PopoverTrigger asChild>
-                                                  <Button type="button" variant="outline" size="icon" className="shrink-0">
-                                                      <PlusCircle className="h-4 w-4" />
-                                                  </Button>
-                                              </PopoverTrigger>
-                                              <PopoverContent className="w-auto p-2">
-                                                  <div className="flex gap-2">
-                                                      <Input
-                                                          placeholder="New SD#"
-                                                          value={newSdNumber}
-                                                          onChange={(e) => setNewSdNumber(e.target.value)}
-                                                      />
-                                                      <Button onClick={handleAddNewSdNumber} disabled={isAddingSd || !newSdNumber.trim()}>
-                                                          {isAddingSd ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}
-                                                      </Button>
-                                                  </div>
-                                              </PopoverContent>
-                                          </Popover>
-                                      </div>
-                                      <FormMessage />
-                                  </FormItem>
-                              )}
-                              />
-                      ) : (
-                          !isNewCustomer && customerNameInput ? <FormItem><FormLabel>SD Number</FormLabel><Skeleton className="h-10 w-full"/></FormItem> : null
-                      )}
-                 </div>
-
-              </div>
-
-              {(existingCustomer || isNewCustomer) && (
-                  <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
-                      <AccordionItem value="item-1">
-                          <AccordionTrigger>
-                              <p className="text-sm font-medium text-foreground">Customer Details</p>
-                          </AccordionTrigger>
-                          <AccordionContent>
-                              <div className="space-y-4 pt-4">
-                                  {isNewCustomer ? (
-                                    <>
-                                        <FormField
-                                            control={form.control}
-                                            name="phoneNumber"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>Contact Number</FormLabel>
-                                                    <FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                        <FormField
-                                            control={form.control}
-                                            name="address"
-                                            render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Address</FormLabel>
-                                                <FormControl><Textarea placeholder="123 Main St, Anytown, USA" {...field} /></FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                            )}
-                                        />
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <FormField
-                                                control={form.control}
-                                                name="idType"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                    <FormLabel>ID Type</FormLabel>
-                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                        <FormControl><SelectTrigger><SelectValue placeholder="Select ID type" /></SelectTrigger></FormControl>
-                                                        <SelectContent>
-                                                            <SelectItem value="ID">ID</SelectItem>
-                                                            <SelectItem value="PASSPORT">Passport</SelectItem>
-                                                            <SelectItem value="DRIVERS">Driver's License</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="idNumber"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                    <FormLabel>ID Number</FormLabel>
-                                                    <FormControl><Input placeholder="Enter ID number" {...field} /></FormControl>
-                                                    <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                        </div>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <FormField
-                                                control={form.control}
-                                                name="tin"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                    <FormLabel>TIN</FormLabel>
-                                                    <FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl>
-                                                    <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="sdNumber"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                    <FormLabel>SD Number</FormLabel>
-                                                    <FormControl><Input placeholder="Initial SD#" {...field} /></FormControl>
-                                                    <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                        </div>
-                                    </>
-                                  ) : (
-                                    existingCustomer && !existingCustomer.phoneNumber && (
-                                      <FormField
-                                          control={form.control}
-                                          name="phoneNumber"
-                                          render={({ field }) => (
-                                              <FormItem>
-                                                  <FormLabel>Add Contact Number</FormLabel>
-                                                  <FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl>
-                                                  <FormMessage />
-                                              </FormItem>
-                                          )}
-                                      />
-                                    )
-                                  )}
-                                  
-                                    <div>
-                                        <FormLabel>ID Images</FormLabel>
-                                        <div className="grid grid-cols-2 gap-4 mt-2">
-                                            <div className="space-y-2">
-                                                <p className="text-xs font-medium text-muted-foreground">Front</p>
-                                                <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
-                                                    {capturedIdImageFront ? (
-                                                        <Image src={capturedIdImageFront} alt="ID front preview" fill className="rounded-md object-cover" />
-                                                    ) : (
-                                                        <span className="text-sm text-muted-foreground">No Image</span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="space-y-2">
-                                                <p className="text-xs font-medium text-muted-foreground">Back</p>
-                                                <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
-                                                    {capturedIdImageBack ? (
-                                                        <Image src={capturedIdImageBack} alt="ID back preview" fill className="rounded-md object-cover" />
-                                                    ) : (
-                                                        <span className="text-sm text-muted-foreground">No Image</span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <IdCaptureDialog
-                                            onCaptureComplete={handleIdCaptureComplete}
-                                            isUploading={isUploadingId}
-                                        >
-                                            <Button type="button" variant="outline" className="w-full mt-2" disabled={isUploadingId}>
-                                                {isUploadingId ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                                                Capture / Update ID Images
-                                            </Button>
-                                        </IdCaptureDialog>
-                                    </div>
-                              </div>
-                          </AccordionContent>
-                      </AccordionItem>
-                  </Accordion>
-              )}
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-                   <FormField
-                    control={form.control}
-                    name="amountDwt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Amount DWT</FormLabel>
-                         <div className="flex gap-2">
-                            <FormControl>
-                              <Input type="number" placeholder="0.00" {...field} />
-                            </FormControl>
-                            <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('amountDwt', val)} />
-                         </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                   <FormField
-                    control={form.control}
-                    name="priceDwt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Price DWT</FormLabel>
-                         <div className="flex gap-2">
-                            <FormControl>
-                              <Input type="number" placeholder="0.00" {...field} />
-                            </FormControl>
-                            <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('priceDwt', val)} />
-                         </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="purity"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Purity (%)</FormLabel>
-                        <FormControl>
-                            <Input type="number" placeholder="0.0" {...field} readOnly className="bg-muted"/>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                   <FormField
-                    control={form.control}
-                    name="usRate"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>US Rate</FormLabel>
-                        <div className="flex gap-2">
-                            <FormControl>
-                                <Input type="number" placeholder="0.00" {...field} />
-                            </FormControl>
-                            <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('usRate', val)} />
-                         </div>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                   <FormField
-                    control={form.control}
-                    name="total"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Total</FormLabel>
-                        <div className="flex gap-2">
-                            <FormControl>
-                              <Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
-                            </FormControl>
-                             <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('total', val)} />
-                         </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-              </div>
-
-              <Accordion type="single" collapsible className="w-full">
-                <AccordionItem value="item-2">
-                    <AccordionTrigger>
-                        <p className="text-sm font-medium text-foreground">Additional Weights (Optional)</p>
-                    </AccordionTrigger>
-                    <AccordionContent>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-                            <FormField
-                                control={form.control}
-                                name="wetWeight"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Wet Weight</FormLabel>
-                                        <FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="dryWeight"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Dry Weight</FormLabel>
-                                        <FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="beforeSmelt"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Before Smelt</FormLabel>
-                                        <FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
-                    </AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="item-3">
-                    <AccordionTrigger>Tax Calculation</AccordionTrigger>
-                    <AccordionContent>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4">
-                            <FormField
-                                control={form.control}
-                                name="er"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>ER$</FormLabel>
-                                    <div className="flex gap-2">
-                                        <FormControl>
-                                            <Input type="number" placeholder="0.00" {...field} />
-                                        </FormControl>
-                                        <CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} />
-                                    </div>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                                />
-                                <FormField
-                                control={form.control}
-                                name="g"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>G$</FormLabel>
-                                    <FormControl>
-                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                                    </FormControl>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                                />
-                                <FormField
-                                control={form.control}
-                                name="r"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>R$</FormLabel>
-                                    <FormControl>
-                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                                    </FormControl>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                                />
-                                <FormField
-                                control={form.control}
-                                name="t"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>T$</FormLabel>
-                                    <FormControl>
-                                        <Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/>
-                                    </FormControl>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                                />
-                        </div>
-                    </AccordionContent>
-                </AccordionItem>
-              </Accordion>
-              
-              <div className="space-y-2">
-                  <FormLabel>Attach Receipt</FormLabel>
-                  <div className="flex items-center gap-4">
-                      <Input
-                          type="file"
-                          ref={receiptFileInputRef}
-                          onChange={handleReceiptFileSelect}
-                          className="hidden"
-                          accept="image/png, image/jpeg"
-                      />
-                      <Button type="button" variant="outline" onClick={() => receiptFileInputRef.current?.click()} disabled={isUploadingReceipt}>
-                          {isUploadingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
-                          {capturedReceiptImage ? 'Change Receipt' : 'Attach Receipt'}
-                      </Button>
-                  
-  
-                  {capturedReceiptImage && (
-                      <div className="flex items-center gap-2">
-                      <Image src={capturedReceiptImage} alt="Receipt preview" width={80} height={45} className="rounded-md object-cover" />
-                      <span className="text-sm text-muted-foreground">Receipt attached.</span>
-                      </div>
-                  )}
-                  </div>
-              </div>
-  
-              <div className="flex justify-end">
-                  <Button type="submit" disabled={isButtonDisabled}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Add Transaction
-                  </Button>
-              </div>
-            </form>
-          </Form>
+          {isSimplifyMode ? (
+            <SimplifiedTransactionForm companyProfile={companyProfile} customers={customers || []} areCustomersLoading={areCustomersLoading} />
+          ) : (
+            <AdvancedTransactionForm companyProfile={companyProfile} customers={customers || []} areCustomersLoading={areCustomersLoading} />
+          )}
         </CardContent>
       </Card>
   
-      <Accordion type="single" collapsible className="w-full">
-          <AccordionItem value="item-1">
-              <AccordionTrigger className="text-lg font-medium">View All Transactions</AccordionTrigger>
-              <AccordionContent className="pt-4">
-                  <Card>
-                      <CardHeader>
-                        <CardTitle>All Transactions</CardTitle>
-                        <CardDescription>A complete list of all transactions recorded in the system.</CardDescription>
-                         <div className="pt-4">
-                            <Input
-                                placeholder="Filter by customer, date, district, etc..."
-                                value={transactionSearchTerm}
-                                onChange={(e) => setTransactionSearchTerm(e.target.value)}
-                                className="max-w-sm"
-                            />
-                        </div>
-                      </CardHeader>
-                      <CardContent>
-                          {areTransactionsLoading ? (
-                              <div className="flex items-center justify-center p-8">
-                                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                              </div>
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+           <Button variant="outline" className="w-full">
+            <ChevronsUpDown className="mr-2 h-4 w-4"/>
+            View All Transactions
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="mt-4">
+              <Card>
+                  <CardHeader>
+                    <CardTitle>All Transactions</CardTitle>
+                    <CardDescription>A complete list of all transactions recorded in the system.</CardDescription>
+                     <div className="pt-4">
+                        <Input
+                            placeholder="Filter by customer, date, district, etc..."
+                            value={transactionSearchTerm}
+                            onChange={(e) => setTransactionSearchTerm(e.target.value)}
+                            className="max-w-sm"
+                        />
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                      {areTransactionsLoading ? (
+                          <div className="flex items-center justify-center p-8">
+                              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                          </div>
+                      ) : (
+                        <>
+                          {filteredTransactions.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                              {filteredTransactions.map(transaction => (
+                                <Card key={transaction.id} className="flex flex-col">
+                                  <CardHeader>
+                                    <div className="flex items-start justify-between">
+                                        <div>
+                                            <CardTitle className="text-lg">
+                                                <Link href={`/customers/${transaction.customerId}`} className="hover:underline">
+                                                    {toTitleCase(transaction.customerName)}
+                                                </Link>
+                                            </CardTitle>
+                                            <CardDescription>{formatDate(transaction.date)}</CardDescription>
+                                        </div>
+                                        <TransactionActions transaction={transaction} customers={customers} companyProfile={companyProfile} />
+                                    </div>
+                                  </CardHeader>
+                                  <CardContent className="space-y-3 flex-grow">
+                                    <Separator />
+                                     <div className="flex justify-between text-sm">
+                                        <span className="text-muted-foreground">Total</span>
+                                        <span className="font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(transaction.total)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-muted-foreground">District</span>
+                                        <span className="font-medium">{transaction.district}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-muted-foreground">SD Number</span>
+                                        <span className="font-medium">{transaction.sdNumber}</span>
+                                    </div>
+                                  </CardContent>
+                                  <CardFooter>
+                                     <Button variant="outline" size="sm" className="w-full" asChild>
+                                        <Link href={`/transactions/${transaction.id}/print`} target="_blank">
+                                            <Printer className="mr-2 h-4 w-4" />
+                                            Print Receipt
+                                        </Link>
+                                     </Button>
+                                  </CardFooter>
+                                </Card>
+                              ))}
+                            </div>
                           ) : (
-                            <>
-                              {filteredTransactions.length > 0 ? (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                  {filteredTransactions.map(transaction => (
-                                    <Card key={transaction.id} className="flex flex-col">
-                                      <CardHeader>
-                                        <div className="flex items-start justify-between">
-                                            <div>
-                                                <CardTitle className="text-lg">
-                                                    <Link href={`/customers/${transaction.customerId}`} className="hover:underline">
-                                                        {toTitleCase(transaction.customerName)}
-                                                    </Link>
-                                                </CardTitle>
-                                                <CardDescription>{formatDate(transaction.date)}</CardDescription>
-                                            </div>
-                                            <TransactionActions transaction={transaction} customers={customers} companyProfile={companyProfile} />
-                                        </div>
-                                      </CardHeader>
-                                      <CardContent className="space-y-3 flex-grow">
-                                        <Separator />
-                                         <div className="flex justify-between text-sm">
-                                            <span className="text-muted-foreground">Total</span>
-                                            <span className="font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(transaction.total)}</span>
-                                        </div>
-                                        <div className="flex justify-between text-sm">
-                                            <span className="text-muted-foreground">District</span>
-                                            <span className="font-medium">{transaction.district}</span>
-                                        </div>
-                                        <div className="flex justify-between text-sm">
-                                            <span className="text-muted-foreground">SD Number</span>
-                                            <span className="font-medium">{transaction.sdNumber}</span>
-                                        </div>
-                                      </CardContent>
-                                      <CardFooter>
-                                         <Button variant="outline" size="sm" className="w-full" asChild>
-                                            <Link href={`/transactions/${transaction.id}/print`} target="_blank">
-                                                <Printer className="mr-2 h-4 w-4" />
-                                                Print Receipt
-                                            </Link>
-                                         </Button>
-                                      </CardFooter>
-                                    </Card>
-                                  ))}
-                                </div>
-                              ) : (
-                                <div className="text-center py-16 border-2 border-dashed rounded-lg">
-                                    <h3 className="text-xl font-semibold">No Transactions Found</h3>
-                                    <p className="text-muted-foreground mt-2">Try adjusting your search or add a new transaction.</p>
-                                </div>
-                              )}
-                            </>
+                            <div className="text-center py-16 border-2 border-dashed rounded-lg">
+                                <h3 className="text-xl font-semibold">No Transactions Found</h3>
+                                <p className="text-muted-foreground mt-2">Try adjusting your search or add a new transaction.</p>
+                            </div>
                           )}
-                      </CardContent>
-                  </Card>
-              </AccordionContent>
-          </AccordionItem>
-      </Accordion>
+                        </>
+                      )}
+                  </CardContent>
+              </Card>
+          </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }
