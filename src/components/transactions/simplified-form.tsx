@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -60,7 +59,7 @@ interface SimplifiedTransactionFormProps {
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\w\S*/g,
+    /\\w\\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -225,15 +224,12 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
 
     const nextStep = async () => {
-        // When on the customer step, first run the search/set logic based on the current input value
         if (currentStep.id === 'customer') {
             handleCustomerSearch(form.getValues('customerName'));
         }
 
-        // Now, trigger validation for the current step's field.
         const isValid = await form.trigger(currentStep.field);
 
-        // If valid, proceed.
         if (isValid && currentStepIndex < steps.length - 1) {
             setCurrentStepIndex(prev => prev + 1);
         }
@@ -442,7 +438,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-[300px] w-full space-y-8 text-center">
+        <div key={currentStep.id} className="flex flex-col items-center justify-center min-h-[300px] w-full space-y-8 text-center">
             <FormLabel className="text-3xl font-semibold">{currentStep.name}</FormLabel>
             <FormControl>
                 {inputComponent}
