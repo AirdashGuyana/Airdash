@@ -72,7 +72,6 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
   const [newSdNumber, setNewSdNumber] = useState('');
   const [isAddingSd, setIsAddingSd] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [customerNameInput, setCustomerNameInput] = useState('');
 
   const { user } = useUser();
   const firestore = useFirestore();
@@ -225,19 +224,20 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         }
     }
 
-  const nextStep = async () => {
-    // For the customer step, we just need to know if there's a name to proceed.
-    // The blur event will handle the logic of setting new/existing customer.
-    const fieldToValidate = currentStep.id === 'customer' ? 'customerName' : currentStep.field;
-    const isValid = await form.trigger(fieldToValidate);
+    const nextStep = async () => {
+        // When on the customer step, first run the search/set logic based on the current input value
+        if (currentStep.id === 'customer') {
+            handleCustomerSearch(form.getValues('customerName'));
+        }
 
-    if (isValid && currentStepIndex < steps.length - 1) {
-      if (currentStep.id === 'customer') {
-          handleCustomerSearch(customerNameInput);
-      }
-      setCurrentStepIndex(prev => prev + 1);
-    }
-  };
+        // Now, trigger validation for the current step's field.
+        const isValid = await form.trigger(currentStep.field);
+
+        // If valid, proceed.
+        if (isValid && currentStepIndex < steps.length - 1) {
+            setCurrentStepIndex(prev => prev + 1);
+        }
+    };
 
   const prevStep = () => {
     if (currentStepIndex > 0) {
@@ -313,7 +313,6 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         )
       });
       form.reset();
-      setCustomerNameInput('');
       setExistingCustomer(null);
       setIsNewCustomer(false);
       setCurrentStepIndex(0);
@@ -365,11 +364,10 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                 render={({ field }) => (
                     <Input
                       {...field}
-                      value={customerNameInput}
-                      onChange={(e) => setCustomerNameInput(e.target.value)}
                       placeholder="Start typing..."
                       list="customer-suggestions"
                       className="text-2xl h-16 max-w-lg text-center"
+                      autoComplete="off"
                     />
                 )}
             />
@@ -480,5 +478,3 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     </div>
   );
 }
-
-    
