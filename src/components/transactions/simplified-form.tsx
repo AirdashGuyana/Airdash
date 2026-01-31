@@ -64,6 +64,7 @@ const financialsSchema = z.object({
   beforeSmelt: z.coerce.number().optional(),
 });
 
+
 const fullSchema = customerSchema.merge(detailsSchema).merge(financialsSchema);
 
 interface SimplifiedTransactionFormProps {
@@ -103,8 +104,15 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       amountDwt: 0,
       priceDwt: 0,
       total: 0,
+      purity: 0,
       usRate: 0,
       er: 210,
+      g: 0,
+      r: 0,
+      t: 0,
+      wetWeight: 0,
+      dryWeight: 0,
+      beforeSmelt: 0,
     },
   });
 
@@ -114,14 +122,52 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     const subscription = form.watch((values, { name, type }) => {
       if (type !== 'change' || !name) return;
       
+      let newTotal: number | null = null;
+
+      // Update total if amount or price changes
       if (name === 'amountDwt' || name === 'priceDwt') {
         const amountDwt = parseFloat(String(values.amountDwt) || '0');
         const priceDwt = parseFloat(String(values.priceDwt) || '0');
         if (amountDwt > 0 && priceDwt > 0) {
-          const newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
+          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
           if (newTotal !== values.total) {
-            form.setValue('total', newTotal);
+            form.setValue('total', newTotal, { shouldValidate: true });
           }
+        }
+      }
+
+      // Determine the total to use for tax calculation
+      const totalForTaxes = newTotal !== null ? newTotal : parseFloat(String(values.total) || '0');
+
+      // Update taxes if total has changed (or was just changed)
+      if (name === 'amountDwt' || name === 'priceDwt' || name === 'total') {
+        if (totalForTaxes > 0) {
+            const g = totalForTaxes * 1.075;
+            const r = g * 0.05;
+            const t = g * 0.025;
+
+            // Use getValues to avoid stale closures and be safer
+            if (Math.abs(g - (form.getValues('g') || 0)) > 0.01) form.setValue('g', parseFloat(g.toFixed(2)));
+            if (Math.abs(r - (form.getValues('r') || 0)) > 0.01) form.setValue('r', parseFloat(r.toFixed(2)));
+            if (Math.abs(t - (form.getValues('t') || 0)) > 0.01) form.setValue('t', parseFloat(t.toFixed(2)));
+        } else {
+            if (form.getValues('g') !== 0) form.setValue('g', 0);
+            if (form.getValues('r') !== 0) form.setValue('r', 0);
+            if (form.getValues('t') !== 0) form.setValue('t', 0);
+        }
+      }
+      
+      // Purity Calculation (independent)
+      if (name === 'wetWeight' || name === 'dryWeight') {
+        const wetWeight = parseFloat(String(values.wetWeight) || '0');
+        const dryWeight = parseFloat(String(values.dryWeight) || '0');
+
+        if (wetWeight > 0 && dryWeight > 0) {
+            const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
+            const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
+            form.setValue('purity', finalPurity, { shouldValidate: true });
+        } else {
+            form.setValue('purity', 0, { shouldValidate: true });
         }
       }
     });
@@ -209,7 +255,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
 
   const prevStep = () => {
     if (currentStep > 0) {
-      setCurrentStep(prev => prev - 1);
+      setCurrentStep(prev => prev + 1);
     }
   };
   
@@ -353,10 +399,30 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                   <p className="text-sm text-muted-foreground">Calculated Total</p>
                   <p className="text-2xl font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.total || 0)}</p>
                 </div>
-                 <Accordion type="single" collapsible><AccordionItem value="optional"><AccordionTrigger>Optional Details</AccordionTrigger><AccordionContent className="pt-4 space-y-4">
-                      <FormField control={form.control} name="usRate" render={({ field }) => (<FormItem><FormLabel>US Rate</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('usRate', v)} /></div></FormControl><FormMessage /></FormItem>)} />
-                      <FormField control={form.control} name="er" render={({ field }) => (<FormItem><FormLabel>ER$</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('er', v)} /></div></FormControl><FormMessage /></FormItem>)} />
-                 </AccordionContent></AccordionItem></Accordion>
+                 <Accordion type="single" collapsible className="w-full">
+                    <AccordionItem value="optional-details">
+                        <AccordionTrigger>Optional Details & Calculations</AccordionTrigger>
+                        <AccordionContent className="pt-4 space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField control={form.control} name="usRate" render={({ field }) => (<FormItem><FormLabel>US Rate</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('usRate', v)} /></div></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="er" render={({ field }) => (<FormItem><FormLabel>ER$</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('er', v)} /></div></FormControl><FormMessage /></FormItem>)} />
+                            </div>
+                            <Separator />
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <FormField control={form.control} name="wetWeight" render={({ field }) => (<FormItem><FormLabel>Wet Weight</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="dryWeight" render={({ field }) => (<FormItem><FormLabel>Dry Weight</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="beforeSmelt" render={({ field }) => (<FormItem><FormLabel>Before Smelt</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            </div>
+                            <Separator />
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <FormField control={form.control} name="purity" render={({ field }) => (<FormItem><FormLabel>Purity (%)</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="g" render={({ field }) => (<FormItem><FormLabel>G$</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="r" render={({ field }) => (<FormItem><FormLabel>R$</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="t" render={({ field }) => (<FormItem><FormLabel>T$</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
               </CardContent>
             </Card>
           )}
@@ -375,6 +441,10 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                   <div className="flex justify-between"><span className="text-muted-foreground">Price DWT:</span><span className="font-medium">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.priceDwt || 0)}</span></div>
                   <Separator />
                   <div className="flex justify-between text-lg"><span className="text-muted-foreground">Total:</span><span className="font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.total || 0)}</span></div>
+                   { (formData.usRate || formData.er || formData.purity) && <Separator /> }
+                   { formData.usRate && <div className="flex justify-between"><span className="text-muted-foreground">US Rate:</span><span className="font-medium">{formData.usRate}</span></div> }
+                   { formData.er && <div className="flex justify-between"><span className="text-muted-foreground">ER$:</span><span className="font-medium">{formData.er}</span></div> }
+                   { formData.purity && <div className="flex justify-between"><span className="text-muted-foreground">Purity:</span><span className="font-medium">{formData.purity}%</span></div> }
                 </div>
               </CardContent>
             </Card>
