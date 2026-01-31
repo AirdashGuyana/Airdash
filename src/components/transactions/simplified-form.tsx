@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,17 +22,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { PlusCircle } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Separator } from '../ui/separator';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import Link from 'next/link';
 import { Textarea } from '../ui/textarea';
-
-
-const STEPS = [
-  { id: 'customer', name: 'Customer', icon: User },
-  { id: 'details', name: 'Details', icon: FileText },
-  { id: 'financials', name: 'Financials', icon: Wallet },
-  { id: 'review', name: 'Review', icon: Check },
-];
 
 const customerSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required.'),
@@ -53,19 +44,20 @@ const financialsSchema = z.object({
   amountDwt: z.coerce.number().positive('Amount must be positive.'),
   priceDwt: z.coerce.number().positive('Price must be positive.'),
   total: z.coerce.number(),
-  purity: z.coerce.number().optional(),
-  usRate: z.coerce.number().optional(),
-  er: z.coerce.number().optional(),
   g: z.coerce.number().optional(),
   r: z.coerce.number().optional(),
   t: z.coerce.number().optional(),
-  wetWeight: z.coerce.number().optional(),
-  dryWeight: z.coerce.number().optional(),
-  beforeSmelt: z.coerce.number().optional(),
 });
 
-
 const fullSchema = customerSchema.merge(detailsSchema).merge(financialsSchema);
+
+type FieldName = keyof z.infer<typeof fullSchema>;
+
+interface Step {
+    id: string;
+    name: string;
+    field: FieldName;
+}
 
 interface SimplifiedTransactionFormProps {
   customers: Customer[];
@@ -82,7 +74,7 @@ const toTitleCase = (str: string) => {
 };
 
 export function SimplifiedTransactionForm({ customers, areCustomersLoading, companyProfile }: SimplifiedTransactionFormProps) {
-  const [currentStep, setCurrentStep] = useState(0);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
   const [customerNameInput, setCustomerNameInput] = useState('');
@@ -104,72 +96,72 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       amountDwt: 0,
       priceDwt: 0,
       total: 0,
-      purity: 0,
-      usRate: 0,
-      er: 210,
       g: 0,
       r: 0,
       t: 0,
-      wetWeight: 0,
-      dryWeight: 0,
-      beforeSmelt: 0,
     },
   });
-
-  const formData = useWatch({ control: form.control });
   
+  const formData = useWatch({ control: form.control });
+
+  // Define the master list of all possible steps
+  const allSteps: Step[] = [
+    { id: 'customer', name: "Customer's Name?", field: 'customerName' },
+    { id: 'address', name: "Customer's Address?", field: 'address' },
+    { id: 'idNumber', name: "Customer's ID Number?", field: 'idNumber' },
+    { id: 'tin', name: "Customer's TIN?", field: 'tin' },
+    { id: 'date', name: 'Transaction Date?', field: 'date' },
+    { id: 'district', name: 'District?', field: 'district' },
+    { id: 'sdNumber', name: 'SD Number?', field: 'sdNumber' },
+    { id: 'amountDwt', name: 'Amount (DWT)?', field: 'amountDwt' },
+    { id: 'priceDwt', name: 'Price per DWT?', field: 'priceDwt' },
+    { id: 'review', name: 'Review', field: 'customerName' }, // dummy field
+  ];
+
+  // Dynamically generate the steps for the current flow
+  const steps = useMemo(() => {
+    const baseFlow: Step[] = [
+      allSteps.find(s => s.id === 'customer')!,
+      allSteps.find(s => s.id === 'date')!,
+      allSteps.find(s => s.id === 'district')!,
+      allSteps.find(s => s.id === 'sdNumber')!,
+      allSteps.find(s => s.id === 'amountDwt')!,
+      allSteps.find(s => s.id === 'priceDwt')!,
+      allSteps.find(s => s.id === 'review')!,
+    ];
+
+    if (isNewCustomer) {
+      // Insert new customer steps after the 'customer' step
+      const customerStepIndex = baseFlow.findIndex(s => s.id === 'customer');
+      const newCustomerSteps = [
+        allSteps.find(s => s.id === 'address')!,
+        allSteps.find(s => s.id === 'idNumber')!,
+        allSteps.find(s => s.id === 'tin')!,
+      ];
+      baseFlow.splice(customerStepIndex + 1, 0, ...newCustomerSteps);
+    }
+    return baseFlow;
+  }, [isNewCustomer]);
+  
+  const currentStep = steps[currentStepIndex];
+
   useEffect(() => {
-    const subscription = form.watch((values, { name, type }) => {
-      if (type !== 'change' || !name) return;
-      
-      let newTotal: number | null = null;
-
-      // Update total if amount or price changes
-      if (name === 'amountDwt' || name === 'priceDwt') {
-        const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const priceDwt = parseFloat(String(values.priceDwt) || '0');
-        if (amountDwt > 0 && priceDwt > 0) {
-          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
-          if (newTotal !== values.total) {
-            form.setValue('total', newTotal, { shouldValidate: true });
-          }
+    const subscription = form.watch((values, { name }) => {
+        if (name === 'amountDwt' || name === 'priceDwt') {
+            const amountDwt = parseFloat(String(values.amountDwt) || '0');
+            const priceDwt = parseFloat(String(values.priceDwt) || '0');
+            const newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
+            if (newTotal !== values.total) {
+                form.setValue('total', newTotal);
+                
+                const g = newTotal * 1.075;
+                const r = g * 0.05;
+                const t = g * 0.025;
+                form.setValue('g', parseFloat(g.toFixed(2)));
+                form.setValue('r', parseFloat(r.toFixed(2)));
+                form.setValue('t', parseFloat(t.toFixed(2)));
+            }
         }
-      }
-
-      // Determine the total to use for tax calculation
-      const totalForTaxes = newTotal !== null ? newTotal : parseFloat(String(values.total) || '0');
-
-      // Update taxes if total has changed (or was just changed)
-      if (name === 'amountDwt' || name === 'priceDwt' || name === 'total') {
-        if (totalForTaxes > 0) {
-            const g = totalForTaxes * 1.075;
-            const r = g * 0.05;
-            const t = g * 0.025;
-
-            // Use getValues to avoid stale closures and be safer
-            if (Math.abs(g - (form.getValues('g') || 0)) > 0.01) form.setValue('g', parseFloat(g.toFixed(2)));
-            if (Math.abs(r - (form.getValues('r') || 0)) > 0.01) form.setValue('r', parseFloat(r.toFixed(2)));
-            if (Math.abs(t - (form.getValues('t') || 0)) > 0.01) form.setValue('t', parseFloat(t.toFixed(2)));
-        } else {
-            if (form.getValues('g') !== 0) form.setValue('g', 0);
-            if (form.getValues('r') !== 0) form.setValue('r', 0);
-            if (form.getValues('t') !== 0) form.setValue('t', 0);
-        }
-      }
-      
-      // Purity Calculation (independent)
-      if (name === 'wetWeight' || name === 'dryWeight') {
-        const wetWeight = parseFloat(String(values.wetWeight) || '0');
-        const dryWeight = parseFloat(String(values.dryWeight) || '0');
-
-        if (wetWeight > 0 && dryWeight > 0) {
-            const purity = (wetWeight / dryWeight) * 2307.454 - 2088.136;
-            const finalPurity = Math.max(0, parseFloat(purity.toFixed(2)));
-            form.setValue('purity', finalPurity, { shouldValidate: true });
-        } else {
-            form.setValue('purity', 0, { shouldValidate: true });
-        }
-      }
     });
     return () => subscription.unsubscribe();
   }, [form]);
@@ -233,29 +225,18 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
 
   const nextStep = async () => {
-    let fieldsToValidate: (keyof z.infer<typeof fullSchema>)[];
-    switch (currentStep) {
-      case 0:
-        fieldsToValidate = ['customerName'];
-        break;
-      case 1:
-        fieldsToValidate = ['date', 'district', 'sdNumber'];
-        break;
-      case 2:
-         fieldsToValidate = ['amountDwt', 'priceDwt'];
-        break;
-      default:
-        fieldsToValidate = [];
-    }
-    const isValid = await form.trigger(fieldsToValidate);
-    if (isValid && currentStep < STEPS.length - 1) {
-      setCurrentStep(prev => prev + 1);
+    const isValid = await form.trigger(currentStep.field);
+    if (isValid && currentStepIndex < steps.length - 1) {
+      if (currentStep.id === 'customer') {
+          handleCustomerSearch(customerNameInput);
+      }
+      setCurrentStepIndex(prev => prev + 1);
     }
   };
 
   const prevStep = () => {
-    if (currentStep > 0) {
-      setCurrentStep(prev => prev + 1);
+    if (currentStepIndex > 0) {
+      setCurrentStepIndex(prev => prev - 1);
     }
   };
   
@@ -325,7 +306,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       setCustomerNameInput('');
       setExistingCustomer(null);
       setIsNewCustomer(false);
-      setCurrentStep(0);
+      setCurrentStepIndex(0);
     } catch (e) {
       toast({ variant: 'destructive', title: 'Error', description: (e as Error).message });
     } finally {
@@ -333,104 +314,15 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
   };
 
-  const progress = ((currentStep + 1) / STEPS.length) * 100;
+  const progress = ((currentStepIndex + 1) / steps.length) * 100;
   const uniqueSdNumbers = existingCustomer?.sdNumbers ? [...new Set(existingCustomer.sdNumbers)] : [];
 
-  return (
-    <div className="space-y-6">
-      <Progress value={progress} className="w-full" />
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          {currentStep === 0 && (
+  const renderCurrentStep = () => {
+    if (currentStep.id === 'review') {
+        return (
             <Card>
-              <CardHeader><CardTitle>Step 1: Customer</CardTitle><CardDescription>Find an existing customer or add a new one.</CardDescription></CardHeader>
-              <CardContent className="space-y-4">
-                <FormItem>
-                  <FormLabel>Customer Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Start typing to search or create..." list="customer-suggestions" value={customerNameInput} onChange={(e) => setCustomerNameInput(e.target.value)} onBlur={(e) => handleCustomerSearch(e.target.value)} />
-                  </FormControl>
-                  <datalist id="customer-suggestions">
-                    {customers?.map(c => <option key={c.id} value={c.name} />)}
-                  </datalist>
-                </FormItem>
-                {isNewCustomer && (
-                  <div className="p-4 border rounded-md space-y-4">
-                    <p className="text-sm font-medium text-destructive">New Customer: Please fill in the details below.</p>
-                     <FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel>Address</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                     <FormField control={form.control} name="idNumber" render={({ field }) => (<FormItem><FormLabel>ID Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                     <FormField control={form.control} name="tin" render={({ field }) => (<FormItem><FormLabel>TIN</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {currentStep === 1 && (
-            <Card>
-              <CardHeader><CardTitle>Step 2: Key Details</CardTitle><CardDescription>Enter the core transaction information.</CardDescription></CardHeader>
-              <CardContent className="space-y-4">
-                <FormField control={form.control} name="date" render={({ field }) => (<FormItem><FormLabel>Date</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="district" render={({ field }) => (<FormItem><FormLabel>District</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                {existingCustomer ? (
-                  <FormField control={form.control} name="sdNumber" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>SD Number</FormLabel>
-                      <div className="flex items-center gap-2">
-                        <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select an SD Number" /></SelectTrigger></FormControl><SelectContent>{uniqueSdNumbers.map(sd => (<SelectItem key={sd} value={sd}>{sd}</SelectItem>))}</SelectContent></Select>
-                        <Popover><PopoverTrigger asChild><Button type="button" variant="outline" size="icon" className="shrink-0"><PlusCircle className="h-4 w-4" /></Button></PopoverTrigger><PopoverContent className="w-auto p-2"><div className="flex gap-2"><Input placeholder="New SD#" value={newSdNumber} onChange={(e) => setNewSdNumber(e.target.value)} /><Button onClick={handleAddNewSdNumber} disabled={isAddingSd || !newSdNumber.trim()}>{isAddingSd ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}</Button></div></PopoverContent></Popover>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                ) : <FormField control={form.control} name="sdNumber" render={({ field }) => (<FormItem><FormLabel>SD Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />}
-              </CardContent>
-            </Card>
-          )}
-
-          {currentStep === 2 && (
-            <Card>
-              <CardHeader><CardTitle>Step 3: Financials</CardTitle><CardDescription>Enter the amounts for the transaction.</CardDescription></CardHeader>
-              <CardContent className="space-y-4">
-                <FormField control={form.control} name="amountDwt" render={({ field }) => (<FormItem><FormLabel>Amount DWT</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('amountDwt', v)} /></div></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="priceDwt" render={({ field }) => (<FormItem><FormLabel>Price DWT</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('priceDwt', v)} /></div></FormControl><FormMessage /></FormItem>)} />
-                <Separator />
-                <div className="text-right">
-                  <p className="text-sm text-muted-foreground">Calculated Total</p>
-                  <p className="text-2xl font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.total || 0)}</p>
-                </div>
-                 <Accordion type="single" collapsible className="w-full">
-                    <AccordionItem value="optional-details">
-                        <AccordionTrigger>Optional Details & Calculations</AccordionTrigger>
-                        <AccordionContent className="pt-4 space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <FormField control={form.control} name="usRate" render={({ field }) => (<FormItem><FormLabel>US Rate</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('usRate', v)} /></div></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="er" render={({ field }) => (<FormItem><FormLabel>ER$</FormLabel><FormControl><div className="flex items-center gap-2"><Input type="number" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(v) => form.setValue('er', v)} /></div></FormControl><FormMessage /></FormItem>)} />
-                            </div>
-                            <Separator />
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <FormField control={form.control} name="wetWeight" render={({ field }) => (<FormItem><FormLabel>Wet Weight</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="dryWeight" render={({ field }) => (<FormItem><FormLabel>Dry Weight</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="beforeSmelt" render={({ field }) => (<FormItem><FormLabel>Before Smelt</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                            </div>
-                            <Separator />
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                <FormField control={form.control} name="purity" render={({ field }) => (<FormItem><FormLabel>Purity (%)</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="g" render={({ field }) => (<FormItem><FormLabel>G$</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="r" render={({ field }) => (<FormItem><FormLabel>R$</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="t" render={({ field }) => (<FormItem><FormLabel>T$</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
-                            </div>
-                        </AccordionContent>
-                    </AccordionItem>
-                </Accordion>
-              </CardContent>
-            </Card>
-          )}
-
-          {currentStep === 3 && (
-            <Card>
-              <CardHeader><CardTitle>Step 4: Review & Submit</CardTitle><CardDescription>Please review the transaction details before submitting.</CardDescription></CardHeader>
-              <CardContent className="space-y-4 text-sm">
+              <CardHeader><CardTitle>Review & Submit</CardTitle><CardDescription>Please review the transaction details before submitting.</CardDescription></CardHeader>
+              <CardContent className="space-y-4 text-lg">
                 <div className="p-4 border rounded-md space-y-3">
                   <div className="flex justify-between"><span className="text-muted-foreground">Customer:</span><span className="font-medium">{formData.customerName}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Date:</span><span className="font-medium">{formData.date}</span></div>
@@ -440,24 +332,124 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                   <div className="flex justify-between"><span className="text-muted-foreground">Amount DWT:</span><span className="font-medium">{formData.amountDwt}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Price DWT:</span><span className="font-medium">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.priceDwt || 0)}</span></div>
                   <Separator />
-                  <div className="flex justify-between text-lg"><span className="text-muted-foreground">Total:</span><span className="font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.total || 0)}</span></div>
-                   { (formData.usRate || formData.er || formData.purity) && <Separator /> }
-                   { formData.usRate && <div className="flex justify-between"><span className="text-muted-foreground">US Rate:</span><span className="font-medium">{formData.usRate}</span></div> }
-                   { formData.er && <div className="flex justify-between"><span className="text-muted-foreground">ER$:</span><span className="font-medium">{formData.er}</span></div> }
-                   { formData.purity && <div className="flex justify-between"><span className="text-muted-foreground">Purity:</span><span className="font-medium">{formData.purity}%</span></div> }
+                  <div className="flex justify-between text-2xl"><span className="text-muted-foreground">Total:</span><span className="font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(formData.total || 0)}</span></div>
                 </div>
               </CardContent>
             </Card>
-          )}
+        )
+    }
 
-          <div className="flex justify-between">
-            {currentStep > 0 ? (
-              <Button type="button" variant="outline" onClick={prevStep}><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>
+    let inputType = "text";
+    if (['amountDwt', 'priceDwt'].includes(currentStep.field)) {
+        inputType = "number";
+    }
+
+    let inputComponent;
+
+    if (currentStep.id === 'customer') {
+        inputComponent = (
+            <Input 
+              placeholder="Start typing to search or create..." 
+              list="customer-suggestions"
+              value={customerNameInput}
+              onChange={(e) => setCustomerNameInput(e.target.value)}
+              className="text-2xl h-16 max-w-lg text-center" 
+            />
+        );
+    } else if (currentStep.id === 'sdNumber' && existingCustomer) {
+        inputComponent = (
+             <div className="flex items-center gap-2 max-w-lg mx-auto">
+                <Select onValueChange={(value) => form.setValue('sdNumber', value, { shouldValidate: true })} defaultValue={form.getValues('sdNumber')}>
+                    <FormControl>
+                        <SelectTrigger className="text-2xl h-16">
+                            <SelectValue placeholder="Select SD Number" />
+                        </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                        {uniqueSdNumbers.map(sd => (<SelectItem key={sd} value={sd}>{sd}</SelectItem>))}
+                    </SelectContent>
+                </Select>
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button type="button" variant="outline" size="icon" className="h-16 w-16 shrink-0"><PlusCircle className="h-8 w-8" /></Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-2">
+                        <div className="flex gap-2">
+                            <Input placeholder="New SD#" value={newSdNumber} onChange={(e) => setNewSdNumber(e.target.value)} />
+                            <Button onClick={handleAddNewSdNumber} disabled={isAddingSd || !newSdNumber.trim()}>{isAddingSd ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}</Button>
+                        </div>
+                    </PopoverContent>
+                </Popover>
+            </div>
+        )
+    } else if (['amountDwt', 'priceDwt'].includes(currentStep.id)) {
+        inputComponent = (
+             <FormField
+                control={form.control}
+                name={currentStep.field as FieldName}
+                render={({ field }) => (
+                    <div className="flex items-center gap-2 max-w-lg mx-auto">
+                        <Input
+                            {...field}
+                            type={inputType}
+                            className="text-2xl h-16 text-center"
+                            onChange={e => field.onChange(e.target.value)}
+                        />
+                        <CalculatorDialog
+                            initialValue={field.value as number}
+                            onConfirm={(v) => form.setValue(currentStep.field as FieldName, v, { shouldValidate: true })}
+                        />
+                    </div>
+                )}
+            />
+        )
+    } else {
+         inputComponent = (
+            <FormField
+                control={form.control}
+                name={currentStep.field as FieldName}
+                render={({ field }) => (
+                    <Input
+                        {...field}
+                        type={inputType}
+                        className="text-2xl h-16 max-w-lg text-center"
+                    />
+                )}
+            />
+        );
+    }
+
+
+    return (
+        <div className="flex flex-col items-center justify-center min-h-[300px] w-full space-y-8 text-center">
+            <FormLabel className="text-3xl font-semibold">{currentStep.name}</FormLabel>
+            <FormControl>
+                {inputComponent}
+            </FormControl>
+             <datalist id="customer-suggestions">
+                {customers?.map(c => <option key={c.id} value={c.name} />)}
+            </datalist>
+            <FormMessage>{form.formState.errors[currentStep.field]?.message}</FormMessage>
+        </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <Progress value={progress} className="w-full" />
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          
+          {renderCurrentStep()}
+
+          <div className="flex justify-between items-center pt-8">
+            {currentStepIndex > 0 ? (
+              <Button type="button" size="lg" variant="outline" onClick={prevStep}><ArrowLeft className="mr-2 h-5 w-5" />Back</Button>
             ) : <div />}
-            {currentStep < STEPS.length - 1 ? (
-              <Button type="button" onClick={nextStep}>Next<ArrowRight className="ml-2 h-4 w-4" /></Button>
+            {currentStepIndex < steps.length - 1 ? (
+              <Button type="button" size="lg" onClick={nextStep}>Next<ArrowRight className="ml-2 h-5 w-5" /></Button>
             ) : (
-              <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Add Transaction'}</Button>
+              <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Add Transaction'}</Button>
             )}
           </div>
         </form>
@@ -465,3 +457,5 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     </div>
   );
 }
+
+    
