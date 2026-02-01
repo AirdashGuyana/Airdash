@@ -26,6 +26,7 @@ import { logActivity } from '@/lib/activity-log';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
@@ -264,30 +265,25 @@ export default function CustomerDetailsPage() {
     }
   };
 
-  const handleRemoveDocument = async (docToRemove: CustomerDocument) => {
+  const handleRemoveDocument = (docToRemove: CustomerDocument) => {
     if (!customerRef) return;
     setIsSubmitting(true);
-    try {
-      await updateDoc(customerRef, {
-        documents: arrayRemove(docToRemove)
-      });
-      
-      logActivity({
-        firestore,
-        user,
-        action: 'update',
-        entityType: 'Customer',
-        entityId: customerId as string,
-        details: `Removed document "${docToRemove.name}" from ${customer?.name}`
-      });
 
-      toast({ title: 'Document Removed', description: `Successfully removed ${docToRemove.name}.` });
-    } catch (error) {
-      console.error("Failed to remove document:", error);
-      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not remove document.' });
-    } finally {
-      setIsSubmitting(false);
-    }
+    updateDocumentNonBlocking(customerRef, {
+        documents: arrayRemove(docToRemove)
+    });
+
+    logActivity({
+      firestore,
+      user,
+      action: 'update',
+      entityType: 'Customer',
+      entityId: customerId as string,
+      details: `Removed document "${docToRemove.name}" from ${customer?.name}`
+    });
+
+    toast({ title: 'Document Removed', description: `Successfully removed ${docToRemove.name}.` });
+    setIsSubmitting(false);
   };
 
   const formatDocumentDate = (createdAt: any) => {

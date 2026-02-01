@@ -46,20 +46,18 @@ function EndChatButton({ channel, onChannelDeleted }: { channel: ChatChannel; on
         if (!firestore || !user) return;
         setIsDeleting(true);
 
-        try {
-            const batch = writeBatch(firestore);
-            
-            const messagesRef = collection(firestore, `chat_channels/${channel.id}/messages`);
-            const messagesSnapshot = await getDocs(messagesRef);
-            messagesSnapshot.forEach(doc => {
-                batch.delete(doc.ref);
-            });
+        const messagesRef = collection(firestore, `chat_channels/${channel.id}/messages`);
+        const messagesSnapshot = await getDocs(messagesRef);
+        
+        const batch = writeBatch(firestore);
+        messagesSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
 
-            const channelRef = doc(firestore, 'chat_channels', channel.id);
-            batch.delete(channelRef);
+        const channelRef = doc(firestore, 'chat_channels', channel.id);
+        batch.delete(channelRef);
 
-            await batch.commit();
-
+        batch.commit().then(() => {
             logActivity({
                 firestore,
                 user,
@@ -71,14 +69,14 @@ function EndChatButton({ channel, onChannelDeleted }: { channel: ChatChannel; on
             
             toast({ title: "Chat Ended", description: `The chat session has been ended.` });
             onChannelDeleted(channel.id);
-
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not end the chat session.' });
-            console.error(error);
-        } finally {
             setIsDeleting(false);
             setIsDeleteDialogOpen(false);
-        }
+        }).catch((error) => {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not end the chat session.' });
+            console.error(error);
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
+        });
     };
 
     return (
