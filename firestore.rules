@@ -141,5 +141,12 @@ service cloud.firestore {
         allow delete: if isSignedIn();
       }
     }
+
+    /**
+     * @description Manages business client data for master management.
+     */
+    match /businesses/{businessId} {
+      allow read, write: if isSignedIn();
+    }
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard, MessageSquare } from 'lucide-react';
+import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard, MessageSquare, Briefcase } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { useFirestore, useMemoFirebase } from '@/firebase';
@@ -11,6 +11,7 @@ import { CompanyProfile } from '@/lib/types';
 import { useUnreadChats } from '@/hooks/use-unread-chats';
 
 const bottomItems = [
+    { href: '/master-management', icon: Briefcase, label: 'Master Management' },
     { href: '/billing', icon: CreditCard, label: 'Billing & Usage' },
     { href: '/settings', icon: Settings, label: 'Settings' },
 ]

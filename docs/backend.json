@@ -689,6 +689,26 @@
         }
       },
       "required": ["id"]
+    },
+    "Business": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Business",
+      "type": "object",
+      "description": "Represents a business client who has purchased the system.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the business." },
+        "name": { "type": "string", "description": "The name of the business." },
+        "contactPerson": { "type": "string", "description": "Primary contact person's name." },
+        "email": { "type": "string", "format": "email", "description": "Contact email address." },
+        "phone": { "type": "string", "description": "Contact phone number." },
+        "address": { "type": "string", "description": "The business's physical address." },
+        "purchaseDate": { "type": "string", "format": "date-time", "description": "The date the system was purchased." },
+        "licenseKey": { "type": "string", "description": "The generated license key for the system." },
+        "systemVersion": { "type": "string", "description": "The version of the system purchased." },
+        "amountPaid": { "type": "number", "description": "The total amount paid for the system." },
+        "receiptNotes": { "type": "string", "description": "Any additional notes for the receipt." }
+      },
+      "required": ["id", "name", "email", "purchaseDate", "amountPaid"]
     }
   },
   "auth": {
@@ -892,6 +912,22 @@
             {
               "name": "settingsId",
               "description": "The singleton identifier for the settings (e.g., 'main')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/businesses/{businessId}",
+        "definition": {
+          "entityName": "Business",
+          "schema": {
+            "$ref": "#/backend/entities/Business"
+          },
+          "description": "Stores information about business clients who have purchased the system.",
+          "params": [
+            {
+              "name": "businessId",
+              "description": "The unique identifier of the business client."
             }
           ]
         }

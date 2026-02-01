@@ -224,3 +224,18 @@ export interface AppearanceSettings {
     accent?: string;
   };
 }
+
+export interface Business {
+  id: string;
+  name: string;
+  contactPerson: string;
+  email: string;
+  phone: string;
+  address: string;
+  purchaseDate: any;
+  licenseKey: string;
+  systemVersion: string;
+  amountPaid: number;
+  receiptNotes?: string;
+  createdAt?: any;
+}
