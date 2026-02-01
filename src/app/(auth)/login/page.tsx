@@ -27,10 +27,10 @@ import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useAuth, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { CompanyProfile } from '@/lib/types';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import Image from 'next/image';
 
 const formSchema = z.object({
@@ -65,7 +65,7 @@ export default function LoginPage() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    if (!auth) {
+    if (!auth || !firestore) {
         toast({ variant: 'destructive', title: 'Error', description: 'System not ready. Please try again.' });
         setIsLoading(false);
         return;
@@ -73,14 +73,34 @@ export default function LoginPage() {
     
     try {
         const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
-        toast({ title: 'Login Successful', description: `Welcome back, ${userCredential.user.displayName || userCredential.user.email}!` });
+        
+        let finalDisplayName = userCredential.user.displayName;
+
+        // If user has no display name, try to set it from the Firestore profile
+        if (!finalDisplayName) {
+          try {
+            const userDocRef = doc(firestore, 'users', userCredential.user.uid);
+            const userDoc = await getDoc(userDocRef);
+            if (userDoc.exists()) {
+              const username = userDoc.data().username;
+              if (username) {
+                await updateProfile(userCredential.user, { displayName: username });
+                finalDisplayName = username;
+              }
+            }
+          } catch (syncError) {
+            console.error("Failed to sync user profile:", syncError);
+            // Don't block login if sync fails, just log it.
+          }
+        }
+
+        toast({ title: 'Login Successful', description: `Welcome back, ${finalDisplayName || userCredential.user.email}!` });
         // The useEffect will handle the redirect to /dashboard
     } catch (error: any) {
         console.error("Login failed:", error);
         
         let description = 'Invalid email or password. Please try again.';
         if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-            // Keep generic message for security
             description = 'Invalid email or password. Please try again.';
         }
         

@@ -31,7 +31,7 @@ export const logActivity = ({ firestore, user, action, entityType, entityId, det
   const logData = {
     id: logId,
     adminId: user.uid,
-    adminName: user.displayName || 'Unknown Admin',
+    adminName: user.displayName || user.email || 'Unknown Admin',
     action,
     entityType,
     entityId,
