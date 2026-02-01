@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -62,6 +61,7 @@ function AddBusinessForm({ onFinished }: { onFinished: () => void }) {
         email: '',
         phone: '',
         address: '',
+        purchaseDate: new Date(),
         systemVersion: '1.0.0',
         amountPaid: 0,
         receiptNotes: '',
