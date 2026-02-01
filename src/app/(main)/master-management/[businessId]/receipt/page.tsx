@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import { Business, CompanyProfile } from '@/lib/types';
+import { Business, LandingPageSettings } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Printer } from 'lucide-react';
@@ -33,10 +33,10 @@ export default function PrintBusinessReceiptPage() {
 
   const { data: business, isLoading: isBusinessLoading } = useDoc<Business>(businessRef);
   
-  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, 'company_profile', 'main') : null, [firestore]);
-  const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+  const landingPageSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'landing_page_settings', 'main') : null, [firestore]);
+  const { data: landingPageSettings, isLoading: isSettingsLoading } = useDoc<LandingPageSettings>(landingPageSettingsRef);
 
-  const isLoading = isBusinessLoading || isProfileLoading;
+  const isLoading = isBusinessLoading || isSettingsLoading;
 
   if (isLoading) {
     return (
@@ -65,6 +65,12 @@ export default function PrintBusinessReceiptPage() {
 
   const purchaseDate = business.purchaseDate?.toDate();
   const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+
+  const devName = landingPageSettings?.developerName || 'Airdash';
+  const devAddress = "Airdash Data Center, 29 Railway line Lusignan, East Coast Demerara";
+  const devEmail = landingPageSettings?.developerEmail || 'developer@airdash.store';
+  const devPhone = landingPageSettings?.developerPhone || '5927013771';
+  const devLogo = landingPageSettings?.developerLogoUrl;
 
   return (
     <div className="bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
@@ -111,13 +117,13 @@ export default function PrintBusinessReceiptPage() {
                 <CardHeader className="p-8 border-b">
                     <div className="flex justify-between items-start">
                         <div className="flex items-center gap-4">
-                            {companyProfile?.logoUrl && (
-                                <Image src={companyProfile.logoUrl} alt="Company Logo" width={80} height={80} className="rounded-full" />
+                            {devLogo && (
+                                <Image src={devLogo} alt="Developer Logo" width={80} height={80} className="rounded-full" />
                             )}
                             <div>
-                                <h1 className="text-3xl font-bold">{companyProfile?.name}</h1>
-                                <p className="text-muted-foreground">{companyProfile?.address}</p>
-                                <p className="text-muted-foreground">{companyProfile?.email} | {companyProfile?.phone}</p>
+                                <h1 className="text-3xl font-bold">{devName}</h1>
+                                <p className="text-muted-foreground">{devAddress}</p>
+                                <p className="text-muted-foreground">{devEmail} | {devPhone}</p>
                             </div>
                         </div>
                         <div className="text-right">
