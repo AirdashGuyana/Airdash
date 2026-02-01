@@ -83,11 +83,11 @@ const allSteps: Step[] = [
     { id: 'sdNumber', name: 'SD Number?', field: 'sdNumber' },
     { id: 'amountDwt', name: 'Amount (DWT)?', field: 'amountDwt' },
     { id: 'priceDwt', name: 'Price per DWT?', field: 'priceDwt' },
-    { id: 'optional_gateway', name: 'Add optional weights or rates?', field: 'customerName' },
+    { id: 'usRate', name: 'US Rate?', field: 'usRate' },
+    { id: 'optional_gateway', name: 'Add optional weights or ER$?', field: 'customerName' },
     { id: 'wetWeight', name: 'Wet Weight?', field: 'wetWeight' },
     { id: 'dryWeight', name: 'Dry Weight?', field: 'dryWeight' },
     { id: 'beforeSmelt', name: 'Weight Before Smelt?', field: 'beforeSmelt' },
-    { id: 'usRate', name: 'US Rate?', field: 'usRate' },
     { id: 'er', name: 'ER$?', field: 'er' },
     { id: 'review', name: 'Review', field: 'customerName' }, 
 ];
@@ -153,6 +153,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       allSteps.find(s => s.id === 'sdNumber')!,
       allSteps.find(s => s.id === 'amountDwt')!,
       allSteps.find(s => s.id === 'priceDwt')!,
+      allSteps.find(s => s.id === 'usRate')!,
       allSteps.find(s => s.id === 'optional_gateway')!
     );
     
@@ -161,7 +162,6 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
             allSteps.find(s => s.id === 'wetWeight')!,
             allSteps.find(s => s.id === 'dryWeight')!,
             allSteps.find(s => s.id === 'beforeSmelt')!,
-            allSteps.find(s => s.id === 'usRate')!,
             allSteps.find(s => s.id === 'er')!
         );
     }
@@ -227,37 +227,39 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
 
   const handleCustomerChange = (name: string) => {
     setCustomerNameInput(name);
-    form.setValue('customerName', name, { shouldValidate: true });
-
-    if (name && customers) {
-      const formattedName = toTitleCase(name);
-      const foundCustomer = customers.find(c => c.name.toLowerCase() === formattedName.toLowerCase());
-      if (foundCustomer) {
-        setIsNewCustomer(false);
-        setExistingCustomer(foundCustomer);
-        form.setValue('address', foundCustomer.address, { shouldValidate: true });
-        form.setValue('idType', foundCustomer.idType, { shouldValidate: true });
-        form.setValue('idNumber', foundCustomer.idNumber, { shouldValidate: true });
-        form.setValue('phoneNumber', foundCustomer.phoneNumber || '', { shouldValidate: true });
-        form.setValue('tin', foundCustomer.tin, { shouldValidate: true });
-        if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
-          form.setValue('sdNumber', foundCustomer.sdNumbers[0], { shouldValidate: true });
-        } else {
-          form.setValue('sdNumber', '', { shouldValidate: true });
-        }
-      } else {
-        setIsNewCustomer(true);
-        setExistingCustomer(null);
-        form.setValue('address', '', { shouldValidate: true });
-        form.setValue('phoneNumber', '', { shouldValidate: true });
-        form.setValue('idType', 'ID', { shouldValidate: true });
-        form.setValue('idNumber', '', { shouldValidate: true });
-        form.setValue('tin', '', { shouldValidate: true });
-        form.setValue('sdNumber', '', { shouldValidate: true });
-      }
-    } else if (!name) {
+    if (!name) {
       setExistingCustomer(null);
       setIsNewCustomer(false);
+      form.setValue('customerName', '', { shouldValidate: true });
+      return;
+    }
+
+    const formattedName = toTitleCase(name);
+    form.setValue('customerName', formattedName, { shouldValidate: true });
+
+    const foundCustomer = customers.find(c => c.name.toLowerCase() === formattedName.toLowerCase());
+    if (foundCustomer) {
+      setIsNewCustomer(false);
+      setExistingCustomer(foundCustomer);
+      form.setValue('address', foundCustomer.address, { shouldValidate: true });
+      form.setValue('idType', foundCustomer.idType, { shouldValidate: true });
+      form.setValue('idNumber', foundCustomer.idNumber, { shouldValidate: true });
+      form.setValue('phoneNumber', foundCustomer.phoneNumber || '', { shouldValidate: true });
+      form.setValue('tin', foundCustomer.tin, { shouldValidate: true });
+      if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
+        form.setValue('sdNumber', foundCustomer.sdNumbers[0], { shouldValidate: true });
+      } else {
+        form.setValue('sdNumber', '', { shouldValidate: true });
+      }
+    } else {
+      setIsNewCustomer(true);
+      setExistingCustomer(null);
+      form.setValue('address', '', { shouldValidate: true });
+      form.setValue('phoneNumber', '', { shouldValidate: true });
+      form.setValue('idType', 'ID', { shouldValidate: true });
+      form.setValue('idNumber', '', { shouldValidate: true });
+      form.setValue('tin', '', { shouldValidate: true });
+      form.setValue('sdNumber', '', { shouldValidate: true });
     }
   };
   
@@ -588,3 +590,5 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     </div>
   );
 }
+
+    
