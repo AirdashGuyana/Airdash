@@ -17,7 +17,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, ArrowLeft, ArrowRight } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, parse, isValid } from 'date-fns';
 import { CalculatorDialog } from '../calculator-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { PlusCircle } from 'lucide-react';
@@ -68,7 +68,7 @@ interface SimplifiedTransactionFormProps {
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str.replace(
-    /\\w\\S*/g,
+    /\w\S*/g,
     (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
 };
@@ -111,7 +111,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     mode: 'onChange',
      defaultValues: {
       customerName: '',
-      date: format(new Date(), 'dd.MM.yyyy'),
+      date: format(new Date(), "d MMMM yyyy, h:mm a"),
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
@@ -447,6 +447,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     if (currentStep.id === 'customer') {
         inputComponent = (
              <Input
+              key={currentStep.id} // Forces re-mount
               value={customerNameInput}
               onChange={(e) => handleCustomerChange(e.target.value)}
               placeholder="Start typing..."
@@ -457,7 +458,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         );
     } else if (currentStep.id === 'sdNumber' && existingCustomer) {
         inputComponent = (
-             <div className="flex items-center gap-2 max-w-lg mx-auto">
+             <div className="flex items-center gap-2 max-w-lg mx-auto" key={currentStep.id}>
                 <FormField
                     control={form.control}
                     name="sdNumber"
@@ -490,6 +491,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     } else if (['amountDwt', 'priceDwt', 'wetWeight', 'dryWeight', 'beforeSmelt', 'usRate', 'er'].includes(currentStep.id)) {
         inputComponent = (
              <FormField
+                key={currentStep.id}
                 control={form.control}
                 name={fieldName}
                 render={({ field }) => (
@@ -511,6 +513,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     } else if (inputType === 'textarea') {
          inputComponent = (
             <FormField
+                key={currentStep.id}
                 control={form.control}
                 name={fieldName}
                 render={({ field }) => (
@@ -524,6 +527,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     } else {
          inputComponent = (
             <FormField
+                key={currentStep.id}
                 control={form.control}
                 name={fieldName}
                 render={({ field }) => (
@@ -576,5 +580,3 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     </div>
   );
 }
-
-    

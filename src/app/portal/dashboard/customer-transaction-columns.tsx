@@ -5,7 +5,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Transaction } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { ArrowUpDown, Printer } from 'lucide-react';
-import { format, parse } from 'date-fns';
+import { format, parse, isValid } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
@@ -27,15 +27,15 @@ export const customerTransactionColumns: ColumnDef<Transaction>[] = [
         const dateStr = row.getValue('date') as string;
         try {
             let date: Date;
-            if (dateStr.includes('.')) {
+             if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
                 date = parse(dateStr, 'dd.MM.yyyy', new Date());
             } else {
                 date = new Date(dateStr);
             }
-            if(isNaN(date.getTime())) {
-                 return <span>{dateStr}</span>;
+            if(!isNaN(date.getTime())) {
+                 return <span>{format(date, 'd MMMM yyyy, h:mm a')}</span>;
             }
-            return <span>{format(date, 'd MMMM yyyy, h:mm a')}</span>;
+            return <span>{dateStr}</span>;
         } catch {
             return <span>{dateStr}</span>;
         }
@@ -92,5 +92,3 @@ export const customerTransactionColumns: ColumnDef<Transaction>[] = [
     },
   },
 ];
-
-    

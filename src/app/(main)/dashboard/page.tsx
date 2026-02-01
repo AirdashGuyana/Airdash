@@ -138,10 +138,18 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
         if (!dateStr) return 'N/A';
         try {
             let date: Date;
-            if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
-            else { date = new Date(dateStr); }
-            return isValid(date) ? format(date, 'd MMMM yyyy, h:mm a') : dateStr;
-        } catch { return dateStr; }
+            if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
+                date = parse(dateStr, 'dd.MM.yyyy', new Date());
+            } else {
+                date = new Date(dateStr);
+            }
+            if (!isValid(date)) {
+                return dateStr;
+            }
+            return format(date, 'd MMMM yyyy, h:mm a');
+        } catch (e) {
+            return dateStr;
+        }
     };
 
     const page_width = doc.internal.pageSize.getWidth();
@@ -370,10 +378,10 @@ export default function DashboardPage() {
     transactions.forEach(transaction => {
       try {
         let transactionDate: Date;
-        if (transaction.date.includes('.')) {
-          transactionDate = parse(transaction.date, 'dd.MM.yyyy', new Date());
+        if (/^\d{2}\.\d{2}\.\d{4}$/.test(transaction.date)) {
+            transactionDate = parse(transaction.date, 'dd.MM.yyyy', new Date());
         } else {
-          transactionDate = new Date(transaction.date);
+            transactionDate = new Date(transaction.date);
         }
 
         if (isNaN(transactionDate.getTime())) return;
@@ -426,18 +434,18 @@ export default function DashboardPage() {
   const isLoading = areCustomersLoading || areTransactionsLoading || areRecentTransactionsLoading;
   
   const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'No date';
     try {
-      if (dateStr.includes('.')) {
-        const parsedDate = parse(dateStr, 'dd.MM.yyyy', new Date());
-        if (!isNaN(parsedDate.getTime())) {
-          return format(parsedDate, 'd MMMM yyyy, h:mm a');
+        let date: Date;
+        if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
+            date = parse(dateStr, 'dd.MM.yyyy', new Date());
+        } else {
+            date = new Date(dateStr);
         }
-      }
-      const parsedDate = new Date(dateStr);
-       if (!isNaN(parsedDate.getTime())) {
-          return format(parsedDate, 'd MMMM yyyy, h:mm a');
-       }
-       return dateStr;
+        if (!isValid(date)) {
+            return dateStr;
+        }
+        return format(date, 'd MMMM yyyy, h:mm a');
     } catch {
       return dateStr;
     }
@@ -599,5 +607,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

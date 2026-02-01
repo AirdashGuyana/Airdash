@@ -103,7 +103,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       customerName: '',
-      date: format(new Date(), 'dd.MM.yyyy'),
+      date: format(new Date(), "d MMMM yyyy, h:mm a"),
       district: '2',
       amountDwt: 0,
       priceDwt: 0,
@@ -321,7 +321,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
   const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
     const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
-    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : '';
     const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
     return `${firstInitial}${lastInitial}-${uniqueId}`;
   };
@@ -510,7 +510,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                   <FormItem>
                     <FormLabel>Date</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. 27.12.2025" {...field} />
+                      <Input placeholder="e.g. 5 July 2024, 3:45 PM" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

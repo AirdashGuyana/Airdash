@@ -119,13 +119,15 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
     },
     cell: ({ row }) => {
         const dateStr = row.getValue('date') as string;
+        if (!dateStr) return null;
         try {
             let date: Date;
-            if (dateStr.includes('.')) {
+            if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
                 date = parse(dateStr, 'dd.MM.yyyy', new Date());
             } else {
                 date = new Date(dateStr);
             }
+
             if(isNaN(date.getTime())) {
                  return <span>{dateStr}</span>;
             }
@@ -232,8 +234,11 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
             if (!dateStr) return 'N/A';
             try {
                 let date: Date;
-                if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
-                else { date = new Date(dateStr); }
+                 if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
+                    date = parse(dateStr, 'dd.MM.yyyy', new Date());
+                } else {
+                    date = new Date(dateStr);
+                }
                 return isValid(date) ? format(date, 'd MMMM yyyy, h:mm a') : dateStr;
             } catch { return dateStr; }
         };
@@ -439,5 +444,3 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
     },
   },
 ]);
-
-    

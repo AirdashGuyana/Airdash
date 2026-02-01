@@ -143,9 +143,15 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
         if (!dateStr) return 'N/A';
         try {
             let date: Date;
-            if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
-            else { date = new Date(dateStr); }
-            return isValid(date) ? format(date, 'd MMMM yyyy, h:mm a') : dateStr;
+            if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
+                date = parse(dateStr, 'dd.MM.yyyy', new Date());
+            } else {
+                date = new Date(dateStr);
+            }
+            if (!isValid(date)) {
+                return dateStr;
+            }
+            return format(date, 'd MMMM yyyy, h:mm a');
         } catch { return dateStr; }
     };
 
@@ -392,16 +398,16 @@ export default function TransactionsPage() {
   const formatDate = (dateStr: string) => {
     if (!dateStr) return 'No date';
     try {
-      let date: Date;
-      if (dateStr.includes('.')) {
-        date = parse(dateStr, 'dd.MM.yyyy', new Date());
-      } else {
-        date = new Date(dateStr);
-      }
-      if (isNaN(date.getTime())) {
-        return dateStr;
-      }
-      return format(date, 'd MMMM yyyy, h:mm a');
+        let date: Date;
+        if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
+            date = parse(dateStr, 'dd.MM.yyyy', new Date());
+        } else {
+            date = new Date(dateStr);
+        }
+        if (!isValid(date)) {
+            return dateStr;
+        }
+        return format(date, 'd MMMM yyyy, h:mm a');
     } catch {
       return dateStr;
     }
@@ -519,5 +525,3 @@ export default function TransactionsPage() {
     </div>
   );
 }
-
-    

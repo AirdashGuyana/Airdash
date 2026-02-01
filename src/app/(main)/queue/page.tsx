@@ -97,7 +97,7 @@ function QueueItem({ transactionId }: { transactionId: string }) {
         if (!dateStr) return 'No date';
         try {
             let date: Date;
-            if (dateStr.includes('.')) {
+            if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
                 date = parse(dateStr, 'dd.MM.yyyy', new Date());
             } else {
                 date = new Date(dateStr);
@@ -197,5 +197,3 @@ export default function QueuePage() {
     </div>
   );
 }
-
-    

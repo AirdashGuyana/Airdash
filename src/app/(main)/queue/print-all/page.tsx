@@ -34,7 +34,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
         if (!dateStr) return 'N/A';
         try {
             let date: Date;
-            if (dateStr.includes('.')) {
+            if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) {
                 date = parse(dateStr, 'dd.MM.yyyy', new Date());
             } else {
                 date = new Date(dateStr);
@@ -42,7 +42,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
             if (!isValid(date)) {
                 return dateStr;
             }
-            return format(date, 'd MMMM yyyy');
+            return format(date, 'd MMMM yyyy, h:mm a');
         } catch (e) {
             return dateStr;
         }
@@ -340,4 +340,3 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
-
