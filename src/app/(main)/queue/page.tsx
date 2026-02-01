@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Transaction, Queue } from '@/lib/types';
@@ -104,7 +105,7 @@ function QueueItem({ transactionId }: { transactionId: string }) {
             if (!isValid(date)) {
                 return dateStr;
             }
-            return format(date, 'd MMMM yyyy');
+            return format(date, 'd MMMM yyyy, h:mm a');
         } catch {
             return dateStr;
         }
@@ -196,3 +197,5 @@ export default function QueuePage() {
     </div>
   );
 }
+
+    

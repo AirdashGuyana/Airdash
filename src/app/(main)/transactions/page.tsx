@@ -1,4 +1,5 @@
 
+
 'use client';
 import {
   Card,
@@ -144,7 +145,7 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
             let date: Date;
             if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
             else { date = new Date(dateStr); }
-            return isValid(date) ? format(date, 'd MMMM yyyy') : dateStr;
+            return isValid(date) ? format(date, 'd MMMM yyyy, h:mm a') : dateStr;
         } catch { return dateStr; }
     };
 
@@ -400,7 +401,7 @@ export default function TransactionsPage() {
       if (isNaN(date.getTime())) {
         return dateStr;
       }
-      return format(date, 'd MMMM yyyy');
+      return format(date, 'd MMMM yyyy, h:mm a');
     } catch {
       return dateStr;
     }
@@ -518,3 +519,5 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
+    

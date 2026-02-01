@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -12,6 +13,7 @@ import { Loader2, ArrowLeft, Printer } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
+import { format } from 'date-fns';
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -174,8 +176,8 @@ export default function PrintCustomerProfilePage() {
                     </div>
                     
                     <div className="text-center text-xs text-muted-foreground pt-12">
-                         <p>Generated on {new Date().toLocaleDateString()}</p>
-                         <p>Customer since {customer.createdAt ? new Date(customer.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</p>
+                         <p>Generated on {format(new Date(), 'd MMM yyyy, h:mm a')}</p>
+                         <p>Customer since {customer.createdAt ? format(new Date(customer.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a') : 'N/A'}</p>
                     </div>
                 </CardContent>
             </Card>
@@ -183,5 +185,7 @@ export default function PrintCustomerProfilePage() {
     </div>
   );
 }
+
+    
 
     

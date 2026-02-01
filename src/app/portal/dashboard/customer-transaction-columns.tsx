@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -34,7 +35,7 @@ export const customerTransactionColumns: ColumnDef<Transaction>[] = [
             if(isNaN(date.getTime())) {
                  return <span>{dateStr}</span>;
             }
-            return <span>{format(date, 'd MMMM yyyy')}</span>;
+            return <span>{format(date, 'd MMMM yyyy, h:mm a')}</span>;
         } catch {
             return <span>{dateStr}</span>;
         }
@@ -91,3 +92,5 @@ export const customerTransactionColumns: ColumnDef<Transaction>[] = [
     },
   },
 ];
+
+    

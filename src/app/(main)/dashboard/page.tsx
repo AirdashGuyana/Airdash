@@ -140,7 +140,7 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
             let date: Date;
             if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
             else { date = new Date(dateStr); }
-            return isValid(date) ? format(date, 'd MMMM yyyy') : dateStr;
+            return isValid(date) ? format(date, 'd MMMM yyyy, h:mm a') : dateStr;
         } catch { return dateStr; }
     };
 
@@ -430,12 +430,12 @@ export default function DashboardPage() {
       if (dateStr.includes('.')) {
         const parsedDate = parse(dateStr, 'dd.MM.yyyy', new Date());
         if (!isNaN(parsedDate.getTime())) {
-          return format(parsedDate, 'd MMMM yyyy');
+          return format(parsedDate, 'd MMMM yyyy, h:mm a');
         }
       }
       const parsedDate = new Date(dateStr);
        if (!isNaN(parsedDate.getTime())) {
-          return format(parsedDate, 'd MMMM yyyy');
+          return format(parsedDate, 'd MMMM yyyy, h:mm a');
        }
        return dateStr;
     } catch {
@@ -599,3 +599,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    

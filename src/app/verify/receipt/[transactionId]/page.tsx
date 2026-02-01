@@ -35,7 +35,7 @@ const formatDate = (dateStr: string) => {
         if (!isValid(date)) {
             return dateStr;
         }
-        return format(date, 'd MMMM yyyy');
+        return format(date, 'd MMMM yyyy, h:mm a');
     } catch (e) {
         return dateStr;
     }
@@ -144,3 +144,5 @@ export default function VerifyReceiptPage() {
     </div>
   );
 }
+
+    

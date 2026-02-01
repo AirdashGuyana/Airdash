@@ -289,16 +289,16 @@ export default function CustomerDetailsPage() {
   const formatDocumentDate = (createdAt: any) => {
     if (!createdAt) return '...';
     if (createdAt instanceof Timestamp) {
-      return format(createdAt.toDate(), 'd MMM yyyy');
+      return format(createdAt.toDate(), 'd MMM yyyy, h:mm a');
     }
     if (createdAt instanceof Date) {
-      return format(createdAt, 'd MMM yyyy');
+      return format(createdAt, 'd MMM yyyy, h:mm a');
     }
     try {
       // Fallback for string or other formats
       const date = new Date(createdAt);
       if (!isNaN(date.getTime())) {
-        return format(date, 'd MMM yyyy');
+        return format(date, 'd MMM yyyy, h:mm a');
       }
     } catch (e) {
       // Ignore
@@ -359,7 +359,7 @@ export default function CustomerDetailsPage() {
                 </Button>
                  <div>
                     <h1 className="text-2xl font-semibold md:text-3xl">{toTitleCase(customer.name)}</h1>
-                    <p className="text-muted-foreground text-sm">Customer since {customer.createdAt ? new Date(customer.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</p>
+                    <p className="text-muted-foreground text-sm">Customer since {customer.createdAt ? format(new Date(customer.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a') : 'N/A'}</p>
                  </div>
             </div>
             <div className="flex w-full md:w-auto items-center gap-2">
@@ -552,5 +552,7 @@ export default function CustomerDetailsPage() {
     </div>
   );
 }
+
+    
 
     

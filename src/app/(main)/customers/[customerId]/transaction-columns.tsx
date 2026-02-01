@@ -129,7 +129,7 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
             if(isNaN(date.getTime())) {
                  return <span>{dateStr}</span>;
             }
-            return <span>{format(date, 'd MMMM yyyy')}</span>;
+            return <span>{format(date, 'd MMMM yyyy, h:mm a')}</span>;
         } catch {
             return <span>{dateStr}</span>;
         }
@@ -234,7 +234,7 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
                 let date: Date;
                 if (dateStr.includes('.')) { date = parse(dateStr, 'dd.MM.yyyy', new Date()); } 
                 else { date = new Date(dateStr); }
-                return isValid(date) ? format(date, 'd MMMM yyyy') : dateStr;
+                return isValid(date) ? format(date, 'd MMMM yyyy, h:mm a') : dateStr;
             } catch { return dateStr; }
         };
 
@@ -439,3 +439,5 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
     },
   },
 ]);
+
+    
