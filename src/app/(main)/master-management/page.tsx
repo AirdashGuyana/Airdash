@@ -26,8 +26,6 @@ const AddBusinessDialog = dynamic(
   }
 );
 
-const SESSION_KEY = 'master-management-unlocked';
-
 export default function MasterManagementPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
@@ -46,18 +44,20 @@ export default function MasterManagementPage() {
   const businessColumns = useMemo(() => getBusinessColumns(), []);
   
   useEffect(() => {
+    // This effect runs once when the component mounts and the profile is loaded.
+    // It determines the initial locked state.
     if (isProfileLoading) return;
 
     if (companyProfile?.masterPin) {
-      const isUnlocked = sessionStorage.getItem(SESSION_KEY) === 'true';
-      setIsLocked(!isUnlocked);
+      setIsLocked(true); // If there's a pin, we always start locked.
     } else {
-      setIsLocked(false);
+      setIsLocked(false); // No pin, so it's never locked.
     }
-  }, [companyProfile, isProfileLoading]);
+  }, [isProfileLoading, companyProfile]);
 
   const handleUnlock = () => {
-    sessionStorage.setItem(SESSION_KEY, 'true');
+    // This only updates the component's state, it doesn't persist.
+    // When the user navigates away, this state is lost.
     setIsLocked(false);
   };
   
