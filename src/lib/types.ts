@@ -239,3 +239,13 @@ export interface Business {
   receiptNotes?: string;
   createdAt?: any;
 }
+
+export interface Invoice {
+  id: string;
+  businessId: string;
+  date: any;
+  description: string;
+  amount: number;
+  status: 'paid' | 'unpaid';
+  paidAt?: any;
+}

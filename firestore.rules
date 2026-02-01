@@ -147,6 +147,10 @@ service cloud.firestore {
      */
     match /businesses/{businessId} {
       allow read, write: if isSignedIn();
+
+      match /invoices/{invoiceId} {
+        allow read, write: if isSignedIn();
+      }
     }
   }
 }

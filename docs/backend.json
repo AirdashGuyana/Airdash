@@ -709,6 +709,21 @@
         "receiptNotes": { "type": "string", "description": "Any additional notes for the receipt." }
       },
       "required": ["id", "name", "email", "purchaseDate", "amountPaid"]
+    },
+    "Invoice": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Invoice",
+      "type": "object",
+      "description": "Represents an invoice for additional services or upgrades for a business client.",
+      "properties": {
+        "id": { "type": "string" },
+        "businessId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "unpaid"] }
+      },
+      "required": ["id", "businessId", "date", "description", "amount", "status"]
     }
   },
   "auth": {
@@ -930,6 +945,18 @@
               "description": "The unique identifier of the business client."
             }
           ]
+        }
+      },
+      {
+        "path": "/businesses/{businessId}/invoices/{invoiceId}",
+        "definition": {
+            "entityName": "Invoice",
+            "schema": { "$ref": "#/backend/entities/Invoice" },
+            "description": "Stores invoices for a specific business client.",
+            "params": [
+                { "name": "businessId", "description": "The unique ID of the business." },
+                { "name": "invoiceId", "description": "The unique ID of the invoice." }
+            ]
         }
       }
     ],

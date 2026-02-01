@@ -4,7 +4,7 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { Business } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ArrowUpDown, MoreHorizontal, Receipt, Trash2 } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Receipt, Trash2, Edit } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   DropdownMenu,
@@ -132,11 +132,14 @@ export const getBusinessColumns = (): ColumnDef<Business>[] => ([
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                 <DropdownMenuItem onClick={() => router.push(`/master-management/${business.id}`)}>
+                  <Edit className="mr-2 h-4 w-4" />
+                  Manage Business & Invoices
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push(`/master-management/${business.id}/receipt`)}>
                   <Receipt className="mr-2 h-4 w-4" />
-                  View Receipt
+                  View Purchase Receipt
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled>Edit</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DeleteBusinessMenuItem business={business} />
             </DropdownMenuContent>
