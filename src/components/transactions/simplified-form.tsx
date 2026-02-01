@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -173,6 +173,14 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
 
   const currentStep = steps[currentStepIndex];
 
+  useEffect(() => {
+    const timer = setInterval(() => {
+      form.setValue('date', format(new Date(), "d MMMM yyyy, h:mm a"));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [form]);
+  
   useEffect(() => {
     const subscription = form.watch((values) => {
         let newTotal: number | null = null;
