@@ -7,16 +7,16 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { Business } from '@/lib/types';
+import { collection, query, doc } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
+import { Business, CompanyProfile } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { Input } from '@/components/ui/input';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { DataTable } from '@/components/data-table';
 import { getBusinessColumns } from './columns';
-
+import { PinLockScreen } from '@/components/master-management/pin-lock-screen';
 
 const AddBusinessDialog = dynamic(
   () => import('@/components/master-management/add-business-dialog').then(mod => mod.AddBusinessDialog),
@@ -26,10 +26,16 @@ const AddBusinessDialog = dynamic(
   }
 );
 
+const SESSION_KEY = 'master-management-unlocked';
+
 export default function MasterManagementPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const [searchTerm, setSearchTerm] = useState('');
+  const [isLocked, setIsLocked] = useState(true);
+
+  const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
+  const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   const businessesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -38,6 +44,22 @@ export default function MasterManagementPage() {
 
   const { data: businesses, isLoading: areBusinessesLoading } = useCollection<Business>(businessesQuery);
   const businessColumns = useMemo(() => getBusinessColumns(), []);
+  
+  useEffect(() => {
+    if (isProfileLoading) return;
+
+    if (companyProfile?.masterPin) {
+      const isUnlocked = sessionStorage.getItem(SESSION_KEY) === 'true';
+      setIsLocked(!isUnlocked);
+    } else {
+      setIsLocked(false);
+    }
+  }, [companyProfile, isProfileLoading]);
+
+  const handleUnlock = () => {
+    sessionStorage.setItem(SESSION_KEY, 'true');
+    setIsLocked(false);
+  };
   
   const filteredBusinesses = useMemo(() => {
     const lowercasedFilter = searchTerm.toLowerCase();
@@ -53,8 +75,19 @@ export default function MasterManagementPage() {
       });
   }, [businesses, searchTerm]);
 
+  const isLoading = isUserLoading || areBusinessesLoading || isProfileLoading;
 
-  const isLoading = isUserLoading || areBusinessesLoading;
+  if (isLoading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-8">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (isLocked && companyProfile?.masterPin) {
+    return <PinLockScreen correctPin={companyProfile.masterPin} onUnlock={handleUnlock} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -82,7 +115,7 @@ export default function MasterManagementPage() {
             </div>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
+          {areBusinessesLoading ? ( // Use specific loading state
             <div className="flex items-center justify-center p-8">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>

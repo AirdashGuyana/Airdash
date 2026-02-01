@@ -35,6 +35,7 @@ const companyProfileSchema = z.object({
     email: z.string().email({ message: "Please enter a valid email." }).optional().or(z.literal('')),
     website: z.string().optional().or(z.literal('')),
     tin: z.string().optional(),
+    masterPin: z.string().optional(),
     enablePrintQueue: z.boolean().default(true).optional(),
     notificationSoundUrl: z.string().url().optional().or(z.literal('')),
 });
@@ -721,7 +722,7 @@ function CompanyProfileForm() {
 
     const form = useForm<z.infer<typeof companyProfileSchema>>({
         resolver: zodResolver(companyProfileSchema),
-        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "", enablePrintQueue: true, notificationSoundUrl: "" },
+        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "", masterPin: "", enablePrintQueue: true, notificationSoundUrl: "" },
     });
 
     useEffect(() => {
@@ -804,6 +805,23 @@ function CompanyProfileForm() {
                             <Button type="button" variant="outline" onClick={() => soundInputRef.current?.click()} disabled={isSubmitting}><Upload className="mr-2" />{soundUrl ? 'Update Sound' : 'Upload Sound'}</Button>
                             <FormDescription>Upload a sound file (.mp3, .wav) for new chat notifications.</FormDescription>
                         </div>
+                        <Separator />
+                        <FormField
+                            control={form.control}
+                            name="masterPin"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Master Management PIN</FormLabel>
+                                    <FormControl>
+                                        <Input type="password" placeholder="Set a PIN to lock the Master Management page" {...field} value={field.value || ''} />
+                                    </FormControl>
+                                    <FormDescription>
+                                        Leave blank to disable the PIN lock.
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
                         <Separator />
                         <FormField
                             control={form.control}

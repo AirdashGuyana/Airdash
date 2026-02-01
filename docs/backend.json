@@ -337,6 +337,10 @@
             "type": "string",
             "description": "The company's Taxpayer Identification Number."
         },
+        "masterPin": {
+            "type": "string",
+            "description": "A PIN to lock the Master Management section."
+        },
         "enablePrintQueue": {
           "type": "boolean",
           "description": "Enable or disable the transaction print queue."

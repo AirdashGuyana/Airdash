@@ -98,6 +98,7 @@ export interface CompanyProfile {
   email?: string;
   website?: string;
   tin?: string;
+  masterPin?: string;
   enablePrintQueue?: boolean;
   notificationSoundUrl?: string;
 }
