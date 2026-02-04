@@ -47,6 +47,7 @@ const transactionFormSchema = z.object({
   priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
   purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
+  netDwt: z.coerce.number().optional(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
   usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
@@ -112,6 +113,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       priceDwt: 0,
       purity: 0,
       total: 0,
+      netDwt: 0,
       er: 210,
       usRate: 0,
       g: 0,
@@ -165,21 +167,25 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
         const priceDwt = parseFloat(String(values.priceDwt) || '0');
 
         if (amountDwt > 0 && priceDwt > 0) {
-            const basePrice = amountDwt * priceDwt;
-            const g = basePrice * 1.075;
+            const g = amountDwt * priceDwt;
             const r = g * 0.05;
             const t = g * 0.025;
-            const finalTotal = g - r - t;
+            const finalTotal = g - (r + t);
             
             form.setValue('g', parseFloat(g.toFixed(2)));
             form.setValue('r', parseFloat(r.toFixed(2)));
             form.setValue('t', parseFloat(t.toFixed(2)));
             form.setValue('total', parseFloat(finalTotal.toFixed(2)));
+            
+            // Calculate Net DWT
+            const netDwt = finalTotal / amountDwt;
+            form.setValue('netDwt', parseFloat(netDwt.toFixed(2)));
         } else {
             form.setValue('g', 0);
             form.setValue('r', 0);
             form.setValue('t', 0);
             form.setValue('total', 0);
+            form.setValue('netDwt', 0);
         }
       }
     });
@@ -679,13 +685,13 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
              <FormField control={form.control} name="amountDwt" render={({ field }) => (<FormItem><FormLabel>Amount DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('amountDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
              <FormField control={form.control} name="priceDwt" render={({ field }) => (<FormItem><FormLabel>Price DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('priceDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
             <FormField control={form.control} name="purity" render={({ field }) => (<FormItem><FormLabel>Purity (%)</FormLabel><FormControl><Input type="number" placeholder="0.0" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
-             <FormField control={form.control} name="usRate" render={({ field }) => (<FormItem><FormLabel>US Rate</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('usRate', val)} /></div></FormControl><FormMessage /></FormItem>)} />
              <FormField control={form.control} name="total" render={({ field }) => (<FormItem><FormLabel>Total</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
+             <FormField control={form.control} name="netDwt" render={({ field }) => (<FormItem><FormLabel>Net DWT</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
         </div>
 
         <Accordion type="single" collapsible className="w-full">
           <AccordionItem value="item-2"><AccordionTrigger><p className="text-sm font-medium text-foreground">Additional Weights (Optional)</p></AccordionTrigger><AccordionContent><div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4"><FormField control={form.control} name="wetWeight" render={({ field }) => (<FormItem><FormLabel>Wet Weight</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="dryWeight" render={({ field }) => (<FormItem><FormLabel>Dry Weight</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="beforeSmelt" render={({ field }) => (<FormItem><FormLabel>Before Smelt</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} /></div></AccordionContent></AccordionItem>
-          <AccordionItem value="item-3"><AccordionTrigger>Tax Calculation</AccordionTrigger><AccordionContent><div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4"><FormField control={form.control} name="er" render={({ field }) => (<FormItem><FormLabel>ER$</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} /></div></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="g" render={({ field }) => (<FormItem><FormLabel>G$</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="r" render={({ field }) => (<FormItem><FormLabel>R$ (5%)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="t" render={({ field }) => (<FormItem><FormLabel>T$ (2.5%)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /></div></AccordionContent></AccordionItem>
+          <AccordionItem value="item-3"><AccordionTrigger>Tax Calculation</AccordionTrigger><AccordionContent><div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4"><FormField control={form.control} name="usRate" render={({ field }) => (<FormItem><FormLabel>US Rate</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('usRate', val)} /></div></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="er" render={({ field }) => (<FormItem><FormLabel>ER$</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} /></div></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="g" render={({ field }) => (<FormItem><FormLabel>G$ (Gross)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="r" render={({ field }) => (<FormItem><FormLabel>R$ (5%)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="t" render={({ field }) => (<FormItem><FormLabel>T$ (2.5%)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /></div></AccordionContent></AccordionItem>
         </Accordion>
         
         <div className="space-y-2"><FormLabel>Attach Receipt</FormLabel><div className="flex items-center gap-4"><Input type="file" ref={receiptFileInputRef} onChange={handleReceiptFileSelect} className="hidden" accept="image/png, image/jpeg" /><Button type="button" variant="outline" onClick={() => receiptFileInputRef.current?.click()} disabled={isUploadingReceipt}>{isUploadingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}{capturedReceiptImage ? 'Change Receipt' : 'Attach Receipt'}</Button>{capturedReceiptImage && (<div className="flex items-center gap-2"><Image src={capturedReceiptImage} alt="Receipt preview" width={80} height={45} className="rounded-md object-cover" /><span className="text-sm text-muted-foreground">Receipt attached.</span></div>)}</div></div>

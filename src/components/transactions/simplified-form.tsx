@@ -35,6 +35,7 @@ const fullSchema = z.object({
   priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
   purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
+  netDwt: z.coerce.number().optional(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
   usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
@@ -121,6 +122,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       priceDwt: 0,
       purity: 0,
       total: 0,
+      netDwt: 0,
       er: 210,
       usRate: 0,
       g: 0,
@@ -196,23 +198,23 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         // Main financial calculation
         const amountDwt = parseFloat(String(values.amountDwt) || '0');
         const priceDwt = parseFloat(String(values.priceDwt) || '0');
-
+        let finalTotal = 0;
+        
         if (amountDwt > 0 && priceDwt > 0) {
-            const basePrice = amountDwt * priceDwt;
-            const g = basePrice * 1.075;
+            const g = amountDwt * priceDwt;
             const r = g * 0.05;
             const t = g * 0.025;
-            const finalTotal = g - r - t;
-
-            if (Math.abs(g - (form.getValues('g') || 0)) > 0.01) form.setValue('g', parseFloat(g.toFixed(2)));
-            if (Math.abs(r - (form.getValues('r') || 0)) > 0.01) form.setValue('r', parseFloat(r.toFixed(2)));
-            if (Math.abs(t - (form.getValues('t') || 0)) > 0.01) form.setValue('t', parseFloat(t.toFixed(2)));
-            if (Math.abs(finalTotal - (form.getValues('total') || 0)) > 0.01) form.setValue('total', parseFloat(finalTotal.toFixed(2)));
+            finalTotal = g - (r + t);
+            
+            form.setValue('g', parseFloat(g.toFixed(2)));
+            form.setValue('r', parseFloat(r.toFixed(2)));
+            form.setValue('t', parseFloat(t.toFixed(2)));
+            form.setValue('total', parseFloat(finalTotal.toFixed(2)));
         } else {
-            if (form.getValues('g') !== 0) form.setValue('g', 0);
-            if (form.getValues('r') !== 0) form.setValue('r', 0);
-            if (form.getValues('t') !== 0) form.setValue('t', 0);
-            if (form.getValues('total') !== 0) form.setValue('total', 0);
+            form.setValue('g', 0);
+            form.setValue('r', 0);
+            form.setValue('t', 0);
+            form.setValue('total', 0);
         }
         
         // Purity Calculation (independent)
@@ -228,6 +230,14 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
             if (form.getValues('purity') !== 0) {
                 form.setValue('purity', 0, { shouldValidate: true });
             }
+        }
+
+        // Net DWT Calculation
+        if (amountDwt > 0) {
+            const netDwt = finalTotal / amountDwt;
+            form.setValue('netDwt', parseFloat(netDwt.toFixed(2)));
+        } else {
+            form.setValue('netDwt', 0);
         }
     });
     return () => subscription.unsubscribe();
@@ -431,6 +441,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                   <div className="flex justify-between"><span className="text-muted-foreground">Price DWT:</span><span className="font-medium">{formatCurrency(formData.priceDwt)}</span></div>
                   <Separator />
                   <div className="flex justify-between text-2xl"><span className="text-muted-foreground">Total:</span><span className="font-bold">{formatCurrency(formData.total)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Net DWT:</span><span className="font-medium">{formData.netDwt?.toFixed(2) || '0.00'}</span></div>
                 </div>
                 <Accordion type="single" collapsible>
                     <AccordionItem value="optional-details">

@@ -42,6 +42,7 @@ const transactionFormSchema = z.object({
   priceDwt: z.coerce.number().min(0),
   purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
+  netDwt: z.coerce.number().optional(),
   er: z.coerce.number().min(0),
   usRate: z.coerce.number().min(0),
   g: z.coerce.number().min(0),
@@ -87,6 +88,7 @@ export default function EditTransactionPage() {
       priceDwt: 0,
       purity: 0,
       total: 0,
+      netDwt: 0,
       er: 0,
       usRate: 0,
       g: 0,
@@ -122,21 +124,24 @@ export default function EditTransactionPage() {
         const priceDwt = parseFloat(String(values.priceDwt) || '0');
 
         if (amountDwt > 0 && priceDwt > 0) {
-            const basePrice = amountDwt * priceDwt;
-            const g = basePrice * 1.075;
+            const g = amountDwt * priceDwt;
             const r = g * 0.05;
             const t = g * 0.025;
-            const finalTotal = g - r - t;
+            const finalTotal = g - (r + t);
             
             form.setValue('g', parseFloat(g.toFixed(2)), { shouldValidate: true });
             form.setValue('r', parseFloat(r.toFixed(2)), { shouldValidate: true });
             form.setValue('t', parseFloat(t.toFixed(2)), { shouldValidate: true });
             form.setValue('total', parseFloat(finalTotal.toFixed(2)), { shouldValidate: true });
+            
+            const netDwt = finalTotal / amountDwt;
+            form.setValue('netDwt', parseFloat(netDwt.toFixed(2)), { shouldValidate: true });
         } else {
             form.setValue('g', 0);
             form.setValue('r', 0);
             form.setValue('t', 0);
             form.setValue('total', 0);
+            form.setValue('netDwt', 0);
         }
       }
     });
@@ -146,6 +151,10 @@ export default function EditTransactionPage() {
 
   useEffect(() => {
     if (transaction) {
+      let netDwt = 0;
+      if (transaction.total > 0 && transaction.amountDwt > 0) {
+        netDwt = transaction.total / transaction.amountDwt;
+      }
       form.reset({
         date: transaction.date,
         district: transaction.district,
@@ -153,6 +162,7 @@ export default function EditTransactionPage() {
         priceDwt: transaction.priceDwt,
         purity: transaction.purity ?? 0,
         total: transaction.total,
+        netDwt: parseFloat(netDwt.toFixed(2)),
         er: transaction.er,
         usRate: transaction.usRate,
         g: transaction.g,
@@ -284,7 +294,7 @@ export default function EditTransactionPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
                             <FormField
                             control={form.control}
                             name="amountDwt"
@@ -328,6 +338,17 @@ export default function EditTransactionPage() {
                                 <FormMessage />
                                 </FormItem>
                             )}
+                            />
+                             <FormField
+                              control={form.control}
+                              name="netDwt"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Net DWT</FormLabel>
+                                  <FormControl><Input type="number" {...field} readOnly className="bg-muted" /></FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
                             />
                         </div>
                         <Separator />
@@ -405,7 +426,7 @@ export default function EditTransactionPage() {
                                             name="g"
                                             render={({ field }) => (
                                                 <FormItem>
-                                                <FormLabel>G$</FormLabel>
+                                                <FormLabel>G$ (Gross)</FormLabel>
                                                 <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
                                                 <FormMessage />
                                                 </FormItem>
@@ -416,7 +437,7 @@ export default function EditTransactionPage() {
                                             name="r"
                                             render={({ field }) => (
                                                 <FormItem>
-                                                <FormLabel>R$</FormLabel>
+                                                <FormLabel>R$ (5%)</FormLabel>
                                                 <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
                                                 <FormMessage />
                                                 </FormItem>
@@ -427,7 +448,7 @@ export default function EditTransactionPage() {
                                             name="t"
                                             render={({ field }) => (
                                                 <FormItem>
-                                                <FormLabel>T$</FormLabel>
+                                                <FormLabel>T$ (2.5%)</FormLabel>
                                                 <FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl>
                                                 <FormMessage />
                                                 </FormItem>
