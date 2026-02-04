@@ -411,8 +411,8 @@ export default function CustomerDetailsPage() {
                            <p className="font-medium">{customer.tin}</p>
                         </div>
                          <div className="grid gap-1.5 sm:col-span-2">
-                           <p className="text-muted-foreground">Source of Gold</p>
-                           <p className="font-medium">{customer.sourceOfGold || 'N/A'}</p>
+                           <p className="text-muted-foreground">Location (Source of Gold)</p>
+                           <p className="font-medium">{customer.location || 'N/A'}</p>
                         </div>
                      </div>
                     <Separator />
@@ -560,3 +560,4 @@ export default function CustomerDetailsPage() {
     
 
     
+

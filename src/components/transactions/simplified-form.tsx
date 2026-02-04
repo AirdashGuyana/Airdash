@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -45,6 +46,7 @@ const fullSchema = z.object({
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
   tin: z.string().optional(),
+  location: z.string().optional(),
   beforeSmelt: z.coerce.number().optional(),
   dryWeight: z.coerce.number().optional(),
   wetWeight: z.coerce.number().optional(),
@@ -78,6 +80,7 @@ const allSteps: Step[] = [
     { id: 'address', name: "Customer's Address?", field: 'address' },
     { id: 'idNumber', name: "Customer's ID Number?", field: 'idNumber' },
     { id: 'tin', name: "Customer's TIN?", field: 'tin' },
+    { id: 'location', name: "Location (Source of Gold)?", field: 'location' },
     { id: 'date', name: 'Transaction Date?', field: 'date' },
     { id: 'district', name: 'District?', field: 'district' },
     { id: 'sdNumber', name: 'SD Number?', field: 'sdNumber' },
@@ -127,6 +130,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       idType: 'ID',
       idNumber: '',
       tin: '',
+      location: '',
       sdNumber: '',
       beforeSmelt: 0,
       dryWeight: 0,
@@ -142,9 +146,14 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     ];
 
     if (isNewCustomer) {
-      flow.push(allSteps.find(s => s.id === 'address')!);
-      flow.push(allSteps.find(s => s.id === 'idNumber')!);
-      flow.push(allSteps.find(s => s.id === 'tin')!);
+      flow.push(
+        allSteps.find(s => s.id === 'address')!,
+        allSteps.find(s => s.id === 'idNumber')!,
+        allSteps.find(s => s.id === 'tin')!,
+        allSteps.find(s => s.id === 'location')!
+      );
+    } else if (existingCustomer && !existingCustomer.location) {
+        flow.push(allSteps.find(s => s.id === 'location')!);
     }
 
     flow.push(
@@ -169,7 +178,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     flow.push(allSteps.find(s => s.id === 'review')!);
     
     return flow;
-  }, [isNewCustomer, showOptional]);
+  }, [isNewCustomer, showOptional, existingCustomer]);
 
   const currentStep = steps[currentStepIndex];
 
@@ -246,6 +255,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       form.setValue('idNumber', foundCustomer.idNumber, { shouldValidate: true });
       form.setValue('phoneNumber', foundCustomer.phoneNumber || '', { shouldValidate: true });
       form.setValue('tin', foundCustomer.tin, { shouldValidate: true });
+      form.setValue('location', foundCustomer.location || '', { shouldValidate: true });
       if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
         form.setValue('sdNumber', foundCustomer.sdNumbers[0], { shouldValidate: true });
       } else {
@@ -259,6 +269,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       form.setValue('idType', 'ID', { shouldValidate: true });
       form.setValue('idNumber', '', { shouldValidate: true });
       form.setValue('tin', '', { shouldValidate: true });
+      form.setValue('location', '', { shouldValidate: true });
       form.setValue('sdNumber', '', { shouldValidate: true });
     }
   };
@@ -337,6 +348,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
           idType: values.idType || 'ID',
           idNumber: values.idNumber || '',
           tin: values.tin || '',
+          location: values.location || '',
           sdNumbers: values.sdNumber ? [values.sdNumber] : [],
           createdAt: serverTimestamp(),
         };
@@ -344,6 +356,8 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
         customerId = newCustomerId;
         logActivity({ firestore, user, action: 'create', entityType: 'Customer', entityId: customerId, details: `Created new customer: ${formattedCustomerName}` });
         toast({ title: 'Customer Added', description: `Successfully added ${formattedCustomerName}.`});
+      } else if (existingCustomer && values.location && !existingCustomer.location) {
+         await updateDoc(doc(firestore, 'customers', existingCustomer.id), { location: values.location });
       }
 
       if (!customerId) {
@@ -432,8 +446,8 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                                <div className="flex justify-between"><span className="text-muted-foreground">ER$:</span><span className="font-medium">{formatCurrency(formData.er)}</span></div>
                                <Separator className="my-2" />
                                <div className="flex justify-between"><span className="text-muted-foreground">G$:</span><span className="font-medium">{formatCurrency(formData.g)}</span></div>
-                               <div className="flex justify-between"><span className="text-muted-foreground">R$:</span><span className="font-medium">{formatCurrency(formData.r)}</span></div>
-                               <div className="flex justify-between"><span className="text-muted-foreground">T$:</span><span className="font-medium">{formatCurrency(formData.t)}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">R$ (5%):</span><span className="font-medium">{formatCurrency(formData.r)}</span></div>
+                               <div className="flex justify-between"><span className="text-muted-foreground">T$ (2.5%):</span><span className="font-medium">{formatCurrency(formData.t)}</span></div>
                             </div>
                         </AccordionContent>
                     </AccordionItem>

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -49,7 +50,7 @@ const customerFormSchema = z.object({
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
-  sourceOfGold: z.string().optional(),
+  location: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
 });
@@ -94,7 +95,7 @@ export default function EditCustomerPage() {
       idType: 'ID',
       idNumber: '',
       tin: '',
-      sourceOfGold: '',
+      location: '',
       idImageUrlFront: '',
       idImageUrlBack: '',
     },
@@ -109,7 +110,7 @@ export default function EditCustomerPage() {
         idType: customer.idType,
         idNumber: customer.idNumber,
         tin: customer.tin,
-        sourceOfGold: customer.sourceOfGold || '',
+        location: customer.location || '',
         idImageUrlFront: customer.idImageUrlFront,
         idImageUrlBack: customer.idImageUrlBack,
       });
@@ -402,11 +403,11 @@ export default function EditCustomerPage() {
                         />
                         <FormField
                             control={form.control}
-                            name="sourceOfGold"
+                            name="location"
                             render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Source of Gold</FormLabel>
-                                <FormControl><Input placeholder="e.g. Mining, Inheritance" {...field} value={field.value || ''} /></FormControl>
+                                <FormLabel>Location (Source of Gold)</FormLabel>
+                                <FormControl><Input placeholder="e.g. Mining District, Georgetown" {...field} value={field.value || ''} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}

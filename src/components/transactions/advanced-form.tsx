@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -58,7 +59,7 @@ const transactionFormSchema = z.object({
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
   tin: z.string().optional(),
-  sourceOfGold: z.string().optional(),
+  location: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
   beforeSmelt: z.coerce.number().optional(),
@@ -120,7 +121,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       idType: 'ID',
       idNumber: '',
       tin: '',
-      sourceOfGold: '',
+      location: '',
       sdNumber: '',
       receiptUrl: '',
       idImageUrlFront: '',
@@ -202,7 +203,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('phoneNumber', foundCustomer.phoneNumber || '');
         form.setValue('tin', foundCustomer.tin);
-        form.setValue('sourceOfGold', foundCustomer.sourceOfGold || '');
+        form.setValue('location', foundCustomer.location || '');
         if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
           form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
         } else {
@@ -224,7 +225,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             idType: 'ID',
             idNumber: '',
             tin: '',
-            sourceOfGold: '',
+            location: '',
             sdNumber: '',
             idImageUrlFront: '',
             idImageUrlBack: '',
@@ -361,7 +362,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                 idType: values.idType,
                 idNumber: values.idNumber,
                 tin: values.tin,
-                sourceOfGold: values.sourceOfGold,
+                location: values.location,
                 sdNumbers: values.sdNumber ? [values.sdNumber] : [],
                 createdAt: serverTimestamp(),
                 idImageUrlFront: values.idImageUrlFront,
@@ -397,15 +398,15 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             if (values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
                 updates.phoneNumber = values.phoneNumber;
             }
-            if (values.sourceOfGold && !existingCustomer.sourceOfGold) {
-                updates.sourceOfGold = values.sourceOfGold;
+            if (values.location && !existingCustomer.location) {
+                updates.location = values.location;
             }
             if (Object.keys(updates).length > 0) {
                 await updateDoc(customerRef, updates);
                 if (updates.phoneNumber) toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.name}.` });
-                if (updates.sourceOfGold) {
-                    setExistingCustomer(prev => prev ? { ...prev, sourceOfGold: values.sourceOfGold } : null);
-                    toast({ title: "Source of Gold Added", description: `Saved source of gold for ${existingCustomer.name}.` });
+                if (updates.location) {
+                    setExistingCustomer(prev => prev ? { ...prev, location: values.location } : null);
+                    toast({ title: "Location Added", description: `Saved location for ${existingCustomer.name}.` });
                 }
             }
         }
@@ -431,7 +432,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             idType: existingCustomer?.idType || values.idType || 'ID',
             idNumber: existingCustomer?.idNumber || values.idNumber || '',
             tin: existingCustomer?.tin || values.tin || '',
-            sourceOfGold: values.sourceOfGold || existingCustomer?.sourceOfGold || '',
+            location: values.location || existingCustomer?.location || '',
             phoneNumber: values.phoneNumber || '',
             sdNumber: values.sdNumber,
             date: values.date,
@@ -628,11 +629,11 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                                       <FormField control={form.control} name="tin" render={({ field }) => (<FormItem><FormLabel>TIN</FormLabel><FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                       <FormField
                                           control={form.control}
-                                          name="sourceOfGold"
+                                          name="location"
                                           render={({ field }) => (
                                               <FormItem>
-                                                  <FormLabel>Source of Gold</FormLabel>
-                                                  <FormControl><Input placeholder="e.g. Mining" {...field} /></FormControl>
+                                                  <FormLabel>Location (Source of Gold)</FormLabel>
+                                                  <FormControl><Input placeholder="e.g. Mining District, Georgetown" {...field} /></FormControl>
                                                   <FormMessage />
                                               </FormItem>
                                           )}
@@ -645,14 +646,14 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                                   {existingCustomer && !existingCustomer.phoneNumber && (
                                     <FormField control={form.control} name="phoneNumber" render={({ field }) => (<FormItem><FormLabel>Add Contact Number</FormLabel><FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                   )}
-                                  {existingCustomer && !existingCustomer.sourceOfGold && (
+                                  {existingCustomer && !existingCustomer.location && (
                                     <FormField
                                         control={form.control}
-                                        name="sourceOfGold"
+                                        name="location"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Source of Gold</FormLabel>
-                                                <FormControl><Input placeholder="e.g. Mining, Inheritance" {...field} /></FormControl>
+                                                <FormLabel>Location (Source of Gold)</FormLabel>
+                                                <FormControl><Input placeholder="e.g. Mining District, Georgetown" {...field} /></FormControl>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
@@ -685,7 +686,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
 
         <Accordion type="single" collapsible className="w-full">
           <AccordionItem value="item-2"><AccordionTrigger><p className="text-sm font-medium text-foreground">Additional Weights (Optional)</p></AccordionTrigger><AccordionContent><div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4"><FormField control={form.control} name="wetWeight" render={({ field }) => (<FormItem><FormLabel>Wet Weight</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="dryWeight" render={({ field }) => (<FormItem><FormLabel>Dry Weight</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="beforeSmelt" render={({ field }) => (<FormItem><FormLabel>Before Smelt</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} /></div></AccordionContent></AccordionItem>
-          <AccordionItem value="item-3"><AccordionTrigger>Tax Calculation</AccordionTrigger><AccordionContent><div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4"><FormField control={form.control} name="er" render={({ field }) => (<FormItem><FormLabel>ER$</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} /></div></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="g" render={({ field }) => (<FormItem><FormLabel>G$</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="r" render={({ field }) => (<FormItem><FormLabel>R$</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="t" render={({ field }) => (<FormItem><FormLabel>T$</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /></div></AccordionContent></AccordionItem>
+          <AccordionItem value="item-3"><AccordionTrigger>Tax Calculation</AccordionTrigger><AccordionContent><div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 pt-4"><FormField control={form.control} name="er" render={({ field }) => (<FormItem><FormLabel>ER$</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('er', val)} /></div></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="g" render={({ field }) => (<FormItem><FormLabel>G$</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="r" render={({ field }) => (<FormItem><FormLabel>R$ (5%)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name="t" render={({ field }) => (<FormItem><FormLabel>T$ (2.5%)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} /></div></AccordionContent></AccordionItem>
         </Accordion>
         
         <div className="space-y-2"><FormLabel>Attach Receipt</FormLabel><div className="flex items-center gap-4"><Input type="file" ref={receiptFileInputRef} onChange={handleReceiptFileSelect} className="hidden" accept="image/png, image/jpeg" /><Button type="button" variant="outline" onClick={() => receiptFileInputRef.current?.click()} disabled={isUploadingReceipt}>{isUploadingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}{capturedReceiptImage ? 'Change Receipt' : 'Attach Receipt'}</Button>{capturedReceiptImage && (<div className="flex items-center gap-2"><Image src={capturedReceiptImage} alt="Receipt preview" width={80} height={45} className="rounded-md object-cover" /><span className="text-sm text-muted-foreground">Receipt attached.</span></div>)}</div></div>

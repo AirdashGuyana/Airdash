@@ -87,6 +87,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                          <div className="space-y-0.5 text-muted-foreground">
                             <p>District: {transaction.district}</p>
                             <p>SD Number: {transaction.sdNumber}</p>
+                            {transaction.location && <p>Location: {transaction.location}</p>}
                          </div>
                     </div>
                 </div>

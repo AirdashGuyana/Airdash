@@ -40,7 +40,7 @@ export interface Customer {
   idType: 'ID' | 'PASSPORT' | 'DRIVERS';
   idNumber: string;
   tin: string;
-  sourceOfGold?: string;
+  location?: string;
   sdNumbers: string[];
   idImageUrlFront?: string;
   idImageUrlBack?: string;
@@ -68,7 +68,7 @@ export interface Transaction {
     idType: 'ID' | 'PASSPORT' | 'DRIVERS';
     idNumber: string;
     tin: string;
-    sourceOfGold?: string;
+    location?: string;
     sdNumber: string;
     district: string;
     amountDwt: number;
@@ -251,4 +251,12 @@ export interface Invoice {
   amount: number;
   status: 'paid' | 'unpaid';
   paidAt?: any;
+}
+
+export interface CaptureSession {
+    id: string;
+    status: 'pending_front' | 'pending_back' | 'completed' | 'expired';
+    frontImageUrl?: string;
+    backImageUrl?: string;
+    createdAt: any;
 }

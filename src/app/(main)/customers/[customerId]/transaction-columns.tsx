@@ -305,6 +305,10 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
         
         let transactionInfoY = y + 5;
         doc.text(`SD Number: ${transaction.sdNumber}`, page_center, transactionInfoY);
+        transactionInfoY += 5;
+        if(transaction.location) {
+            doc.text(`Location: ${transaction.location}`, page_center, transactionInfoY);
+        }
         
         y = Math.max(customerDetailsY, transactionInfoY) + 10;
         

@@ -178,9 +178,9 @@
           "type": "boolean",
           "description": "Flag to indicate if the customer has changed their initial temporary PIN."
         },
-        "sourceOfGold": {
+        "location": {
           "type": "string",
-          "description": "The customer's primary source of gold."
+          "description": "The location where the gold was sourced."
         }
       },
       "required": [
@@ -237,6 +237,10 @@
         "district": {
           "type": "string",
           "description": "The district where the transaction took place."
+        },
+        "location": {
+          "type": "string",
+          "description": "The location where the gold was sourced for this transaction."
         },
         "amountDwt": {
           "type": "number",
@@ -732,6 +736,39 @@
         "status": { "type": "string", "enum": ["paid", "unpaid"] }
       },
       "required": ["id", "businessId", "date", "description", "amount", "status"]
+    },
+    "CaptureSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CaptureSession",
+      "type": "object",
+      "description": "Represents a temporary session for capturing ID card images remotely.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the capture session."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_front", "pending_back", "completed", "expired"],
+          "description": "The current status of the capture session."
+        },
+        "frontImageUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the captured front image of the ID."
+        },
+        "backImageUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the captured back image of the ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the session was created."
+        }
+      },
+      "required": ["id", "status", "createdAt"]
     }
   },
   "auth": {
@@ -965,6 +1002,22 @@
                 { "name": "businessId", "description": "The unique ID of the business." },
                 { "name": "invoiceId", "description": "The unique ID of the invoice." }
             ]
+        }
+      },
+       {
+        "path": "/capture_sessions/{sessionId}",
+        "definition": {
+          "entityName": "CaptureSession",
+          "schema": {
+            "$ref": "#/backend/entities/CaptureSession"
+          },
+          "description": "Stores temporary remote ID capture sessions.",
+          "params": [
+            {
+              "name": "sessionId",
+              "description": "The unique identifier of the capture session."
+            }
+          ]
         }
       }
     ],

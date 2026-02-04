@@ -50,7 +50,7 @@ const customerFormSchema = z.object({
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
   sdNumber: z.string().min(1, { message: 'SD# is required.' }),
-  sourceOfGold: z.string().optional(),
+  location: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
 });
@@ -82,7 +82,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       idNumber: '',
       tin: '',
       sdNumber: '',
-      sourceOfGold: '',
+      location: '',
       idImageUrlFront: '',
       idImageUrlBack: '',
     },
@@ -146,7 +146,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       ...values,
       name: formattedName,
       accountNumber,
-      sourceOfGold: values.sourceOfGold,
+      location: values.location,
       sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
       idImageUrlFront: values.idImageUrlFront || '',
@@ -281,12 +281,12 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
             />
             <FormField
               control={form.control}
-              name="sourceOfGold"
+              name="location"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Source of Gold</FormLabel>
+                  <FormLabel>Location (Source of Gold)</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. Mining, Inheritance, etc." {...field} />
+                    <Input placeholder="e.g. Mining District, Georgetown" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
