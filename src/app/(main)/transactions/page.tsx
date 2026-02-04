@@ -482,6 +482,7 @@ export default function TransactionsPage() {
                                                 </Link>
                                             </CardTitle>
                                             <CardDescription>{formatDate(transaction.date)}</CardDescription>
+                                            <p className="text-xs text-muted-foreground font-mono pt-1">ID: {transaction.id}</p>
                                         </div>
                                         <TransactionActions transaction={transaction} customers={customers} companyProfile={companyProfile} />
                                     </div>
