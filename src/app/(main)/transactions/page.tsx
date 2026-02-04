@@ -387,6 +387,7 @@ export default function TransactionsPage() {
     
     return transactions.filter(transaction => {
       return (
+        transaction.id.toLowerCase().includes(lowercasedFilter) ||
         transaction.customerName?.toLowerCase().includes(lowercasedFilter) ||
         transaction.date?.toLowerCase().includes(lowercasedFilter) ||
         transaction.district?.toLowerCase().includes(lowercasedFilter) ||
@@ -454,7 +455,7 @@ export default function TransactionsPage() {
                     <CardDescription>A complete list of all transactions recorded in the system.</CardDescription>
                      <div className="pt-4">
                         <Input
-                            placeholder="Filter by customer, date, district, etc..."
+                            placeholder="Filter by receipt #, customer, date, etc..."
                             value={transactionSearchTerm}
                             onChange={(e) => setTransactionSearchTerm(e.target.value)}
                             className="max-w-sm"
