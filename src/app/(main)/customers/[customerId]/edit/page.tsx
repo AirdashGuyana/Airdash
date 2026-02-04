@@ -49,6 +49,7 @@ const customerFormSchema = z.object({
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
+  sourceOfGold: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
 });
@@ -93,6 +94,7 @@ export default function EditCustomerPage() {
       idType: 'ID',
       idNumber: '',
       tin: '',
+      sourceOfGold: '',
       idImageUrlFront: '',
       idImageUrlBack: '',
     },
@@ -107,6 +109,7 @@ export default function EditCustomerPage() {
         idType: customer.idType,
         idNumber: customer.idNumber,
         tin: customer.tin,
+        sourceOfGold: customer.sourceOfGold || '',
         idImageUrlFront: customer.idImageUrlFront,
         idImageUrlBack: customer.idImageUrlBack,
       });
@@ -393,6 +396,17 @@ export default function EditCustomerPage() {
                             <FormItem>
                                 <FormLabel>TIN</FormLabel>
                                 <FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="sourceOfGold"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Source of Gold</FormLabel>
+                                <FormControl><Input placeholder="e.g. Mining, Inheritance" {...field} value={field.value || ''} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}

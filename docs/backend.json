@@ -177,6 +177,10 @@
         "portalPinHasBeenChanged": {
           "type": "boolean",
           "description": "Flag to indicate if the customer has changed their initial temporary PIN."
+        },
+        "sourceOfGold": {
+          "type": "string",
+          "description": "The customer's primary source of gold."
         }
       },
       "required": [

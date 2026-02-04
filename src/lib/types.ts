@@ -40,6 +40,7 @@ export interface Customer {
   idType: 'ID' | 'PASSPORT' | 'DRIVERS';
   idNumber: string;
   tin: string;
+  sourceOfGold?: string;
   sdNumbers: string[];
   idImageUrlFront?: string;
   idImageUrlBack?: string;
@@ -67,6 +68,7 @@ export interface Transaction {
     idType: 'ID' | 'PASSPORT' | 'DRIVERS';
     idNumber: string;
     tin: string;
+    sourceOfGold?: string;
     sdNumber: string;
     district: string;
     amountDwt: number;

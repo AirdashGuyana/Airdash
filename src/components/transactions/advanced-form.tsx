@@ -58,6 +58,7 @@ const transactionFormSchema = z.object({
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
   tin: z.string().optional(),
+  sourceOfGold: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
   beforeSmelt: z.coerce.number().optional(),
@@ -119,6 +120,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       idType: 'ID',
       idNumber: '',
       tin: '',
+      sourceOfGold: '',
       sdNumber: '',
       receiptUrl: '',
       idImageUrlFront: '',
@@ -200,6 +202,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('phoneNumber', foundCustomer.phoneNumber || '');
         form.setValue('tin', foundCustomer.tin);
+        form.setValue('sourceOfGold', foundCustomer.sourceOfGold || '');
         if (foundCustomer.sdNumbers && foundCustomer.sdNumbers.length > 0) {
           form.setValue('sdNumber', foundCustomer.sdNumbers[0]);
         } else {
@@ -221,6 +224,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             idType: 'ID',
             idNumber: '',
             tin: '',
+            sourceOfGold: '',
             sdNumber: '',
             idImageUrlFront: '',
             idImageUrlBack: '',
@@ -357,6 +361,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                 idType: values.idType,
                 idNumber: values.idNumber,
                 tin: values.tin,
+                sourceOfGold: values.sourceOfGold,
                 sdNumbers: values.sdNumber ? [values.sdNumber] : [],
                 createdAt: serverTimestamp(),
                 idImageUrlFront: values.idImageUrlFront,
@@ -386,10 +391,23 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                 title: 'Customer Added',
                 description: `Successfully added new customer ${formattedCustomerName}.`,
             });
-        } else if (existingCustomer && values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
-             const customerRef = doc(firestore, 'customers', existingCustomer.id);
-             await updateDoc(customerRef, { phoneNumber: values.phoneNumber });
-             toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.name}.` });
+        } else if (existingCustomer) {
+            const customerRef = doc(firestore, 'customers', existingCustomer.id);
+            const updates: Partial<Customer> = {};
+            if (values.phoneNumber && values.phoneNumber !== existingCustomer.phoneNumber) {
+                updates.phoneNumber = values.phoneNumber;
+            }
+            if (values.sourceOfGold && !existingCustomer.sourceOfGold) {
+                updates.sourceOfGold = values.sourceOfGold;
+            }
+            if (Object.keys(updates).length > 0) {
+                await updateDoc(customerRef, updates);
+                if (updates.phoneNumber) toast({ title: "Contact Number Updated", description: `Updated phone for ${existingCustomer.name}.` });
+                if (updates.sourceOfGold) {
+                    setExistingCustomer(prev => prev ? { ...prev, sourceOfGold: values.sourceOfGold } : null);
+                    toast({ title: "Source of Gold Added", description: `Saved source of gold for ${existingCustomer.name}.` });
+                }
+            }
         }
         
         if (!customerId) {
@@ -413,6 +431,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             idType: existingCustomer?.idType || values.idType || 'ID',
             idNumber: existingCustomer?.idNumber || values.idNumber || '',
             tin: existingCustomer?.tin || values.tin || '',
+            sourceOfGold: values.sourceOfGold || existingCustomer?.sourceOfGold || '',
             phoneNumber: values.phoneNumber || '',
             sdNumber: values.sdNumber,
             date: values.date,
@@ -607,12 +626,39 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                                   </div>
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                       <FormField control={form.control} name="tin" render={({ field }) => (<FormItem><FormLabel>TIN</FormLabel><FormControl><Input placeholder="Taxpayer ID Number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                      <FormField control={form.control} name="sdNumber" render={({ field }) => (<FormItem><FormLabel>SD Number</FormLabel><FormControl><Input placeholder="Initial SD#" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                      <FormField
+                                          control={form.control}
+                                          name="sourceOfGold"
+                                          render={({ field }) => (
+                                              <FormItem>
+                                                  <FormLabel>Source of Gold</FormLabel>
+                                                  <FormControl><Input placeholder="e.g. Mining" {...field} /></FormControl>
+                                                  <FormMessage />
+                                              </FormItem>
+                                          )}
+                                      />
                                   </div>
+                                   <FormField control={form.control} name="sdNumber" render={({ field }) => (<FormItem><FormLabel>SD Number</FormLabel><FormControl><Input placeholder="Initial SD#" {...field} /></FormControl><FormMessage /></FormItem>)} />
                               </>
                             ) : (
-                              existingCustomer && !existingCustomer.phoneNumber && (
-                                <FormField control={form.control} name="phoneNumber" render={({ field }) => (<FormItem><FormLabel>Add Contact Number</FormLabel><FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <>
+                                  {existingCustomer && !existingCustomer.phoneNumber && (
+                                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (<FormItem><FormLabel>Add Contact Number</FormLabel><FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                  )}
+                                  {existingCustomer && !existingCustomer.sourceOfGold && (
+                                    <FormField
+                                        control={form.control}
+                                        name="sourceOfGold"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Source of Gold</FormLabel>
+                                                <FormControl><Input placeholder="e.g. Mining, Inheritance" {...field} /></FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                  )}
+                                </>
                               )
                             )}
                             <div>

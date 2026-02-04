@@ -410,6 +410,10 @@ export default function CustomerDetailsPage() {
                            <p className="text-muted-foreground">TIN</p>
                            <p className="font-medium">{customer.tin}</p>
                         </div>
+                         <div className="grid gap-1.5 sm:col-span-2">
+                           <p className="text-muted-foreground">Source of Gold</p>
+                           <p className="font-medium">{customer.sourceOfGold || 'N/A'}</p>
+                        </div>
                      </div>
                     <Separator />
                     <div className="grid gap-2 text-sm">

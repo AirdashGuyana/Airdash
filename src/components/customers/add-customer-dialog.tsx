@@ -50,6 +50,7 @@ const customerFormSchema = z.object({
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
   tin: z.string().min(1, { message: 'TIN is required.' }),
   sdNumber: z.string().min(1, { message: 'SD# is required.' }),
+  sourceOfGold: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
 });
@@ -81,6 +82,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       idNumber: '',
       tin: '',
       sdNumber: '',
+      sourceOfGold: '',
       idImageUrlFront: '',
       idImageUrlBack: '',
     },
@@ -144,6 +146,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       ...values,
       name: formattedName,
       accountNumber,
+      sourceOfGold: values.sourceOfGold,
       sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
       idImageUrlFront: values.idImageUrlFront || '',
@@ -271,6 +274,19 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                   <FormLabel>TIN</FormLabel>
                   <FormControl>
                     <Input placeholder="Taxpayer ID Number" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="sourceOfGold"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Source of Gold</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Mining, Inheritance, etc." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
