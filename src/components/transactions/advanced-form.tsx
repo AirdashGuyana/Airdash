@@ -660,7 +660,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                                   )}
                                 </>
                               )
-                            )}
+                            }
                             <div>
                                 <FormLabel>ID Images</FormLabel>
                                 <div className="grid grid-cols-2 gap-4 mt-2">
