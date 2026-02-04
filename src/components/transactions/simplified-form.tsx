@@ -65,6 +65,7 @@ interface SimplifiedTransactionFormProps {
   customers: Customer[];
   areCustomersLoading: boolean;
   companyProfile: CompanyProfile | null;
+  locations: string[];
 }
 
 const toTitleCase = (str: string) => {
@@ -80,7 +81,7 @@ const allSteps: Step[] = [
     { id: 'address', name: "Customer's Address?", field: 'address' },
     { id: 'idNumber', name: "Customer's ID Number?", field: 'idNumber' },
     { id: 'tin', name: "Customer's TIN?", field: 'tin' },
-    { id: 'location', name: "Location (Source of Gold)?", field: 'location' },
+    { id: 'location', name: "Location?", field: 'location' },
     { id: 'date', name: 'Transaction Date?', field: 'date' },
     { id: 'district', name: 'District?', field: 'district' },
     { id: 'sdNumber', name: 'SD Number?', field: 'sdNumber' },
@@ -95,7 +96,7 @@ const allSteps: Step[] = [
     { id: 'review', name: 'Review', field: 'customerName' }, 
 ];
 
-export function SimplifiedTransactionForm({ customers, areCustomersLoading, companyProfile }: SimplifiedTransactionFormProps) {
+export function SimplifiedTransactionForm({ customers, areCustomersLoading, companyProfile, locations }: SimplifiedTransactionFormProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [customerNameInput, setCustomerNameInput] = useState('');
   const [isNewCustomer, setIsNewCustomer] = useState(false);
@@ -559,6 +560,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                         {...field}
                         type={inputType}
                         className="text-2xl h-16 max-w-lg text-center"
+                        list={fieldName === 'location' ? 'location-suggestions' : undefined}
                     />
                 )}
             />
@@ -573,6 +575,9 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
             </FormControl>
              <datalist id="customer-suggestions">
                 {customers?.map(c => <option key={c.id} value={c.name} />)}
+            </datalist>
+            <datalist id="location-suggestions">
+                {locations?.map(loc => <option key={loc} value={loc} />)}
             </datalist>
             <div className="h-5">
               <FormMessage>{form.formState.errors[fieldName]?.message}</FormMessage>

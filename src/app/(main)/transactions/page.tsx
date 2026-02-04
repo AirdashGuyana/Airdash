@@ -217,6 +217,10 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
     
     let transactionInfoY = y + 5;
     doc.text(`SD Number: ${transaction.sdNumber}`, page_center, transactionInfoY);
+    transactionInfoY += 5;
+    if(transaction.location) {
+        doc.text(`Location: ${transaction.location}`, page_center, transactionInfoY);
+    }
     
     y = Math.max(customerDetailsY, transactionInfoY) + 10;
     
@@ -369,6 +373,14 @@ export default function TransactionsPage() {
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
 
+  const uniqueLocations = useMemo(() => {
+    if (!customers) return [];
+    const locations = customers
+      .map(c => c.location)
+      .filter((l): l is string => !!l && l.trim() !== '');
+    return [...new Set(locations)];
+  }, [customers]);
+
   useEffect(() => {
     const savedMode = localStorage.getItem('simplifyMode') === 'true';
     setIsSimplifyMode(savedMode);
@@ -433,9 +445,9 @@ export default function TransactionsPage() {
         </CardHeader>
         <CardContent>
           {isSimplifyMode ? (
-            <SimplifiedTransactionForm companyProfile={companyProfile} customers={customers || []} areCustomersLoading={areCustomersLoading} />
+            <SimplifiedTransactionForm companyProfile={companyProfile} customers={customers || []} areCustomersLoading={areCustomersLoading} locations={uniqueLocations} />
           ) : (
-            <AdvancedTransactionForm companyProfile={companyProfile} customers={customers || []} areCustomersLoading={areCustomersLoading} />
+            <AdvancedTransactionForm companyProfile={companyProfile} customers={customers || []} areCustomersLoading={areCustomersLoading} locations={uniqueLocations} />
           )}
         </CardContent>
       </Card>

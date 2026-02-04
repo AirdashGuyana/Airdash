@@ -79,9 +79,10 @@ interface AdvancedTransactionFormProps {
   customers: Customer[];
   areCustomersLoading: boolean;
   companyProfile: CompanyProfile | null;
+  locations: string[];
 }
 
-export function AdvancedTransactionForm({ customers, areCustomersLoading, companyProfile }: AdvancedTransactionFormProps) {
+export function AdvancedTransactionForm({ customers, areCustomersLoading, companyProfile, locations }: AdvancedTransactionFormProps) {
   const { user } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -513,6 +514,9 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <datalist id="location-suggestions">
+          {locations?.map(loc => <option key={loc} value={loc} />)}
+        </datalist>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
           <div className="space-y-6">
              <FormItem>
@@ -632,8 +636,8 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                                           name="location"
                                           render={({ field }) => (
                                               <FormItem>
-                                                  <FormLabel>Location (Source of Gold)</FormLabel>
-                                                  <FormControl><Input placeholder="e.g. Mining District, Georgetown" {...field} /></FormControl>
+                                                  <FormLabel>Location</FormLabel>
+                                                  <FormControl><Input placeholder="e.g. Mining District, Georgetown" {...field} list="location-suggestions" /></FormControl>
                                                   <FormMessage />
                                               </FormItem>
                                           )}
@@ -652,8 +656,8 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                                         name="location"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Location (Source of Gold)</FormLabel>
-                                                <FormControl><Input placeholder="e.g. Mining District, Georgetown" {...field} /></FormControl>
+                                                <FormLabel>Location</FormLabel>
+                                                <FormControl><Input placeholder="e.g. Mining District, Georgetown" {...field} list="location-suggestions" /></FormControl>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
