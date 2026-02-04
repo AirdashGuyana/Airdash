@@ -145,36 +145,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
     const subscription = form.watch((values, { name, type }) => {
       if (type !== 'change' || !name) return;
       
-      let newTotal: number | null = null;
-
-      if (name === 'amountDwt' || name === 'priceDwt') {
-        const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const priceDwt = parseFloat(String(values.priceDwt) || '0');
-        if (amountDwt > 0 && priceDwt > 0) {
-          newTotal = parseFloat((amountDwt * priceDwt).toFixed(2));
-          if (newTotal !== values.total) {
-            form.setValue('total', newTotal, { shouldValidate: true });
-          }
-        }
-      }
-
-      const totalForTaxes = newTotal !== null ? newTotal : parseFloat(String(values.total) || '0');
-
-      if (name === 'amountDwt' || name === 'priceDwt' || name === 'total') {
-        if (totalForTaxes > 0) {
-            const g = totalForTaxes * 1.075;
-            const r = g * 0.05;
-            const t = g * 0.025;
-            if (Math.abs(g - (form.getValues('g') || 0)) > 0.01) form.setValue('g', parseFloat(g.toFixed(2)));
-            if (Math.abs(r - (form.getValues('r') || 0)) > 0.01) form.setValue('r', parseFloat(r.toFixed(2)));
-            if (Math.abs(t - (form.getValues('t') || 0)) > 0.01) form.setValue('t', parseFloat(t.toFixed(2)));
-        } else {
-            if (form.getValues('g') !== 0) form.setValue('g', 0);
-            if (form.getValues('r') !== 0) form.setValue('r', 0);
-            if (form.getValues('t') !== 0) form.setValue('t', 0);
-        }
-      }
-      
+      // Purity Calculation (independent)
       if (name === 'wetWeight' || name === 'dryWeight') {
         const wetWeight = parseFloat(String(values.wetWeight) || '0');
         const dryWeight = parseFloat(String(values.dryWeight) || '0');
@@ -185,6 +156,30 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             form.setValue('purity', finalPurity, { shouldValidate: true });
         } else {
             form.setValue('purity', 0, { shouldValidate: true });
+        }
+      }
+
+      // Main financial calculation
+      if (['amountDwt', 'priceDwt'].includes(name)) {
+        const amountDwt = parseFloat(String(values.amountDwt) || '0');
+        const priceDwt = parseFloat(String(values.priceDwt) || '0');
+
+        if (amountDwt > 0 && priceDwt > 0) {
+            const basePrice = amountDwt * priceDwt;
+            const g = basePrice * 1.075;
+            const r = g * 0.05;
+            const t = g * 0.025;
+            const finalTotal = g - r - t;
+            
+            form.setValue('g', parseFloat(g.toFixed(2)));
+            form.setValue('r', parseFloat(r.toFixed(2)));
+            form.setValue('t', parseFloat(t.toFixed(2)));
+            form.setValue('total', parseFloat(finalTotal.toFixed(2)));
+        } else {
+            form.setValue('g', 0);
+            form.setValue('r', 0);
+            form.setValue('t', 0);
+            form.setValue('total', 0);
         }
       }
     });
@@ -685,7 +680,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
              <FormField control={form.control} name="priceDwt" render={({ field }) => (<FormItem><FormLabel>Price DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('priceDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
             <FormField control={form.control} name="purity" render={({ field }) => (<FormItem><FormLabel>Purity (%)</FormLabel><FormControl><Input type="number" placeholder="0.0" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
              <FormField control={form.control} name="usRate" render={({ field }) => (<FormItem><FormLabel>US Rate</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('usRate', val)} /></div></FormControl><FormMessage /></FormItem>)} />
-             <FormField control={form.control} name="total" render={({ field }) => (<FormItem><FormLabel>Total</FormLabel><FormControl><div className="flex gap-2"><Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('total', val)} /></div></FormControl><FormMessage /></FormItem>)} />
+             <FormField control={form.control} name="total" render={({ field }) => (<FormItem><FormLabel>Total</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
         </div>
 
         <Accordion type="single" collapsible className="w-full">
