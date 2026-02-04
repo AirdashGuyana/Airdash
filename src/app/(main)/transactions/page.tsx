@@ -54,6 +54,7 @@ import { SimplifiedTransactionForm } from '@/components/transactions/simplified-
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { logActivity } from '@/lib/activity-log';
 
 
 const toTitleCase = (str: string) => {
@@ -245,7 +246,7 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
         columnStyles: { 1: { halign: 'right' } },
         head: [],
         didParseCell: (data) => {
-            if (data.row.raw?.[0] === 'Total') {
+            if (Array.isArray(data.row.raw) && data.row.raw[0] === 'Total') {
                 data.cell.styles.fillColor = '#000000';
                 data.cell.styles.textColor = '#FBBF24';
                 data.cell.styles.fontStyle = 'bold';
@@ -268,8 +269,8 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
         { label: 'ER$', value: formatCurrency(transaction.er) },
         { label: 'US Rate', value: formatCurrency(transaction.usRate) },
         { label: 'G$', value: formatCurrency(transaction.g) },
-        { label: 'R$', value: formatCurrency(transaction.r) },
-        { label: 'T$', value: formatCurrency(transaction.t) },
+        { label: 'R$ (5%)', value: formatCurrency(transaction.r) },
+        { label: 'T$ (2.5%)', value: formatCurrency(transaction.t) },
     ];
     
     const taxColWidth = (page_width - 30) / 5;

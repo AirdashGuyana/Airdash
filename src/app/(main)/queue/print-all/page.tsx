@@ -138,11 +138,11 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p className="font-medium">{formatCurrency(transaction.g)}</p>
                         </div>
                         <div className="space-y-1">
-                            <p className="text-muted-foreground">R$</p>
+                            <p className="text-muted-foreground">R$ (5%)</p>
                             <p className="font-medium">{formatCurrency(transaction.r)}</p>
                         </div>
                             <div className="space-y-1">
-                            <p className="text-muted-foreground">T$</p>
+                            <p className="text-muted-foreground">T$ (2.5%)</p>
                             <p className="font-medium">{formatCurrency(transaction.t)}</p>
                         </div>
                     </div>
