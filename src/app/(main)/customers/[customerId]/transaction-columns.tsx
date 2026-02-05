@@ -242,6 +242,8 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
                 return isValid(date) ? format(date, 'd MMMM yyyy, h:mm a') : dateStr;
             } catch { return dateStr; }
         };
+        const netDwt = transaction.amountDwt > 0 ? transaction.total / transaction.amountDwt : 0;
+
 
         const page_width = doc.internal.pageSize.getWidth();
         const page_center = page_width / 2;
@@ -325,7 +327,7 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
         if (transaction.dryWeight) summaryBody.push(['Dry Weight', transaction.dryWeight.toFixed(2)]);
         if (transaction.beforeSmelt) summaryBody.push(['Before Smelt', transaction.beforeSmelt.toFixed(2)]);
         summaryBody.push(['Amount (DWT)', transaction.amountDwt.toFixed(2)]);
-        summaryBody.push(['Gross DWT', formatCurrency(transaction.grossDwt)]);
+        summaryBody.push(['Net DWT', formatCurrency(netDwt)]);
         if (transaction.purity) summaryBody.push(['Purity', `${transaction.purity}%`]);
         summaryBody.push(['Total', formatCurrency(transaction.total)]);
 

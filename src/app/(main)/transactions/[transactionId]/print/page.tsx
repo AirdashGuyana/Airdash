@@ -47,6 +47,8 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
         }
     };
     
+    const netDwt = transaction.amountDwt > 0 ? transaction.total / transaction.amountDwt : 0;
+
     return (
          <Card className="print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid">
             <CardHeader className="p-6 print:p-4">
@@ -121,8 +123,8 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>{transaction.amountDwt.toFixed(2)}</p>
                         </div>
                          <div className="py-1.5 px-3 flex justify-between border-b">
-                            <p>Gross DWT</p>
-                            <p>{formatCurrency(transaction.grossDwt)}</p>
+                            <p>Net DWT</p>
+                            <p>{formatCurrency(netDwt)}</p>
                         </div>
                         {transaction.purity ? (
                             <div className="py-1.5 px-3 flex justify-between border-b">

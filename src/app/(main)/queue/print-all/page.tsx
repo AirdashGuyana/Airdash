@@ -49,6 +49,8 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
     };
     
     const fullName = `${customer.name}`;
+    const netDwt = transaction.amountDwt > 0 ? transaction.total / transaction.amountDwt : 0;
+
 
     return (
         <Card className="print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
@@ -103,8 +105,8 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>{transaction.amountDwt.toFixed(2)}</p>
                         </div>
                             <div className="py-2 px-6 flex justify-between">
-                            <p>Gross DWT</p>
-                            <p>{formatCurrency(transaction.grossDwt)}</p>
+                            <p>Net DWT</p>
+                            <p>{formatCurrency(netDwt)}</p>
                         </div>
                            {transaction.purity ? (
                                 <div className="py-2 px-6 flex justify-between">
