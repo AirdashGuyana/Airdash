@@ -72,7 +72,7 @@ export interface Transaction {
     sdNumber: string;
     district: string;
     amountDwt: number;
-    priceDwt: number;
+    grossDwt: number;
     purity?: number;
     total: number;
     er: number;

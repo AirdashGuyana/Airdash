@@ -44,7 +44,7 @@ const transactionFormSchema = z.object({
   date: z.string().min(1, { message: 'A date is required.' }),
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
-  priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
+  grossDwt: z.coerce.number().min(0, { message: 'Gross DWT must be a positive number.' }),
   purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
   netDwt: z.coerce.number().optional(),
@@ -110,7 +110,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       date: format(new Date(), "d MMMM yyyy, h:mm a"),
       district: '2',
       amountDwt: 0,
-      priceDwt: 0,
+      grossDwt: 0,
       purity: 0,
       total: 0,
       netDwt: 0,
@@ -162,12 +162,12 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       }
 
       // Main financial calculation
-      if (['amountDwt', 'priceDwt'].includes(name)) {
+      if (['amountDwt', 'grossDwt'].includes(name)) {
         const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const priceDwt = parseFloat(String(values.priceDwt) || '0');
+        const grossDwt = parseFloat(String(values.grossDwt) || '0');
 
-        if (amountDwt > 0 && priceDwt > 0) {
-            const g = amountDwt * priceDwt;
+        if (amountDwt > 0 && grossDwt > 0) {
+            const g = amountDwt * grossDwt;
             const r = g * 0.05;
             const t = g * 0.025;
             const finalTotal = g - (r + t);
@@ -440,7 +440,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             date: values.date,
             district: values.district,
             amountDwt: values.amountDwt,
-            priceDwt: values.priceDwt,
+            grossDwt: values.grossDwt,
             purity: values.purity,
             total: values.total,
             er: values.er,
@@ -683,7 +683,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
              <FormField control={form.control} name="amountDwt" render={({ field }) => (<FormItem><FormLabel>Amount DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('amountDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
-             <FormField control={form.control} name="priceDwt" render={({ field }) => (<FormItem><FormLabel>Price DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('priceDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
+             <FormField control={form.control} name="grossDwt" render={({ field }) => (<FormItem><FormLabel>Gross DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('grossDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
             <FormField control={form.control} name="purity" render={({ field }) => (<FormItem><FormLabel>Purity (%)</FormLabel><FormControl><Input type="number" placeholder="0.0" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
              <FormField control={form.control} name="total" render={({ field }) => (<FormItem><FormLabel>Total</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
              <FormField control={form.control} name="netDwt" render={({ field }) => (<FormItem><FormLabel>Net DWT</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />

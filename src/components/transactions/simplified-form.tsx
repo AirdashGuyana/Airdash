@@ -32,7 +32,7 @@ const fullSchema = z.object({
   date: z.string().min(1, { message: 'A date is required.' }),
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
-  priceDwt: z.coerce.number().min(0, { message: 'Price must be a positive number.' }),
+  grossDwt: z.coerce.number().min(0, { message: 'Gross DWT must be a positive number.' }),
   purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
   netDwt: z.coerce.number().optional(),
@@ -87,7 +87,7 @@ const allSteps: Step[] = [
     { id: 'district', name: 'District?', field: 'district' },
     { id: 'sdNumber', name: 'SD Number?', field: 'sdNumber' },
     { id: 'amountDwt', name: 'Amount (DWT)?', field: 'amountDwt' },
-    { id: 'priceDwt', name: 'Price per DWT?', field: 'priceDwt' },
+    { id: 'grossDwt', name: 'Gross per DWT?', field: 'grossDwt' },
     { id: 'usRate', name: 'US Rate?', field: 'usRate' },
     { id: 'optional_gateway', name: 'Add optional weights or ER$?', field: 'customerName' },
     { id: 'wetWeight', name: 'Wet Weight?', field: 'wetWeight' },
@@ -119,7 +119,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       date: format(new Date(), "d MMMM yyyy, h:mm a"),
       district: '2',
       amountDwt: 0,
-      priceDwt: 0,
+      grossDwt: 0,
       purity: 0,
       total: 0,
       netDwt: 0,
@@ -164,7 +164,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
       allSteps.find(s => s.id === 'district')!,
       allSteps.find(s => s.id === 'sdNumber')!,
       allSteps.find(s => s.id === 'amountDwt')!,
-      allSteps.find(s => s.id === 'priceDwt')!,
+      allSteps.find(s => s.id === 'grossDwt')!,
       allSteps.find(s => s.id === 'usRate')!,
       allSteps.find(s => s.id === 'optional_gateway')!
     );
@@ -197,11 +197,11 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     const subscription = form.watch((values) => {
         // Main financial calculation
         const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const priceDwt = parseFloat(String(values.priceDwt) || '0');
+        const grossDwt = parseFloat(String(values.grossDwt) || '0');
         let finalTotal = 0;
         
-        if (amountDwt > 0 && priceDwt > 0) {
-            const g = amountDwt * priceDwt;
+        if (amountDwt > 0 && grossDwt > 0) {
+            const g = amountDwt * grossDwt;
             const r = g * 0.05;
             const t = g * 0.025;
             finalTotal = g - (r + t);
@@ -438,7 +438,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                   <div className="flex justify-between"><span className="text-muted-foreground">SD Number:</span><span className="font-medium">{formData.sdNumber}</span></div>
                   <Separator />
                   <div className="flex justify-between"><span className="text-muted-foreground">Amount DWT:</span><span className="font-medium">{formData.amountDwt}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Price DWT:</span><span className="font-medium">{formatCurrency(formData.priceDwt)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Gross DWT:</span><span className="font-medium">{formatCurrency(formData.grossDwt)}</span></div>
                   <Separator />
                   <div className="flex justify-between text-2xl"><span className="text-muted-foreground">Total:</span><span className="font-bold">{formatCurrency(formData.total)}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Net DWT:</span><span className="font-medium">{formData.netDwt?.toFixed(2) || '0.00'}</span></div>
@@ -469,7 +469,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     }
 
     let inputType: "text" | "number" | "textarea" = "text";
-    if (['amountDwt', 'priceDwt', 'wetWeight', 'dryWeight', 'beforeSmelt', 'usRate', 'er'].includes(currentStep.field)) {
+    if (['amountDwt', 'grossDwt', 'wetWeight', 'dryWeight', 'beforeSmelt', 'usRate', 'er'].includes(currentStep.field)) {
         inputType = "number";
     }
     if (currentStep.id === 'address') {
@@ -523,7 +523,7 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
                 </Popover>
             </div>
         )
-    } else if (['amountDwt', 'priceDwt', 'wetWeight', 'dryWeight', 'beforeSmelt', 'usRate', 'er'].includes(currentStep.id)) {
+    } else if (['amountDwt', 'grossDwt', 'wetWeight', 'dryWeight', 'beforeSmelt', 'usRate', 'er'].includes(currentStep.id)) {
         inputComponent = (
              <FormField
                 key={currentStep.id}
@@ -619,5 +619,3 @@ export function SimplifiedTransactionForm({ customers, areCustomersLoading, comp
     </div>
   );
 }
-
-    

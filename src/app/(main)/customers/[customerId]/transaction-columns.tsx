@@ -167,10 +167,10 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
     cell: ({ row }) => <div className="text-right">{row.getValue('amountDwt')}</div>,
   },
   {
-    accessorKey: 'priceDwt',
-    header: 'Price (DWT)',
+    accessorKey: 'grossDwt',
+    header: 'Gross DWT',
      cell: ({ row }) => {
-      const amount = parseFloat(row.getValue('priceDwt'));
+      const amount = parseFloat(row.getValue('grossDwt'));
       const formatted = new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
@@ -325,7 +325,7 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
         if (transaction.dryWeight) summaryBody.push(['Dry Weight', transaction.dryWeight.toFixed(2)]);
         if (transaction.beforeSmelt) summaryBody.push(['Before Smelt', transaction.beforeSmelt.toFixed(2)]);
         summaryBody.push(['Amount (DWT)', transaction.amountDwt.toFixed(2)]);
-        summaryBody.push(['Price (DWT)', formatCurrency(transaction.priceDwt)]);
+        summaryBody.push(['Gross DWT', formatCurrency(transaction.grossDwt)]);
         if (transaction.purity) summaryBody.push(['Purity', `${transaction.purity}%`]);
         summaryBody.push(['Total', formatCurrency(transaction.total)]);
 

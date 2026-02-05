@@ -246,7 +246,7 @@
           "type": "number",
           "description": "The transaction amount in DWT."
         },
-        "priceDwt": {
+        "grossDwt": {
           "type": "number",
           "description": "The price per DWT."
         },
@@ -301,7 +301,7 @@
         "date",
         "district",
         "amountDwt",
-        "priceDwt",
+        "grossDwt",
         "total"
       ]
     },

@@ -230,7 +230,7 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
     if (transaction.dryWeight) summaryBody.push(['Dry Weight', transaction.dryWeight.toFixed(2)]);
     if (transaction.beforeSmelt) summaryBody.push(['Before Smelt', transaction.beforeSmelt.toFixed(2)]);
     summaryBody.push(['Amount (DWT)', transaction.amountDwt.toFixed(2)]);
-    summaryBody.push(['Price (DWT)', formatCurrency(transaction.priceDwt)]);
+    summaryBody.push(['Gross DWT', formatCurrency(transaction.grossDwt)]);
     if (transaction.purity) summaryBody.push(['Purity', `${transaction.purity}%`]);
     summaryBody.push(['Total', formatCurrency(transaction.total)]);
 

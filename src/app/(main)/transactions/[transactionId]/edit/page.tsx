@@ -39,7 +39,7 @@ const transactionFormSchema = z.object({
   date: z.string().min(1, { message: 'A date is required.'}),
   district: z.string().min(1, { message: 'District is required.' }),
   amountDwt: z.coerce.number().min(0),
-  priceDwt: z.coerce.number().min(0),
+  grossDwt: z.coerce.number().min(0),
   purity: z.coerce.number().min(0).optional(),
   total: z.coerce.number(),
   netDwt: z.coerce.number().optional(),
@@ -85,7 +85,7 @@ export default function EditTransactionPage() {
       date: '',
       district: '',
       amountDwt: 0,
-      priceDwt: 0,
+      grossDwt: 0,
       purity: 0,
       total: 0,
       netDwt: 0,
@@ -119,12 +119,12 @@ export default function EditTransactionPage() {
       }
 
       // Main financial calculation
-      if (['amountDwt', 'priceDwt'].includes(name)) {
+      if (['amountDwt', 'grossDwt'].includes(name)) {
         const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const priceDwt = parseFloat(String(values.priceDwt) || '0');
+        const grossDwt = parseFloat(String(values.grossDwt) || '0');
 
-        if (amountDwt > 0 && priceDwt > 0) {
-            const g = amountDwt * priceDwt;
+        if (amountDwt > 0 && grossDwt > 0) {
+            const g = amountDwt * grossDwt;
             const r = g * 0.05;
             const t = g * 0.025;
             const finalTotal = g - (r + t);
@@ -159,7 +159,7 @@ export default function EditTransactionPage() {
         date: transaction.date,
         district: transaction.district,
         amountDwt: transaction.amountDwt,
-        priceDwt: transaction.priceDwt,
+        grossDwt: transaction.grossDwt,
         purity: transaction.purity ?? 0,
         total: transaction.total,
         netDwt: parseFloat(netDwt.toFixed(2)),
@@ -308,10 +308,10 @@ export default function EditTransactionPage() {
                             />
                             <FormField
                             control={form.control}
-                            name="priceDwt"
+                            name="grossDwt"
                             render={({ field }) => (
                                 <FormItem>
-                                <FormLabel>Price DWT</FormLabel>
+                                <FormLabel>Gross DWT</FormLabel>
                                 <FormControl><Input type="number" {...field} /></FormControl>
                                 <FormMessage />
                                 </FormItem>
