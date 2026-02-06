@@ -77,7 +77,7 @@ service cloud.firestore {
       allow get: if true;
       allow list, delete: if isSignedIn();
       allow create: if isSignedIn() && incomingDataMatchesPathId(transactionId);
-      allow update: if isSignedIn() && idIsImmutable();
+      allow update: if isSignedIn();
     }
     
     /**
