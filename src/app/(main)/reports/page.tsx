@@ -41,7 +41,12 @@ export default function ReportsPage() {
   const monthlyReports = useMemo(() => {
     if (!transactions || !customers) return {};
 
-    const reports: { [month: string]: { customer: Customer; monthlyTotal: number }[] } = {};
+    // Intermediate structure to group by month and customer
+    const monthlyCustomerTotals: { 
+        [month: string]: { 
+            [customerId: string]: { customer: Customer; total: number; transactions: Transaction[] } 
+        } 
+    } = {};
 
     const customerMap = new Map(customers.map(c => [c.id, c]));
 
@@ -57,33 +62,46 @@ export default function ReportsPage() {
         if (isNaN(transactionDate.getTime())) return;
 
         const monthKey = format(transactionDate, 'MMMM yyyy');
-        if (!reports[monthKey]) {
-          reports[monthKey] = [];
+        if (!monthlyCustomerTotals[monthKey]) {
+          monthlyCustomerTotals[monthKey] = {};
         }
+        
+        const customer = customerMap.get(transaction.customerId);
+        if (!customer) return;
 
-        let customerReport = reports[monthKey].find(r => r.customer.id === transaction.customerId);
-
-        if (customerReport) {
-          customerReport.monthlyTotal += transaction.total;
-        } else {
-          const customer = customerMap.get(transaction.customerId);
-          if (customer) {
-            reports[monthKey].push({
-              customer: customer,
-              monthlyTotal: transaction.total,
-            });
-          }
+        if (!monthlyCustomerTotals[monthKey][transaction.customerId]) {
+          monthlyCustomerTotals[monthKey][transaction.customerId] = {
+            customer,
+            total: 0,
+            transactions: []
+          };
         }
+        
+        monthlyCustomerTotals[monthKey][transaction.customerId].total += transaction.total;
+        monthlyCustomerTotals[monthKey][transaction.customerId].transactions.push(transaction);
+
       } catch (e) {
         console.error("Could not parse date:", transaction.date, e);
       }
     });
 
-    // Filter and sort each month's report
-    for (const month in reports) {
-      reports[month] = reports[month]
+    // Final reports structure
+    const reports: { [month: string]: { customer: Customer; monthlyTotal: number; transactions: Transaction[] }[] } = {};
+    
+    // Filter, sort, and restructure the data
+    for (const month in monthlyCustomerTotals) {
+      const customerReports = Object.values(monthlyCustomerTotals[month])
+        .map(data => ({
+          customer: data.customer,
+          monthlyTotal: data.total,
+          transactions: data.transactions,
+        }))
         .filter(report => report.monthlyTotal > SALES_THRESHOLD)
         .sort((a, b) => b.monthlyTotal - a.monthlyTotal);
+
+      if (customerReports.length > 0) {
+        reports[month] = customerReports;
+      }
     }
     
     // Sort months chronologically
@@ -91,57 +109,94 @@ export default function ReportsPage() {
         return new Date(b).getTime() - new Date(a).getTime();
     });
 
-    const sortedReports: { [month: string]: { customer: Customer; monthlyTotal: number }[] } = {};
+    const sortedReports: { [month: string]: { customer: Customer; monthlyTotal: number; transactions: Transaction[] }[] } = {};
     for (const month of sortedMonths) {
         sortedReports[month] = reports[month];
     }
 
-
     return sortedReports;
   }, [transactions, customers]);
   
-  const handleDownloadPdf = (month: string, reportData: { customer: Customer; monthlyTotal: number }[]) => {
+  const handleDownloadPdf = (month: string, reportData: { customer: Customer; monthlyTotal: number; transactions: Transaction[] }[]) => {
     const doc = new jsPDF();
+    let finalY = 22; // Initial Y position
 
     doc.setFontSize(18);
-    doc.text(`Top Customer Report - ${month}`, 14, 22);
+    doc.text(`Top Customer Report - ${month}`, 14, finalY);
+    finalY += 10;
+    
+    doc.setFontSize(10);
+    doc.text(`Generated on: ${format(new Date(), 'd MMM yyyy, h:mm a')}`, 14, finalY);
+    finalY += 10;
 
-    const tableColumn = ["Account #", "Name", "TIN", "Monthly Total"];
-    const tableRows: any[][] = [];
+    reportData.forEach((item, index) => {
+        if (index > 0) {
+            doc.addPage();
+            finalY = 22;
+        }
 
-    reportData.forEach(item => {
-      const rowData = [
-        item.customer.accountNumber,
-        toTitleCase(item.customer.name),
-        item.customer.tin,
-        new Intl.NumberFormat('en-US', {
-          style: 'currency',
-          currency: 'USD',
-        }).format(item.monthlyTotal),
-      ];
-      tableRows.push(rowData);
+        // Customer Summary
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text(`Customer: ${toTitleCase(item.customer.name)}`, 14, finalY);
+        finalY += 7;
+
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`Account #: ${item.customer.accountNumber || 'N/A'}`, 14, finalY);
+        doc.text(`TIN: ${item.customer.tin || 'N/A'}`, 70, finalY);
+        doc.text(`Total for ${month}: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(item.monthlyTotal)}`, 130, finalY);
+        finalY += 10;
+
+        // Transactions Table
+        const tableColumn = [
+            "Date", "SD#", "District", "Amount DWT", "Gross DWT", "Total", "Purity (%)", "US Rate", "Wet W.", "Dry W.", "Before Smelt"
+        ];
+        const tableRows: any[][] = [];
+
+        item.transactions.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).forEach(tx => {
+            const rowData = [
+                format(new Date(tx.date), 'dd/MM/yy HH:mm'),
+                tx.sdNumber,
+                tx.district,
+                tx.amountDwt.toFixed(2),
+                tx.grossDwt.toFixed(2),
+                tx.total.toFixed(2),
+                tx.purity?.toFixed(2) || '-',
+                tx.usRate.toFixed(2),
+                tx.wetWeight?.toFixed(2) || '-',
+                tx.dryWeight?.toFixed(2) || '-',
+                tx.beforeSmelt?.toFixed(2) || '-',
+            ];
+            tableRows.push(rowData);
+        });
+
+        autoTable(doc, {
+            head: [tableColumn],
+            body: tableRows,
+            startY: finalY,
+            theme: 'grid',
+            headStyles: { fillColor: [35, 89, 70], fontSize: 8 },
+            styles: {
+              fontSize: 7,
+              cellPadding: 1.5,
+            },
+            columnStyles: {
+              3: { halign: 'right' },
+              4: { halign: 'right' },
+              5: { halign: 'right' },
+              6: { halign: 'right' },
+              7: { halign: 'right' },
+              8: { halign: 'right' },
+              9: { halign: 'right' },
+              10: { halign: 'right' },
+            }
+        });
     });
 
-    autoTable(doc, {
-      head: [tableColumn],
-      body: tableRows,
-      startY: 30,
-      theme: 'grid',
-      styles: {
-        halign: 'right',
-      },
-      headStyles: {
-        fillColor: [35, 89, 70],
-        halign: 'center'
-      },
-      columnStyles: {
-        1: { halign: 'left' },
-        2: { halign: 'left' },
-      }
-    });
-
-    doc.save(`Top_Customer_Report_${month.replace(' ', '_')}.pdf`);
+    doc.save(`Top_Customer_Report_${month.replace(' ', '_')}_Detailed.pdf`);
   };
+
 
   const isLoading = areCustomersLoading || areTransactionsLoading;
 
