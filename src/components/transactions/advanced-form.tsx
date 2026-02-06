@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import {
@@ -49,7 +48,7 @@ const transactionFormSchema = z.object({
   total: z.coerce.number(),
   netDwt: z.coerce.number().optional(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
-  usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
+  usRate: z.coerce.number().min(0.01, { message: 'US Rate is required and must be positive.' }),
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
   r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
@@ -134,14 +133,6 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       wetWeight: 0,
     },
   });
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      form.setValue('date', format(new Date(), "d MMMM yyyy, h:mm a"));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [form]);
   
   useEffect(() => {
     const subscription = form.watch((values, { name, type }) => {

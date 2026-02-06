@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import {
@@ -44,7 +43,7 @@ const transactionFormSchema = z.object({
   total: z.coerce.number(),
   netDwt: z.coerce.number().optional(),
   er: z.coerce.number().min(0),
-  usRate: z.coerce.number().min(0),
+  usRate: z.coerce.number().min(0.01, { message: 'US Rate is required and must be positive.' }),
   g: z.coerce.number().min(0),
   r: z.coerce.number().min(0),
   t: z.coerce.number().min(0),
@@ -465,10 +464,3 @@ export default function EditTransactionPage() {
     </div>
   );
 }
-    
-
-    
-
-    
-
-    

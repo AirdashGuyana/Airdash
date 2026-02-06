@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -37,7 +36,7 @@ const fullSchema = z.object({
   total: z.coerce.number(),
   netDwt: z.coerce.number().optional(),
   er: z.coerce.number().min(0, { message: 'ER$ must be a positive number.' }),
-  usRate: z.coerce.number().min(0, { message: 'US Rate must be a positive number.' }),
+  usRate: z.coerce.number().min(0.01, { message: 'US Rate is required and must be positive.' }),
   g: z.coerce.number().min(0, { message: 'G$ must be a positive number.' }),
   r: z.coerce.number().min(0, { message: 'R$ must be a positive number.' }),
   t: z.coerce.number().min(0, { message: 'T$ must be a positive number.' }),
