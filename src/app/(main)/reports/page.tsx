@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Loader2, Download } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
-import { format, parse } from 'date-fns';
+import { format, parse, isValid } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -153,10 +153,30 @@ export default function ReportsPage() {
             "Date", "SD#", "District", "Amount DWT", "Gross DWT", "Total", "Purity (%)", "US Rate", "Wet W.", "Dry W.", "Before Smelt"
         ];
         const tableRows: any[][] = [];
+        
+        const safeParseDate = (dateStr: string): Date | null => {
+            try {
+                let date: Date;
+                if (dateStr.includes('.')) {
+                    date = parse(dateStr, 'dd.MM.yyyy', new Date());
+                } else {
+                    date = new Date(dateStr);
+                }
+                return isValid(date) ? date : null;
+            } catch {
+                return null;
+            }
+        };
 
-        item.transactions.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).forEach(tx => {
+        item.transactions.sort((a, b) => {
+            const dateA = safeParseDate(a.date);
+            const dateB = safeParseDate(b.date);
+            if (!dateA || !dateB) return 0;
+            return dateA.getTime() - dateB.getTime();
+        }).forEach(tx => {
+            const txDate = safeParseDate(tx.date);
             const rowData = [
-                format(new Date(tx.date), 'dd/MM/yy HH:mm'),
+                txDate ? format(txDate, 'dd/MM/yy HH:mm') : tx.date,
                 tx.sdNumber,
                 tx.district,
                 (tx.amountDwt ?? 0).toFixed(2),
