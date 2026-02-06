@@ -143,9 +143,30 @@ export default function ReportsPage() {
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
-        doc.text(`Account #: ${item.customer.accountNumber || 'N/A'}`, 14, finalY);
-        doc.text(`TIN: ${item.customer.tin || 'N/A'}`, 70, finalY);
-        doc.text(`Total for ${month}: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(item.monthlyTotal)}`, 130, finalY);
+        
+        const col1x = 14;
+        const col2x = 80;
+
+        doc.text(`Account #: ${item.customer.accountNumber || 'N/A'}`, col1x, finalY);
+        doc.text(`TIN: ${item.customer.tin || 'N/A'}`, col2x, finalY);
+        finalY += 5;
+        
+        doc.text(`${item.customer.idType}: ${item.customer.idNumber}`, col1x, finalY);
+        if (item.customer.phoneNumber) {
+          doc.text(`Phone: ${item.customer.phoneNumber}`, col2x, finalY);
+        }
+        finalY += 5;
+        
+        if (item.customer.address) {
+          const addressLines = doc.splitTextToSize(`Address: ${item.customer.address}`, doc.internal.pageSize.getWidth() - 30);
+          doc.text(addressLines, col1x, finalY);
+          finalY += (addressLines.length * 4);
+        }
+        
+        finalY += 2; // small gap
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.text(`Total for ${month}: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(item.monthlyTotal)}`, col1x, finalY);
         finalY += 10;
 
         // Transactions Table
@@ -155,6 +176,7 @@ export default function ReportsPage() {
         const tableRows: any[][] = [];
         
         const safeParseDate = (dateStr: string): Date | null => {
+            if (!dateStr) return null;
             try {
                 let date: Date;
                 if (dateStr.includes('.')) {
