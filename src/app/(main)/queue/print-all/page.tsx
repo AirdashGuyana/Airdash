@@ -104,7 +104,11 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             <p>Amount (DWT)</p>
                             <p>{transaction.amountDwt.toFixed(2)}</p>
                         </div>
-                            <div className="py-2 px-6 flex justify-between">
+                        <div className="py-2 px-6 flex justify-between">
+                            <p>Gross DWT</p>
+                            <p>{formatCurrency(transaction.grossDwt)}</p>
+                        </div>
+                        <div className="py-2 px-6 flex justify-between">
                             <p>Net DWT</p>
                             <p>{formatCurrency(netDwt)}</p>
                         </div>

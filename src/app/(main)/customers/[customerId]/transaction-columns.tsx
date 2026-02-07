@@ -327,6 +327,7 @@ export const getTransactionColumns = (customer: Customer, companyProfile: Compan
         if (transaction.dryWeight) summaryBody.push(['Dry Weight', transaction.dryWeight.toFixed(2)]);
         if (transaction.beforeSmelt) summaryBody.push(['Before Smelt', transaction.beforeSmelt.toFixed(2)]);
         summaryBody.push(['Amount (DWT)', transaction.amountDwt.toFixed(2)]);
+        summaryBody.push(['Gross DWT', formatCurrency(transaction.grossDwt)]);
         summaryBody.push(['Net DWT', formatCurrency(netDwt)]);
         if (transaction.purity) summaryBody.push(['Purity', `${transaction.purity}%`]);
         summaryBody.push(['Total', formatCurrency(transaction.total)]);

@@ -123,6 +123,10 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             <p>{transaction.amountDwt.toFixed(2)}</p>
                         </div>
                          <div className="py-1.5 px-3 flex justify-between border-b">
+                            <p>Gross DWT</p>
+                            <p>{formatCurrency(transaction.grossDwt)}</p>
+                        </div>
+                         <div className="py-1.5 px-3 flex justify-between border-b">
                             <p>Net DWT</p>
                             <p>{formatCurrency(netDwt)}</p>
                         </div>
