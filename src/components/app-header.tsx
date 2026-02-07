@@ -20,8 +20,6 @@ import { doc } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import Link from 'next/link';
 import { Separator } from './ui/separator';
-import { GoldPriceChart } from './gold-price-chart';
-import { GydUsdRate } from './gyd-usd-rate';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { cn, generateColorFromString } from '@/lib/utils';
 import { useUnreadChats } from '@/hooks/use-unread-chats';
@@ -85,11 +83,6 @@ export function AppHeader() {
         </Sheet>
       
       <div className="flex-1" />
-
-      <div className="hidden items-center gap-6 sm:flex">
-          <GoldPriceChart />
-          <GydUsdRate />
-      </div>
 
       <Button asChild variant="ghost" size="icon" className="relative hidden sm:inline-flex">
         <Link href="/chat">

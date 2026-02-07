@@ -7,7 +7,6 @@ import { LandingHeader } from '@/components/landing-header';
 import { doc, getDoc } from 'firebase/firestore';
 import { LandingPageSettings, CompanyProfile } from '@/lib/types';
 import { initializeFirebase } from '@/firebase/server-init';
-import { LiveRates } from '@/components/live-rates';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -123,9 +122,6 @@ export default async function LandingPage() {
                 </div>
             </div>
         </section>
-
-        {/* Live Rates Section */}
-        <LiveRates />
         
         {/* About Section */}
          <section className="w-full py-12 md:py-24 lg:py-32 bg-card/50">
