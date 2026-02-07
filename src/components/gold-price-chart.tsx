@@ -9,7 +9,7 @@ interface PriceData {
   time: Date;
 }
 
-const POLLING_INTERVAL = 15000; // 15 seconds
+const POLLING_INTERVAL = 60000; // 60 seconds
 const MAX_DATAPOINTS = 30;
 
 const fetchLiveGoldPrice = async (): Promise<number> => {

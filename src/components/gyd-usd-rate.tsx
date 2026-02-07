@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 
-const POLLING_INTERVAL = 15000; // 15 seconds
+const POLLING_INTERVAL = 60000; // 60 seconds
 
 const fetchLiveUsdGydRate = async (): Promise<number> => {
     // Fetch from our own API route which acts as a proxy
