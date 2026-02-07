@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { Camera, Plus, UserPlus, List, BarChart } from 'lucide-react';
+import { Camera, Plus, UserPlus, List, BarChart as BarChartIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { QuickIdCaptureDialog } from '@/components/dashboard/quick-id-capture-dialog';
 import { AddCustomerDialog } from '@/components/customers/add-customer-dialog';
@@ -55,7 +56,7 @@ export function QuickActionsBar() {
             ) : (
                  <Button asChild variant="outline" className="flex flex-col h-28 w-full items-center justify-center gap-2 bg-chart-1/10 text-chart-1 hover:bg-chart-1/20 hover:text-chart-1 border-chart-1/20">
                     <Link href="/reports">
-                        <BarChart className="h-7 w-7" />
+                        <BarChartIcon className="h-7 w-7" />
                         <span className="text-sm font-semibold text-center">View Reports</span>
                     </Link>
                 </Button>

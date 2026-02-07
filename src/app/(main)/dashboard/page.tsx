@@ -8,18 +8,15 @@ import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, User, UserCheck, DollarSign, ArrowRight, TrendingUp, Receipt, MoreHorizontal, Printer, Trash2, Download } from 'lucide-react';
+import { Loader2, User, UserCheck, DollarSign, ArrowRight, Receipt, MoreHorizontal, Printer, Trash2, Download } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
-import { format, parse, startOfMonth, getMonth, getYear, isValid } from 'date-fns';
+import { format, parse, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Bar, BarChart, Line, LineChart, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
+import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/skeleton';
+
 import { QuickActionsBar } from '@/components/dashboard/quick-actions-bar';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
@@ -42,11 +39,18 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useDoc } from '@/firebase/firestore/use-doc';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+
+const SalesChart = dynamic(() => import('@/components/dashboard/SalesChart').then(mod => mod.SalesChart), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[250px] w-full" />,
+});
+
+const TransactionsChart = dynamic(() => import('@/components/dashboard/TransactionsChart').then(mod => mod.TransactionsChart), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[250px] w-full" />,
+});
 
 
 const SALES_THRESHOLD = 2000000;
@@ -122,6 +126,9 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
   const { toast } = useToast();
 
   const handleDownloadPdf = async () => {
+    const { default: jsPDF } = await import('jspdf');
+    const { default: autoTable } = await import('jspdf-autotable');
+
     if (!customers || !companyProfile) {
         toast({ variant: "destructive", title: "Error", description: "Data not ready for PDF generation." });
         return;
@@ -532,15 +539,7 @@ export default function DashboardPage() {
               <CardDescription>Total sales over the last 6 months.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                <BarChart data={monthlyChartData} accessibilityLayer>
-                   <CartesianGrid vertical={false} />
-                   <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
-                   <YAxis tickFormatter={(value) => `$${value / 1000}k`} />
-                  <ChartTooltip content={<ChartTooltipContent hideIndicator />} />
-                  <Bar dataKey="totalSales" fill="var(--color-totalSales)" radius={4} />
-                </BarChart>
-              </ChartContainer>
+                <SalesChart data={monthlyChartData} config={chartConfig} />
             </CardContent>
           </Card>
           <Card>
@@ -549,15 +548,7 @@ export default function DashboardPage() {
               <CardDescription>Number of transactions over the last 6 months.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                <LineChart data={monthlyChartData} accessibilityLayer>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
-                  <YAxis />
-                  <ChartTooltip content={<ChartTooltipContent hideIndicator />} />
-                  <Line type="monotone" dataKey="transactions" stroke="var(--color-transactions)" strokeWidth={2} dot={true} />
-                </LineChart>
-              </ChartContainer>
+                <TransactionsChart data={monthlyChartData} config={chartConfig} />
             </CardContent>
           </Card>
         </div>
