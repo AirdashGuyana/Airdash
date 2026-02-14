@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -133,6 +132,14 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       wetWeight: 0,
     },
   });
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      form.setValue('date', format(new Date(), "d MMMM yyyy, h:mm a"));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [form]);
   
   useEffect(() => {
     const subscription = form.watch((values, { name, type }) => {
