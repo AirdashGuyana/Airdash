@@ -97,7 +97,10 @@
     }
     .print-bw-card .print-total-row {
         background-color: #000 !important;
-        color: #fff !important;
+        color: white !important;
+    }
+    .print-bw-card .print-total-row * {
+        color: white !important;
     }
     .print-bw-card .bg-red-500,
     .print-bw-card .bg-yellow-400,
