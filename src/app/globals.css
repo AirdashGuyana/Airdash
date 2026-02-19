@@ -89,3 +89,22 @@
     }
   }
 }
+
+@media print {
+    .print-bw {
+        -webkit-filter: grayscale(100%);
+        filter: grayscale(100%);
+    }
+    .print-bw-card .print-total-row {
+        background-color: #000 !important;
+        color: #fff !important;
+    }
+    .print-bw-card .bg-red-500,
+    .print-bw-card .bg-yellow-400,
+    .print-bw-card .bg-green-500 {
+        background-color: #333 !important;
+    }
+    .print-bw-card .text-primary {
+      color: black !important;
+    }
+}

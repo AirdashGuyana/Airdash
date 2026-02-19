@@ -37,6 +37,7 @@ const companyProfileSchema = z.object({
     tin: z.string().optional(),
     masterPin: z.string().optional(),
     enablePrintQueue: z.boolean().default(true).optional(),
+    receiptPrintColor: z.boolean().default(true).optional(),
     notificationSoundUrl: z.string().url().optional().or(z.literal('')),
 });
 const heroSettingsSchema = z.object({ heroHeading: z.string().optional(), heroDescription: z.string().optional(), heroButtonText: z.string().optional(), heroButtonLink: z.string().optional(), heroImageUrl: z.string().optional() });
@@ -722,7 +723,7 @@ function CompanyProfileForm() {
 
     const form = useForm<z.infer<typeof companyProfileSchema>>({
         resolver: zodResolver(companyProfileSchema),
-        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "", masterPin: "", enablePrintQueue: true, notificationSoundUrl: "" },
+        defaultValues: { name: "", address: "", phone: "", logoUrl: "", email: "", website: "", tin: "", masterPin: "", enablePrintQueue: true, receiptPrintColor: true, notificationSoundUrl: "" },
     });
 
     useEffect(() => {
@@ -834,6 +835,29 @@ function CompanyProfileForm() {
                                         </FormLabel>
                                         <FormDescription>
                                             Enable to send transactions to a queue for batch printing. Disable for remote offices.
+                                        </FormDescription>
+                                    </div>
+                                    <FormControl>
+                                        <Switch
+                                            checked={field.value}
+                                            onCheckedChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
+                         <Separator />
+                        <FormField
+                            control={form.control}
+                            name="receiptPrintColor"
+                            render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                    <div className="space-y-0.5">
+                                        <FormLabel className="text-base">
+                                            Color Receipts
+                                        </FormLabel>
+                                        <FormDescription>
+                                            Enable for full color receipts. Disable for black and white printing.
                                         </FormDescription>
                                     </div>
                                     <FormControl>

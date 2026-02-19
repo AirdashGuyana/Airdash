@@ -353,6 +353,10 @@
           "type": "boolean",
           "description": "Enable or disable the transaction print queue."
         },
+        "receiptPrintColor": {
+          "type": "boolean",
+          "description": "Enable to print receipts in color, disable for black and white."
+        },
         "notificationSoundUrl": {
             "type": "string",
             "format": "uri",

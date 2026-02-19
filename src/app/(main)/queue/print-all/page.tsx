@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { QRCode } from '@/components/qrcode';
+import { cn } from '@/lib/utils';
 
 
 function SingleReceipt({ transaction, customer, companyProfile }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null }) {
@@ -50,10 +51,14 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
     
     const fullName = `${customer.name}`;
     const netDwt = transaction.amountDwt > 0 ? transaction.total / transaction.amountDwt : 0;
+    const isColor = companyProfile?.receiptPrintColor ?? true;
 
 
     return (
-        <Card className="print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8">
+        <Card className={cn(
+            "print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8",
+            !isColor && "print-bw-card"
+        )}>
             <CardHeader className="p-6 print:p-4">
                 <div className="flex justify-between items-start gap-4 print:gap-3">
                      <div className="flex items-center gap-4">
@@ -63,7 +68,10 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                             </div>
                         ) : null}
                         <div>
-                            <h1 className="text-3xl print:text-2xl font-bold text-primary">{companyProfile?.name || 'Adroit Admin'}</h1>
+                            <h1 className={cn(
+                                "text-3xl print:text-2xl font-bold",
+                                isColor && "text-primary"
+                            )}>{companyProfile?.name || 'Adroit Admin'}</h1>
                             <p className="text-muted-foreground">Transaction Receipt</p>
                         </div>
                     </div>
@@ -228,6 +236,9 @@ export default function PrintAllReceiptsPage() {
   const queueRef = useMemoFirebase(() => doc(firestore, 'queues', 'print_queue'), [firestore]);
   const { data: queue, isLoading: isQueueLoading } = useDoc<Queue>(queueRef);
 
+  const companyProfileRef = useMemoFirebase(() => doc(firestore, 'company_profile', 'main'), [firestore]);
+  const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
   useEffect(() => {
     if (!isQueueLoading && queue) {
       const idsToProcess = queue.transactionIds || [];
@@ -269,7 +280,7 @@ export default function PrintAllReceiptsPage() {
     }
   }, [isQueueLoading, queue, firestore, user, queueRef]);
 
-  if (isLoading) {
+  if (isLoading || isProfileLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin mr-2" /> Preparing batch for printing...
@@ -277,8 +288,13 @@ export default function PrintAllReceiptsPage() {
     );
   }
 
+  const isColor = companyProfile?.receiptPrintColor ?? true;
+
   return (
-    <div className="bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
+    <div className={cn(
+        "bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white",
+        !isColor && "print-bw"
+    )}>
         <style jsx global>{`
             @media print {
                 .light, .dark {

@@ -102,6 +102,7 @@ export interface CompanyProfile {
   tin?: string;
   masterPin?: string;
   enablePrintQueue?: boolean;
+  receiptPrintColor?: boolean;
   notificationSoundUrl?: string;
 }
 

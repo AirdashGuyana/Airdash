@@ -16,6 +16,7 @@ import { format, isValid, parse } from 'date-fns';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { QRCode } from '@/components/qrcode';
+import { cn } from '@/lib/utils';
 
 
 const toTitleCase = (str: string) => {
@@ -48,9 +49,13 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
     };
     
     const netDwt = transaction.amountDwt > 0 ? transaction.total / transaction.amountDwt : 0;
+    const isColor = companyProfile?.receiptPrintColor ?? true;
 
     return (
-         <Card className="print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid">
+         <Card className={cn(
+            "print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid",
+            !isColor && "print-bw-card"
+        )}>
             <CardHeader className="p-6 print:p-4">
                 <div className="flex justify-between items-start gap-4 print:gap-3">
                     <div className="flex items-center gap-4">
@@ -60,7 +65,10 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                             </div>
                         ) : null}
                         <div>
-                            <h1 className="text-2xl print:text-xl font-bold">{companyProfile?.name || 'Adroit Admin'}</h1>
+                            <h1 className={cn(
+                                "text-2xl print:text-xl font-bold",
+                                isColor && "text-primary"
+                            )}>{companyProfile?.name || 'Adroit Admin'}</h1>
                             <p className="text-sm text-muted-foreground print:text-xs">Transaction Receipt</p>
                         </div>
                     </div>
@@ -241,6 +249,7 @@ export default function PrintReceiptPage() {
   }, [transactionId]);
 
   const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
+  const isColor = companyProfile?.receiptPrintColor ?? true;
 
   if (isLoading) {
     return (
@@ -262,7 +271,10 @@ export default function PrintReceiptPage() {
   }
   
   return (
-    <div className="bg-gray-100 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white">
+    <div className={cn(
+        "bg-gray-100 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white",
+        !isColor && "print-bw"
+    )}>
         <style jsx global>{`
             @media print {
                 .light, .dark {
