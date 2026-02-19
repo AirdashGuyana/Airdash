@@ -98,10 +98,13 @@ const DeleteTransactionAction = ({ transactionId, customerName }: { transactionI
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <div className="relative flex w-full cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive">
+        <DropdownMenuItem
+          className="text-destructive"
+          onSelect={(e) => e.preventDefault()}
+        >
           <Trash2 className="mr-2 h-4 w-4" />
           Delete
-        </div>
+        </DropdownMenuItem>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
