@@ -239,6 +239,7 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
     if (transaction.dryWeight) summaryBody.push(['Dry Weight', transaction.dryWeight.toFixed(2)]);
     if (transaction.beforeSmelt) summaryBody.push(['Before Smelt', transaction.beforeSmelt.toFixed(2)]);
     summaryBody.push(['Amount (DWT)', transaction.amountDwt.toFixed(2)]);
+    summaryBody.push(['Gross DWT', formatCurrency(transaction.grossDwt)]);
     summaryBody.push(['Net DWT', formatCurrency(netDwt)]);
     if (transaction.purity) summaryBody.push(['Purity', `${transaction.purity}%`]);
     summaryBody.push(['Total', formatCurrency(transaction.total)]);
@@ -311,7 +312,7 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
     doc.text(companyProfile.name, page_center, y, { align: 'center' });
     y += 3;
     if (companyProfile.tin) {
-      doc.text(`TIN: ${companyProfile.tin}`, page_center, y, { align: 'center' });
+      doc.text(`License No.: ${companyProfile.tin}`, page_center, y, { align: 'center' });
       y+= 3;
     }
     const footerLine2 = [companyProfile.email, companyProfile.website].filter(Boolean).join(' | ');

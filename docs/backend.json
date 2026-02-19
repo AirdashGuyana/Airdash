@@ -343,7 +343,7 @@
         },
         "tin": {
             "type": "string",
-            "description": "The company's Taxpayer Identification Number."
+            "description": "The company's License Number."
         },
         "masterPin": {
             "type": "string",

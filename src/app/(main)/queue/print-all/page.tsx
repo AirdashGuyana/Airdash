@@ -175,7 +175,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
 
                 <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4 space-y-0.5">
                     <p className="font-semibold">{companyProfile?.name}</p>
-                    {companyProfile?.tin && <p>TIN: {companyProfile.tin}</p>}
+                    {companyProfile?.tin && <p>License No.: {companyProfile.tin}</p>}
                     <p>
                         {companyProfile?.email ? `Email: ${companyProfile.email}` : ''}
                         {companyProfile?.email && companyProfile.website ? ' | ' : ''}

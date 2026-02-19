@@ -789,7 +789,7 @@ function CompanyProfileForm() {
                         <FormField control={form.control} name="phone" render={({ field }) => (<FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="email" render={({ field }) => (<FormItem><FormLabel>Company Email</FormLabel><FormControl><Input placeholder="contact@company.com" {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="website" render={({ field }) => (<FormItem><FormLabel>Company Website</FormLabel><FormControl><Input placeholder="https://company.com" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={form.control} name="tin" render={({ field }) => (<FormItem><FormLabel>Company TIN</FormLabel><FormControl><Input placeholder="123456789" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={form.control} name="tin" render={({ field }) => (<FormItem><FormLabel>License No.</FormLabel><FormControl><Input placeholder="123456789" {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <div className="space-y-2">
                             <FormLabel>Company Logo</FormLabel>
                             <div className="flex items-center gap-4">
