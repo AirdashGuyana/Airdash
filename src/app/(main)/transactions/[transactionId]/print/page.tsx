@@ -144,9 +144,9 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                                 <p>{transaction.purity}%</p>
                             </div>
                         ) : null}
-                         <div className="py-2 px-3 flex justify-between bg-black text-primary font-bold print-total-row">
-                            <p>Total</p>
-                            <p>{formatCurrency(transaction.total)}</p>
+                         <div className="py-2 px-3 flex justify-between bg-black text-primary-foreground font-bold print-total-row">
+                            <p className="text-primary-foreground">Total</p>
+                            <p className="text-primary-foreground">{formatCurrency(transaction.total)}</p>
                         </div>
                        </div>
                     </div>
@@ -223,7 +223,10 @@ export default function PrintReceiptPage() {
   const { transactionId } = useParams();
   const firestore = useFirestore();
   const router = useRouter();
-  const [url, setUrl] = useState<string | null>(null);
+  
+  const url = (typeof window !== 'undefined' && transactionId)
+    ? `${window.location.origin}/verify/receipt/${transactionId as string}`
+    : null;
 
   const transactionRef = useMemoFirebase(() => {
     if (!firestore || !transactionId) return null;
@@ -241,12 +244,6 @@ export default function PrintReceiptPage() {
   
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && transactionId) {
-        setUrl(`${window.location.origin}/verify/receipt/${transactionId as string}`);
-    }
-  }, [transactionId]);
 
   const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
   const isColor = companyProfile?.receiptPrintColor ?? true;
@@ -312,7 +309,9 @@ export default function PrintReceiptPage() {
                 }
                 .print-total-row {
                     background-color: black !important;
-                    color: hsl(var(--primary)) !important;
+                }
+                .print-total-row > p {
+                    color: white !important;
                 }
             }
         `}</style>

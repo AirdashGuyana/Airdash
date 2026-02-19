@@ -22,13 +22,9 @@ import { cn } from '@/lib/utils';
 
 
 function SingleReceipt({ transaction, customer, companyProfile }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null }) {
-    const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (typeof window !== 'undefined' && transaction.id) {
-            setQrCodeUrl(`${window.location.origin}/verify/receipt/${transaction.id}`);
-        }
-    }, [transaction.id]);
+    const qrCodeUrl = (typeof window !== 'undefined' && transaction.id)
+        ? `${window.location.origin}/verify/receipt/${transaction.id}`
+        : null;
 
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
@@ -126,9 +122,9 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                                     <p>{transaction.purity}%</p>
                                 </div>
                             ) : null}
-                            <div className="py-2 px-6 flex justify-between bg-black text-primary font-bold print-total-row">
-                                <p>Total</p>
-                                <p>{formatCurrency(transaction.total)}</p>
+                            <div className="py-2 px-6 flex justify-between bg-black text-primary-foreground font-bold print-total-row">
+                                <p className="text-primary-foreground">Total</p>
+                                <p className="text-primary-foreground">{formatCurrency(transaction.total)}</p>
                             </div>
                         </div>
                     </div>
@@ -333,7 +329,9 @@ export default function PrintAllReceiptsPage() {
                 }
                 .print-total-row {
                     background-color: black !important;
-                    color: hsl(var(--primary)) !important;
+                }
+                .print-total-row > p {
+                    color: white !important;
                 }
             }
         `}</style>
