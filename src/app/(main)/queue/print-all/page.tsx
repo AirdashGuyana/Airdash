@@ -55,33 +55,33 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
             "print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid mb-8",
             !isColor && "print-bw-card"
         )}>
-            <CardHeader className="p-6 print:p-4">
-                <div className="flex justify-between items-start gap-4 print:gap-3">
+            <CardHeader className="p-6 print:p-2">
+                <div className="flex justify-between items-start gap-4 print:gap-2">
                      <div className="flex items-center gap-4">
                         {companyProfile?.logoUrl ? (
-                            <div className="relative h-20 w-20 rounded-full overflow-hidden">
+                            <div className="relative h-16 w-16 print:h-14 print:w-14 rounded-full overflow-hidden">
                                 <Image src={companyProfile.logoUrl} alt="Company Logo" fill className="object-cover" />
                             </div>
                         ) : null}
                         <div>
                             <h1 className={cn(
-                                "text-3xl print:text-2xl font-bold",
+                                "text-2xl print:text-lg font-bold",
                                 isColor && "text-primary"
                             )}>{companyProfile?.name || 'Adroit Admin'}</h1>
-                            <p className="text-muted-foreground">Transaction Receipt</p>
+                            <p className="text-sm text-muted-foreground">Transaction Receipt</p>
                         </div>
                     </div>
                     <div className="text-left sm:text-right">
-                        <p className="font-semibold">{formatDate(transaction.date)}</p>
-                        <p className="text-sm text-muted-foreground break-all">Transaction ID: {transaction.id}</p>
+                        <p className="font-semibold text-sm print:text-xs">{formatDate(transaction.date)}</p>
+                        <p className="text-xs text-muted-foreground print:text-[9px] break-all">Transaction ID: {transaction.id}</p>
                     </div>
                 </div>
             </CardHeader>
-            <CardContent className="p-6 space-y-4 print:p-4 print:space-y-4">
-                 <div className="grid sm:grid-cols-2 gap-6 print:gap-4">
+            <CardContent className="p-6 space-y-3 print:p-2 print:space-y-2">
+                 <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-sm print:text-xs">
                         <div>
-                        <h3 className="font-semibold mb-2 print:mb-1.5">Customer Details</h3>
-                        <div className="text-sm text-muted-foreground space-y-1">
+                        <h3 className="font-semibold mb-1 print:mb-0.5">Customer Details</h3>
+                        <div className="space-y-0.5 text-muted-foreground">
                             <p className="font-medium text-foreground">{fullName}</p>
                             {customer.address && <p>{customer.address}</p>}
                             {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
@@ -90,8 +90,8 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                         </div>
                     </div>
                     <div>
-                            <h3 className="font-semibold mb-2 print:mb-1.5">Transaction Info</h3>
-                            <div className="text-sm text-muted-foreground space-y-1">
+                            <h3 className="font-semibold mb-1 print:mb-0.5">Transaction Info</h3>
+                            <div className="space-y-0.5 text-muted-foreground">
                             <p>District: {transaction.district}</p>
                             <p>SD Number: {transaction.sdNumber}</p>
                             </div>
@@ -101,83 +101,101 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 <Separator />
 
                 <div>
-                    <h3 className="font-semibold mb-2 print:mb-1.5">Purchase Summary</h3>
-                    <div className="flow-root">
-                        <div className="-mx-6 -my-2">
-                        <div className="py-2 px-6 flex justify-between">
+                    <h3 className="font-semibold mb-1 print:mb-0.5 text-sm">Purchase Summary</h3>
+                     <div className="flow-root text-sm print:text-xs">
+                       <div className="border rounded-md">
+                        {transaction.wetWeight && (
+                            <div className="py-1 px-2 flex justify-between border-b">
+                                <p>Wet Weight</p>
+                                <p>{transaction.wetWeight.toFixed(2)}</p>
+                            </div>
+                        )}
+                        {transaction.dryWeight && (
+                            <div className="py-1 px-2 flex justify-between border-b">
+                                <p>Dry Weight</p>
+                                <p>{transaction.dryWeight.toFixed(2)}</p>
+                            </div>
+                        )}
+                        {transaction.beforeSmelt && (
+                            <div className="py-1 px-2 flex justify-between border-b">
+                                <p>Before Smelt</p>
+                                <p>{transaction.beforeSmelt.toFixed(2)}</p>
+                            </div>
+                        )}
+                        <div className="py-1 px-2 flex justify-between border-y">
                             <p>Amount (DWT)</p>
                             <p>{transaction.amountDwt.toFixed(2)}</p>
                         </div>
-                        <div className="py-2 px-6 flex justify-between">
+                         <div className="py-1 px-2 flex justify-between border-b">
                             <p>Gross DWT</p>
                             <p>{formatCurrency(transaction.grossDwt)}</p>
                         </div>
-                        <div className="py-2 px-6 flex justify-between">
+                         <div className="py-1 px-2 flex justify-between border-b">
                             <p>Net DWT</p>
                             <p>{formatCurrency(netDwt)}</p>
                         </div>
-                           {transaction.purity ? (
-                                <div className="py-2 px-6 flex justify-between">
-                                    <p>Purity</p>
-                                    <p>{transaction.purity}%</p>
-                                </div>
-                            ) : null}
-                            <div className="py-2 px-6 flex justify-between bg-black text-primary-foreground font-bold print-total-row">
-                                <p className="text-primary-foreground">Total</p>
-                                <p className="text-primary-foreground">{formatCurrency(transaction.total)}</p>
+                        {transaction.purity ? (
+                            <div className="py-1 px-2 flex justify-between border-t">
+                                <p>Purity</p>
+                                <p>{transaction.purity}%</p>
                             </div>
+                        ) : null}
+                         <div className="py-1.5 px-2 flex justify-between bg-black text-primary-foreground font-bold print-total-row">
+                            <p className="text-primary-foreground">Total</p>
+                            <p className="text-primary-foreground">{formatCurrency(transaction.total)}</p>
                         </div>
+                       </div>
                     </div>
                 </div>
 
                     <Separator />
 
                 <div>
-                    <h3 className="font-semibold mb-2 print:mb-1.5">Tax Calculation</h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm print:gap-3">
-                            <div className="space-y-1">
+                    <h3 className="font-semibold mb-1 print:mb-0.5 text-sm">Tax Calculation</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-x-2 gap-y-1 text-xs print:text-[10px]">
+                            <div className="space-y-0.5">
                             <p className="text-muted-foreground">ER$</p>
                             <p className="font-medium">{formatCurrency(transaction.er)}</p>
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-0.5">
                             <p className="text-muted-foreground">US Rate</p>
                             <p className="font-medium">{formatCurrency(transaction.usRate)}</p>
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-0.5">
                             <p className="text-muted-foreground">G$</p>
                             <p className="font-medium">{formatCurrency(transaction.g)}</p>
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-0.5">
                             <p className="text-muted-foreground">R$ (5%)</p>
                             <p className="font-medium">{formatCurrency(transaction.r)}</p>
                         </div>
-                            <div className="space-y-1">
+                            <div className="space-y-0.5">
                             <p className="text-muted-foreground">T$ (2.5%)</p>
                             <p className="font-medium">{formatCurrency(transaction.t)}</p>
                         </div>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-12 flex-1 pt-12 print:pt-8">
-                    <div className="border-t border-foreground print:border-black pt-2 text-center">
+                <div className="grid grid-cols-2 gap-8 pt-8 print:pt-4">
+                    <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
                         <p className="font-medium">Managing Director</p>
                     </div>
-                    <div className="border-t border-foreground print:border-black pt-2 text-center">
+                    <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
                         <p className="font-medium">Received by</p>
                     </div>
                 </div>
                 
-                 <div className="flex justify-end items-end gap-4 pt-6 print:pt-4">
+                 <div className="flex justify-end items-end gap-4 pt-2 print:pt-1">
                     {qrCodeUrl && (
                         <QRCode
                             url={qrCodeUrl}
                             logoUrl={companyProfile?.logoUrl}
-                            size={128}
+                            size={100}
                         />
                     )}
                 </div>
 
-                <div className="text-center text-xs print:text-[10px] text-muted-foreground pt-4 space-y-0.5">
+                <div className="text-center text-xs print:text-[9px] text-muted-foreground pt-2 space-y-0.5">
                     <p className="font-semibold">{companyProfile?.name}</p>
                     {companyProfile?.tin && <p>License No.: {companyProfile.tin}</p>}
                     <p>
@@ -187,10 +205,10 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                     </p>
                     <p>{companyProfile?.phone}</p>
                 </div>
-                <div className="flex w-full pt-2">
-                    <div className="h-1 w-1/3 bg-red-500" />
-                    <div className="h-1 w-1/3 bg-yellow-400" />
-                    <div className="h-1 w-1/3 bg-green-500" />
+                <div className="flex w-full pt-1">
+                    <div className="h-0.5 w-1/3 bg-red-500" />
+                    <div className="h-0.5 w-1/3 bg-yellow-400" />
+                    <div className="h-0.5 w-1/3 bg-green-500" />
                 </div>
             </CardContent>
         </Card>
