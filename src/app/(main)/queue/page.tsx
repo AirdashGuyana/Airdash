@@ -161,13 +161,7 @@ export default function QueuePage() {
 
   return (
      <div className="space-y-6">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Receipt Print Queue</h1>
-                <p className="text-muted-foreground">
-                    Transactions waiting for their physical receipt to be printed.
-                </p>
-            </div>
+        <div className="flex justify-end gap-4">
              <Button asChild size="lg" disabled={!hasItemsInQueue} >
                 <Link href="/queue/print-all">
                     <Printer className="mr-2 h-5 w-5" />

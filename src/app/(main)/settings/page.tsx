@@ -894,7 +894,6 @@ export default function SettingsPage() {
 
     return (
         <div className="space-y-6">
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Settings</h1>
             <Tabs defaultValue="general" className="w-full">
                 <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="general">General</TabsTrigger>

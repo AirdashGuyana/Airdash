@@ -276,11 +276,7 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Customers</h1>
-          <p className="text-muted-foreground">View, manage, and add customers.</p>
-        </div>
+      <div className="flex justify-end gap-4">
         <div className="w-full md:w-auto flex flex-col-reverse sm:flex-row gap-2">
          {customersMissingAccountNumber > 0 && (
             <Button variant="outline" onClick={handleBackfill} disabled={isBackfilling || isLoading}>

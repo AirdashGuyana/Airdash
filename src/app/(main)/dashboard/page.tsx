@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useMemo } from 'react';
@@ -479,10 +478,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Dashboard</h1>
-        </div>
-
         <QuickActionsBar />
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -598,5 +593,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

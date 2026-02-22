@@ -214,11 +214,7 @@ export default function BillingPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div>
-                  <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Billing & Usage</h1>
-                  <p className="text-muted-foreground">Monitor service usage and manage invoices.</p>
-              </div>
+            <div className="flex justify-end gap-4">
                <Button onClick={handleGenerateBill} disabled={isGenerating || !isThresholdReached} size="lg">
                     {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus className="mr-2 h-4 w-4" />}
                     {isThresholdReached ? 'Generate Invoice' : `Threshold Not Met (${formatCurrencyGYD(BILLING_THRESHOLD)})`}
