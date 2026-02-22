@@ -11,7 +11,7 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, writeBatch, doc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer } from '@/lib/types';
-import { Loader2, Wand2, MoreHorizontal, Eye, Edit, Copy, GitMerge, Trash2, AlertTriangle } from 'lucide-react';
+import { Loader2, Wand2, MoreHorizontal, Eye, Edit, Copy, GitMerge, Trash2, AlertTriangle, Phone, MapPin } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { useState, useMemo } from 'react';
@@ -45,6 +45,7 @@ import { MergeCustomerDialog } from '@/components/customers/merge-customer-dialo
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { toTitleCase } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const AddCustomerDialog = dynamic(
   () => import('@/components/customers/add-customer-dialog').then(mod => mod.AddCustomerDialog),
@@ -159,6 +160,7 @@ export default function CustomersPage() {
   const { toast } = useToast();
   const [isBackfilling, setIsBackfilling] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [idStatusFilter, setIdStatusFilter] = useState('all');
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -194,10 +196,20 @@ export default function CustomersPage() {
   }, [customers]);
 
   const filteredCustomers = useMemo(() => {
+    let results = customersWithDuplicateInfo;
+
+    // Apply ID status filter
+    if (idStatusFilter === 'has_id') {
+      results = results.filter(c => c.idImageUrlFront && c.idImageUrlBack);
+    } else if (idStatusFilter === 'missing_id') {
+      results = results.filter(c => !c.idImageUrlFront || !c.idImageUrlBack);
+    }
+
+    // Apply search term filter
     const lowercasedFilter = searchTerm.toLowerCase();
-    if (!lowercasedFilter) return customersWithDuplicateInfo;
+    if (!lowercasedFilter) return results;
     
-    return customersWithDuplicateInfo.filter(customer => {
+    return results.filter(customer => {
         return (
           customer.name?.toLowerCase().includes(lowercasedFilter) ||
           customer.accountNumber?.toLowerCase().includes(lowercasedFilter) ||
@@ -207,7 +219,7 @@ export default function CustomersPage() {
           (customer.sdNumbers && customer.sdNumbers.some((sd: string) => sd.toLowerCase().includes(lowercasedFilter)))
         );
       });
-  }, [customersWithDuplicateInfo, searchTerm]);
+  }, [customersWithDuplicateInfo, searchTerm, idStatusFilter]);
 
   const customersMissingAccountNumber = useMemo(() => {
     return customers?.filter(c => !c.accountNumber).length || 0;
@@ -288,13 +300,23 @@ export default function CustomersPage() {
         <CardHeader>
           <CardTitle>Customer List</CardTitle>
           <CardDescription>A list of all customers in the system. Potential duplicates are marked with a warning icon.</CardDescription>
-            <div className="pt-4">
+            <div className="pt-4 flex flex-col sm:flex-row gap-4">
                 <Input
                     placeholder="Search by name, ID, TIN, SD#, etc..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="max-w-sm"
                 />
+                 <Select value={idStatusFilter} onValueChange={setIdStatusFilter}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filter by ID status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All Customers</SelectItem>
+                        <SelectItem value="has_id">ID on File</SelectItem>
+                        <SelectItem value="missing_id">Missing ID</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
         </CardHeader>
         <CardContent>
@@ -306,10 +328,12 @@ export default function CustomersPage() {
              <>
                 {filteredCustomers.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {filteredCustomers.map(customer => (
+                        {filteredCustomers.map(customer => {
+                            const hasIdImages = customer.idImageUrlFront && customer.idImageUrlBack;
+                            return (
                             <Card key={customer.id} className="flex flex-col">
-                                <CardHeader className="flex flex-row items-start justify-between pb-2">
-                                    <div className="min-w-0 flex-1">
+                                <CardHeader className="flex-row items-start justify-between pb-2">
+                                    <div className="min-w-0 flex-1 space-y-1">
                                         <CardTitle className="text-lg truncate">
                                             <div className="flex items-center gap-2">
                                                 {customer.duplicateReason && (
@@ -333,17 +357,24 @@ export default function CustomersPage() {
                                     </div>
                                     <CustomerActions customer={customer} />
                                 </CardHeader>
-                                <CardContent className="space-y-2 text-sm flex-grow pt-2">
+                                <CardContent className="space-y-1.5 text-sm flex-grow pt-2">
+                                    <div>
+                                        <Badge variant={hasIdImages ? 'secondary' : 'outline'} className={hasIdImages ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}>
+                                            {hasIdImages ? 'ID on File' : 'Missing ID'}
+                                        </Badge>
+                                    </div>
+                                    <p className="text-muted-foreground truncate pt-1 flex items-center gap-1.5"><MapPin className="h-3 w-3 shrink-0"/>{customer.address || 'N/A'}</p>
+                                    <p className="text-muted-foreground flex items-center gap-1.5"><Phone className="h-3 w-3 shrink-0"/>{customer.phoneNumber || 'N/A'}</p>
                                     <p className="text-muted-foreground"><span className="font-medium">ID:</span> {customer.idNumber || 'N/A'}</p>
                                     <p className="text-muted-foreground"><span className="font-medium">TIN:</span> {customer.tin || 'N/A'}</p>
-                                    <div className="flex flex-wrap gap-1 pt-2">
-                                        {customer.sdNumbers?.map(sd => (
+                                    <div className="flex flex-wrap gap-1 pt-1">
+                                        {customer.sdNumbers && customer.sdNumbers.length > 0 ? customer.sdNumbers.map(sd => (
                                             <Badge key={sd} variant="secondary">{sd}</Badge>
-                                        ))}
+                                        )) : <span className="text-xs text-muted-foreground">No SD Numbers</span>}
                                     </div>
                                 </CardContent>
                             </Card>
-                        ))}
+                        )})}
                     </div>
                 ) : (
                     <div className="text-center py-16 border-2 border-dashed rounded-lg">
@@ -358,5 +389,3 @@ export default function CustomersPage() {
     </div>
   );
 }
-
-    
