@@ -42,6 +42,7 @@ import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'fireba
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
+import { toTitleCase } from '@/lib/utils';
 
 const customerFormSchema = z.object({
   name: z.string().min(1, { message: 'Name is required.' }),
@@ -56,15 +57,6 @@ const customerFormSchema = z.object({
 });
 
 type CustomerFormData = z.infer<typeof customerFormSchema>;
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\w\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
-
 
 export default function EditCustomerPage() {
   const { customerId } = useParams();
@@ -497,3 +489,5 @@ export default function EditCustomerPage() {
     </Form>
   );
 }
+
+    

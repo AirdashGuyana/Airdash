@@ -55,15 +55,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { logActivity } from '@/lib/activity-log';
+import { toTitleCase } from '@/lib/utils';
 
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\w\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
 
 const DeleteTransactionAction = ({ transactionId, customerName }: { transactionId: string; customerName: string }) => {
   const firestore = useFirestore();
@@ -487,8 +480,8 @@ export default function TransactionsPage() {
                                 <Card key={transaction.id} className="flex flex-col">
                                   <CardHeader>
                                     <div className="flex items-start justify-between">
-                                        <div>
-                                            <CardTitle className="text-lg">
+                                        <div className="min-w-0 flex-1">
+                                            <CardTitle className="text-lg truncate">
                                                 <Link href={`/customers/${transaction.customerId}`} className="hover:underline">
                                                     {toTitleCase(transaction.customerName)}
                                                 </Link>
@@ -540,3 +533,5 @@ export default function TransactionsPage() {
     </div>
   );
 }
+
+    

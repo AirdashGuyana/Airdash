@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { toTitleCase } from '@/lib/utils';
 
 const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
@@ -34,14 +35,6 @@ const generateAccountNumber = (fullName: string) => {
     const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
     const uniqueId = Math.random().toString().slice(2, 8);
     return `${firstInitial}${lastInitial}-${uniqueId}`;
-};
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\\w\\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
 };
 
 // New component for the document viewer
@@ -357,8 +350,8 @@ export default function CustomerDetailsPage() {
                     <ArrowLeft className="h-5 w-5" />
                     <span className="sr-only">Back</span>
                 </Button>
-                 <div>
-                    <h1 className="text-2xl font-semibold md:text-3xl">{toTitleCase(customer.name)}</h1>
+                 <div className="min-w-0">
+                    <h1 className="text-2xl font-semibold md:text-3xl break-words">{toTitleCase(customer.name)}</h1>
                     <p className="text-muted-foreground text-sm">Customer since {customer.createdAt ? format(new Date(customer.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a') : 'N/A'}</p>
                  </div>
             </div>
@@ -561,3 +554,6 @@ export default function CustomerDetailsPage() {
 
     
 
+
+
+    

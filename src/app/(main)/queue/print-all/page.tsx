@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { QRCode } from '@/components/qrcode';
 import { cn } from '@/lib/utils';
+import { toTitleCase } from '@/lib/utils';
 
 
 function SingleReceipt({ transaction, customer, companyProfile }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null }) {
@@ -45,7 +46,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
         }
     };
     
-    const fullName = `${customer.name}`;
+    const fullName = `${toTitleCase(customer.name)}`;
     const netDwt = transaction.amountDwt > 0 ? transaction.total / transaction.amountDwt : 0;
     const isColor = companyProfile?.receiptPrintColor ?? true;
 
@@ -82,7 +83,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                         <div>
                         <h3 className="font-semibold mb-1 print:mb-0.5">Customer Details</h3>
                         <div className="space-y-0.5 text-muted-foreground">
-                            <p className="font-medium text-foreground">{fullName}</p>
+                            <p className="font-medium text-foreground break-words">{fullName}</p>
                             {customer.address && <p>{customer.address}</p>}
                             {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
                             <p>TIN: {customer.tin}</p>
@@ -378,3 +379,5 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
+
+    

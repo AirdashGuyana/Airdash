@@ -17,15 +17,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { QRCode } from '@/components/qrcode';
 import { cn } from '@/lib/utils';
-
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\w\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
+import { toTitleCase } from '@/lib/utils';
 
 
 function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office', url: string | null }) {
@@ -85,7 +77,7 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url }: {
                      <div>
                         <h3 className="font-semibold mb-1 print:mb-0.5">Customer Details</h3>
                         <div className="space-y-0.5 text-muted-foreground">
-                            <p className="font-medium text-foreground">{toTitleCase(customer.name)}</p>
+                            <p className="font-medium text-foreground break-words">{toTitleCase(customer.name)}</p>
                             {customer.address && <p>{customer.address}</p>}
                             {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
                             <p>TIN: {customer.tin}</p>
@@ -340,3 +332,5 @@ export default function PrintReceiptPage() {
     </div>
   );
 }
+
+    

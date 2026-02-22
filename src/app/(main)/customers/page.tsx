@@ -44,6 +44,7 @@ import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { MergeCustomerDialog } from '@/components/customers/merge-customer-dialog';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
+import { toTitleCase } from '@/lib/utils';
 
 const AddCustomerDialog = dynamic(
   () => import('@/components/customers/add-customer-dialog').then(mod => mod.AddCustomerDialog),
@@ -52,14 +53,6 @@ const AddCustomerDialog = dynamic(
     loading: () => <div className="h-10 w-32 rounded-md bg-muted animate-pulse" />
   }
 );
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\w\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
 
 const DeleteCustomerMenuItem = ({ customerId, customerName }: { customerId: string, customerName: string }) => {
   const firestore = useFirestore();
@@ -316,8 +309,8 @@ export default function CustomersPage() {
                         {filteredCustomers.map(customer => (
                             <Card key={customer.id} className="flex flex-col">
                                 <CardHeader className="flex flex-row items-start justify-between pb-2">
-                                    <div>
-                                        <CardTitle className="text-lg">
+                                    <div className="min-w-0 flex-1">
+                                        <CardTitle className="text-lg truncate">
                                             <div className="flex items-center gap-2">
                                                 {customer.duplicateReason && (
                                                     <TooltipProvider>
@@ -365,3 +358,5 @@ export default function CustomersPage() {
     </div>
   );
 }
+
+    

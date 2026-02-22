@@ -14,14 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { format } from 'date-fns';
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\w\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
+import { toTitleCase } from '@/lib/utils';
 
 export default function PrintCustomerProfilePage() {
   const { customerId } = useParams();
@@ -92,7 +85,7 @@ export default function PrintCustomerProfilePage() {
             
             <Card className="shadow-lg print:shadow-none print:border-none print:rounded-none">
                 <CardHeader className="text-center space-y-4 pt-10">
-                   <h1 className="text-3xl font-bold">{toTitleCase(customer.name)}</h1>
+                   <h1 className="text-3xl font-bold break-words">{toTitleCase(customer.name)}</h1>
                    <p className="text-muted-foreground">Customer Portfolio</p>
                 </CardHeader>
                 <CardContent className="p-6 sm:p-8 space-y-8">
@@ -185,6 +178,8 @@ export default function PrintCustomerProfilePage() {
     </div>
   );
 }
+
+    
 
     
 

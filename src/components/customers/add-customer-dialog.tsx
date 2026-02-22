@@ -41,6 +41,7 @@ import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from './id-capture-dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { toTitleCase } from '@/lib/utils';
 
 const customerFormSchema = z.object({
   name: z.string().min(1, { message: 'Name is required.' }),
@@ -54,14 +55,6 @@ const customerFormSchema = z.object({
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
 });
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\w\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
 
 function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const { toast } = useToast();
@@ -127,7 +120,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
     const firstInitial = names.length > 0 ? names[0].charAt(0).toUpperCase() : '';
-    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : '';
+    const lastInitial = names.length > 1 ? names[names.length - 1].charAt(0).toUpperCase() : (names.length === 1 ? names[0].charAt(1).toUpperCase() : '');
     const uniqueId = Math.random().toString().slice(2, 8); // 6-digit random number
     return `${firstInitial}${lastInitial}-${uniqueId}`;
   };
@@ -376,3 +369,5 @@ export function AddCustomerDialog({ children }: { children?: React.ReactNode }) 
     </Dialog>
   );
 }
+
+    

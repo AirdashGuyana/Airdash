@@ -42,6 +42,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useDoc } from '@/firebase/firestore/use-doc';
+import { toTitleCase } from '@/lib/utils';
 
 const SalesChart = dynamic(() => import('@/components/dashboard/SalesChart').then(mod => mod.SalesChart), {
   ssr: false,
@@ -55,14 +56,6 @@ const TransactionsChart = dynamic(() => import('@/components/dashboard/Transacti
 
 
 const SALES_THRESHOLD = 2000000;
-
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.replace(
-    /\w\S*/g,
-    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
 
 const DeleteTransactionAction = ({ transactionId, customerName }: { transactionId: string; customerName: string }) => {
   const firestore = useFirestore();
@@ -567,8 +560,8 @@ export default function DashboardPage() {
                 <CardContent className="space-y-4">
                     {recentTransactions?.map(tx => (
                         <div key={tx.id} className="flex items-center justify-between">
-                            <div className="flex-1">
-                                <p className="font-medium">{toTitleCase(tx.customerName)}</p>
+                            <div className="flex-1 min-w-0">
+                                <p className="font-medium truncate">{toTitleCase(tx.customerName)}</p>
                                 <p className="text-sm text-muted-foreground">{formatDate(tx.date)}</p>
                             </div>
                             <div className="text-right mr-2">
@@ -605,3 +598,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
