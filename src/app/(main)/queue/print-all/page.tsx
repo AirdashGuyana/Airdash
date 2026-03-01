@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -84,7 +82,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                         <h3 className="font-semibold mb-1 print:mb-0.5">Customer Details</h3>
                         <div className="space-y-0.5 text-muted-foreground">
                             <p className="font-medium text-foreground break-words">{fullName}</p>
-                            {customer.address && <p>{customer.address}</p>}
+                            {customer.address && <p>{customer.address}, Guyana</p>}
                             {transaction.phoneNumber && <p>{transaction.phoneNumber}</p>}
                             <p>TIN: {customer.tin}</p>
                             <p>{customer.idType}: {customer.idNumber}</p>
@@ -379,5 +377,3 @@ export default function PrintAllReceiptsPage() {
     </div>
   );
 }
-
-    

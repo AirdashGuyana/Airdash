@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -386,7 +384,7 @@ export default function CustomerDetailsPage() {
                         </div>
                          <div className="grid gap-1.5 sm:col-span-2">
                            <p className="text-muted-foreground">Address</p>
-                           <p className="font-medium">{customer.address}</p>
+                           <p className="font-medium">{customer.address}, Guyana</p>
                         </div>
                      </div>
                     <Separator />
@@ -549,11 +547,3 @@ export default function CustomerDetailsPage() {
     </div>
   );
 }
-
-    
-
-    
-
-
-
-    

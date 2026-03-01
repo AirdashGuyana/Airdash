@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -158,7 +157,8 @@ export default function ReportsPage() {
         finalY += 5;
         
         if (item.customer.address) {
-          const addressLines = doc.splitTextToSize(`Address: ${item.customer.address}`, doc.internal.pageSize.getWidth() - 30);
+          const fullAddress = `Address: ${item.customer.address}, Guyana`;
+          const addressLines = doc.splitTextToSize(fullAddress, doc.internal.pageSize.getWidth() - 30);
           doc.text(addressLines, col1x, finalY);
           finalY += (addressLines.length * 4);
         }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -67,7 +66,7 @@ export default function PrintBusinessReceiptPage() {
   const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
   const devName = landingPageSettings?.developerName || 'Airdash';
-  const devAddress = "Airdash Data Center, 29 Railway line Lusignan, East Coast Demerara";
+  const devAddress = "Airdash Data Center, 29 Railway line Lusignan, East Coast Demerara, Guyana";
   const devEmail = landingPageSettings?.developerEmail || 'developer@airdash.store';
   const devPhone = landingPageSettings?.developerPhone || '5927013771';
   const devLogo = landingPageSettings?.developerLogoUrl;
@@ -139,7 +138,7 @@ export default function PrintBusinessReceiptPage() {
                             <h3 className="font-semibold text-lg mb-2">BILL TO</h3>
                             <p className="font-bold">{business.name}</p>
                             <p>{business.contactPerson}</p>
-                            <p>{business.address}</p>
+                            <p>{business.address}, Guyana</p>
                             <p>{business.email}</p>
                             <p>{business.phone}</p>
                         </div>

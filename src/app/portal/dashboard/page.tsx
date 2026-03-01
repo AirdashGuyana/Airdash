@@ -78,7 +78,7 @@ export default function CustomerDashboardPage() {
                      </div>
                       <div className="grid gap-1.5">
                         <p className="text-muted-foreground">Address</p>
-                        <p className="font-medium">{customer.address}</p>
+                        <p className="font-medium">{customer.address}, Guyana</p>
                      </div>
                     <Separator />
                      <div className="grid gap-1.5">

@@ -103,7 +103,7 @@ export default function BusinessDetailsPage() {
             <div className="grid gap-1.5"><p className="text-muted-foreground">Contact Person</p><p className="font-medium">{business.contactPerson}</p></div>
             <div className="grid gap-1.5"><p className="text-muted-foreground">Email</p><p className="font-medium">{business.email}</p></div>
             <div className="grid gap-1.5"><p className="text-muted-foreground">Phone</p><p className="font-medium">{business.phone}</p></div>
-            <div className="grid gap-1.5 sm:col-span-2 md:col-span-3"><p className="text-muted-foreground">Address</p><p className="font-medium">{business.address}</p></div>
+            <div className="grid gap-1.5 sm:col-span-2 md:col-span-3"><p className="text-muted-foreground">Address</p><p className="font-medium">{business.address}, Guyana</p></div>
             <div className="grid gap-1.5"><p className="text-muted-foreground">License Key</p><p className="font-mono text-xs">{business.licenseKey}</p></div>
           </div>
         </CardContent>

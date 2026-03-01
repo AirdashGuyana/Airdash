@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -126,7 +124,7 @@ export default function PrintCustomerProfilePage() {
                                     </div>
                                      <div className="grid gap-1">
                                         <p className="font-medium text-muted-foreground">Address</p>
-                                        <p>{customer.address}</p>
+                                        <p>{customer.address}, Guyana</p>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -178,9 +176,3 @@ export default function PrintCustomerProfilePage() {
     </div>
   );
 }
-
-    
-
-    
-
-    

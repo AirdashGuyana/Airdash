@@ -1,4 +1,3 @@
-
 'use client';
 import {
   Card,
@@ -359,7 +358,7 @@ export default function CustomersPage() {
                                             {hasIdImages ? 'ID on File' : 'Missing ID'}
                                         </Badge>
                                     </div>
-                                    <p className="text-muted-foreground truncate pt-1 flex items-center gap-1.5"><MapPin className="h-3 w-3 shrink-0"/>{customer.address || 'N/A'}</p>
+                                    <p className="text-muted-foreground truncate pt-1 flex items-center gap-1.5"><MapPin className="h-3 w-3 shrink-0"/>{customer.address ? `${customer.address}, Guyana` : 'N/A'}</p>
                                     <p className="text-muted-foreground flex items-center gap-1.5"><Phone className="h-3 w-3 shrink-0"/>{customer.phoneNumber || 'N/A'}</p>
                                     <p className="text-muted-foreground"><span className="font-medium">ID:</span> {customer.idNumber || 'N/A'}</p>
                                     <p className="text-muted-foreground"><span className="font-medium">TIN:</span> {customer.tin || 'N/A'}</p>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -209,7 +208,8 @@ const TransactionActions = ({ transaction, customers, companyProfile }: { transa
     doc.text(`District: ${transaction.district}`, page_center, y);
     let customerDetailsY = y + 5;
     if(customer.address) {
-        const addressLines = doc.splitTextToSize(customer.address, (page_center - 20));
+        const fullAddress = `${customer.address}, Guyana`;
+        const addressLines = doc.splitTextToSize(fullAddress, (page_center - 20));
         doc.text(addressLines, 15, customerDetailsY);
         customerDetailsY += (addressLines.length * 4);
     }
