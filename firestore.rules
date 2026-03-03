@@ -152,5 +152,19 @@ service cloud.firestore {
         allow read, write: if isSignedIn();
       }
     }
+
+    /**
+     * @description Manages accounting ledger entries.
+     */
+    match /accounting_ledger/{entryId} {
+      allow read, write: if isSignedIn();
+    }
+
+    /**
+     * @description Manages temporary remote ID capture sessions.
+     */
+    match /capture_sessions/{sessionId} {
+      allow read, write: if true;
+    }
   }
 }
