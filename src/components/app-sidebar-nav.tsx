@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard, MessageSquare, Briefcase } from 'lucide-react';
+import { Home, Users, BookText, UserPlus, Receipt, BarChart, Settings, List, CreditCard, MessageSquare, Briefcase, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { useFirestore, useMemoFirebase } from '@/firebase';
@@ -27,6 +27,7 @@ export function AppSidebarNav() {
     { href: '/dashboard', icon: Home, label: 'Dashboard' },
     { href: '/customers', icon: UserPlus, label: 'Customers' },
     { href: '/transactions', icon: Receipt, label: 'Transactions' },
+    { href: '/accounting', icon: TrendingUp, label: 'Accounting' },
     ...(companyProfile?.enablePrintQueue ? [{ href: '/queue', icon: List, label: 'Queue' }] : []),
     { href: '/reports', icon: BarChart, label: 'Reports' },
     { href: '/users', icon: Users, label: 'Users' },
