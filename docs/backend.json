@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -773,6 +774,22 @@
         }
       },
       "required": ["id", "status", "createdAt"]
+    },
+    "AccountingEntry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AccountingEntry",
+      "type": "object",
+      "description": "Represents a manual entry in the accounting ledger.",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "amountDwt": { "type": "number" },
+        "taxRoyalty": { "type": "number" },
+        "total": { "type": "number" },
+        "profit": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "date", "amountDwt", "total", "profit"]
     }
   },
   "auth": {
@@ -1020,6 +1037,22 @@
             {
               "name": "sessionId",
               "description": "The unique identifier of the capture session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/accounting_ledger/{entryId}",
+        "definition": {
+          "entityName": "AccountingEntry",
+          "schema": {
+            "$ref": "#/backend/entities/AccountingEntry"
+          },
+          "description": "Stores manual ledger entries for accounting.",
+          "params": [
+            {
+              "name": "entryId",
+              "description": "The unique identifier of the ledger entry."
             }
           ]
         }
