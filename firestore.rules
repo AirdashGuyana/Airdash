@@ -15,6 +15,13 @@ service cloud.firestore {
     }
 
     /**
+     * Checks if the authenticated user has an administrative profile.
+     */
+    function isAdmin() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    /**
      * Validates that an incoming document's ID matches the path ID upon creation.
      */
     function incomingDataMatchesPathId(docId) {
@@ -33,59 +40,62 @@ service cloud.firestore {
     // ----------------------------------------------------------------------
 
     /**
-     * @description Manages user profiles. Signed-in users can manage profiles.
+     * @description Manages user profiles. Admins can manage all profiles. 
+     * Users can read their own profile to check auth state.
      */
     match /users/{userId} {
-      allow list, get: if isSignedIn();
-      allow create: if isSignedIn() && incomingDataMatchesPathId(userId);
-      allow update: if isSignedIn() && idIsImmutable();
-      allow delete: if isSignedIn();
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && incomingDataMatchesPathId(userId);
+      allow update: if isAdmin() && idIsImmutable();
+      allow delete: if isAdmin();
     }
 
     /**
-     * @description Defines role metadata. Any signed-in user can manage roles.
+     * @description Defines role metadata. Only admins can manage roles.
      */
     match /roles/{roleId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isAdmin();
     }
 
     /**
-     * @description Stores an immutable audit trail. Users can create entries, but not change them.
+     * @description Stores an immutable audit trail. Authenticated users can create, but only admins can read.
      */
     match /activity_logs/{logId} {
-      allow read, create: if isSignedIn();
+      allow read: if isAdmin();
+      allow create: if isSignedIn();
       allow update, delete: if false;
     }
 
     /**
-     * @description Manages customer data. Any signed-in user can manage customers.
+     * @description Manages customer data. Any admin user can manage customers.
      * Public read is allowed for individual customer profiles for receipt display.
      */
     match /customers/{customerId} {
       allow get: if true;
-      allow list, delete: if isSignedIn();
-      allow create: if isSignedIn() && incomingDataMatchesPathId(customerId);
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow list, delete: if isAdmin();
+      allow create: if isAdmin() && incomingDataMatchesPathId(customerId);
+      allow update: if isAdmin();
     }
     
     /**
-     * @description Manages transaction data. Any signed-in user can manage transactions.
+     * @description Manages transaction data. Any admin user can manage transactions.
      * Public read is allowed for individual receipts (e.g., via QR code).
      */
     match /transactions/{transactionId} {
       allow get: if true;
-      allow list, delete: if isSignedIn();
-      allow create: if isSignedIn() && incomingDataMatchesPathId(transactionId);
-      allow update: if isSignedIn();
+      allow list, delete: if isAdmin();
+      allow create: if isAdmin() && incomingDataMatchesPathId(transactionId);
+      allow update: if isAdmin();
     }
     
     /**
      * @description Manages company profile data. Publicly readable for the login page.
+     * Only admins can modify.
      */
     match /company_profile/{profileId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     /**
@@ -93,28 +103,28 @@ service cloud.firestore {
      */
     match /landing_page_settings/{settingsId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     /**
      * @description Manages billing settings.
      */
     match /billing_settings/{settingsId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isAdmin();
     }
 
      /**
      * @description Manages historical billing records.
      */
     match /billing_history/{historyId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isAdmin();
     }
 
     /**
      * @description Manages job queues, such as a print queue.
      */
     match /queues/{queueId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isAdmin();
     }
     
     /**
@@ -122,7 +132,7 @@ service cloud.firestore {
      */
     match /appearance_settings/{settingsId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     /**
@@ -137,8 +147,8 @@ service cloud.firestore {
         allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
         // Users can only update their own messages.
         allow update: if isSignedIn() && resource.data.authorId == request.auth.uid;
-        // Any signed-in user can delete messages to allow for channel deletion.
-        allow delete: if isSignedIn();
+        // Admins can delete messages.
+        allow delete: if isAdmin();
       }
     }
 
@@ -146,19 +156,18 @@ service cloud.firestore {
      * @description Manages business client data for master management.
      */
     match /businesses/{businessId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isAdmin();
 
       match /invoices/{invoiceId} {
-        allow read, write: if isSignedIn();
+        allow read, write: if isAdmin();
       }
     }
 
     /**
-     * @description Manages accounting ledger entries. Explicitly allowing list/get/write for authenticated users.
+     * @description Manages accounting ledger entries.
      */
     match /accounting_ledger/{entryId} {
-      allow list, get: if isSignedIn();
-      allow write: if isSignedIn();
+      allow list, get, write: if isAdmin();
     }
 
     /**

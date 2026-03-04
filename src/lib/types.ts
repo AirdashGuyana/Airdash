@@ -1,5 +1,4 @@
 
-
 export interface CustomerDocument {
   id: string;
   name: string;
@@ -14,6 +13,7 @@ export interface User {
   status: 'ACTIVE' | 'DISABLED';
   avatar?: string;
   isEnabled?: boolean;
+  isAdmin?: boolean;
   username: string;
   uid: string; // From Firebase Auth
   displayName?: string | null;

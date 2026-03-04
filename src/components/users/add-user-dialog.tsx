@@ -17,6 +17,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -24,16 +25,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useState } from 'react';
-import { Loader2, Plus, Camera } from 'lucide-react';
+import { Loader2, Plus, ShieldAlert } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Textarea } from '@/components/ui/textarea';
-import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { setDoc, doc } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
-import { IdCaptureDialog } from '../customers/id-capture-dialog';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Switch } from '../ui/switch';
 
 
@@ -42,6 +39,7 @@ const userFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
   isEnabled: z.boolean().default(true),
+  isAdmin: z.boolean().default(false),
 });
 
 function AddUserForm({ onFinished }: { onFinished: () => void }) {
@@ -59,6 +57,7 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
       email: '',
       password: '',
       isEnabled: true,
+      isAdmin: false,
     },
   });
 
@@ -85,6 +84,7 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
           username: values.username,
           email: values.email,
           isEnabled: values.isEnabled,
+          isAdmin: values.isAdmin,
         };
 
         await setDoc(doc(firestore, 'users', userId), userData);
@@ -95,7 +95,7 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
           action: 'create',
           entityType: 'User',
           entityId: userId,
-          details: `Created new user: ${values.username} (${values.email})`
+          details: `Created new user: ${values.username} (${values.email}) - Admin: ${values.isAdmin}`
         });
 
         toast({
@@ -164,26 +164,51 @@ function AddUserForm({ onFinished }: { onFinished: () => void }) {
             </FormItem>
           )}
         />
-        <FormField
-            control={form.control}
-            name="isEnabled"
-            render={({ field }) => (
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                <div className="space-y-0.5">
-                <FormLabel>User Status</FormLabel>
-                <p className="text-sm text-muted-foreground">
-                    {field.value ? "User account is enabled." : "User account is disabled."}
-                </p>
-                </div>
-                <FormControl>
-                <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                />
-                </FormControl>
-            </FormItem>
-            )}
-        />
+        <div className="space-y-4">
+            <FormField
+                control={form.control}
+                name="isEnabled"
+                render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                    <div className="space-y-0.5">
+                    <FormLabel>User Status</FormLabel>
+                    <p className="text-sm text-muted-foreground">
+                        {field.value ? "User account is enabled." : "User account is disabled."}
+                    </p>
+                    </div>
+                    <FormControl>
+                    <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                    />
+                    </FormControl>
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="isAdmin"
+                render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-destructive/5">
+                    <div className="space-y-0.5">
+                    <FormLabel className="flex items-center gap-2">
+                        <ShieldAlert className="h-4 w-4 text-destructive" />
+                        Administrator Access
+                    </FormLabel>
+                    <FormDescription>
+                        Grant full access to all management features and sensitive data.
+                    </FormDescription>
+                    </div>
+                    <FormControl>
+                    <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                    />
+                    </FormControl>
+                </FormItem>
+                )}
+            />
+        </div>
         <DialogFooter>
           <Button type="submit" disabled={isSubmitting} className="w-full">
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

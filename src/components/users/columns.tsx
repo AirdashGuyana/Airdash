@@ -4,7 +4,7 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { User } from '@/lib/types';
 import { Button } from '../ui/button';
-import { ArrowUpDown, MoreHorizontal, User as UserIcon } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, User as UserIcon, ShieldAlert, ShieldCheck } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,12 +60,45 @@ const ToggleStatusMenuItem = ({ userProfile }: { userProfile: User }) => {
   };
 
   return (
-    <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50" onClick={handleToggle}>
-      <Switch checked={userProfile.isEnabled} className="mr-2 h-4 w-7" />
+    <DropdownMenuItem onClick={handleToggle} className="gap-2">
+      <Switch checked={userProfile.isEnabled} className="h-4 w-7" />
       <span>{userProfile.isEnabled ? 'Disable' : 'Enable'} User</span>
-    </div>
+    </DropdownMenuItem>
   )
 }
+
+const ToggleAdminMenuItem = ({ userProfile }: { userProfile: User }) => {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const { user } = useUser();
+  
+    const handleToggle = async () => {
+      if (!firestore) return;
+      const userDocRef = doc(firestore, 'users', userProfile.id);
+      const newAdminStatus = !userProfile.isAdmin;
+      try {
+          await updateDoc(userDocRef, { isAdmin: newAdminStatus });
+          logActivity({
+            firestore,
+            user,
+            action: 'update',
+            entityType: 'User',
+            entityId: userProfile.id,
+            details: `Set admin privileges for ${userProfile.username} to ${newAdminStatus ? 'enabled' : 'disabled'}`
+          });
+          toast({ title: 'Privileges Updated', description: `${userProfile.username} is ${newAdminStatus ? 'now' : 'no longer'} an administrator.` });
+      } catch(e) {
+          toast({ variant: 'destructive', title: 'Error', description: 'Failed to update user privileges.'})
+      }
+    };
+  
+    return (
+      <DropdownMenuItem onClick={handleToggle} className="gap-2">
+        <Switch checked={userProfile.isAdmin} className="h-4 w-7" />
+        <span>Admin Access</span>
+      </DropdownMenuItem>
+    )
+  }
 
 const DeleteUserMenuItem = ({ userId, userName }: { userId: string, userName: string }) => {
   const firestore = useFirestore();
@@ -152,7 +185,12 @@ export const columns: ColumnDef<User>[] = [
                     </AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col">
-                    <span className="font-medium">{user.username}</span>
+                    <div className="flex items-center gap-2">
+                        <span className="font-medium">{user.username}</span>
+                        {user.isAdmin && (
+                            <Badge variant="default" className="text-[10px] h-4 px-1.5 bg-primary text-primary-foreground font-bold">ADMIN</Badge>
+                        )}
+                    </div>
                     <span className="text-sm text-muted-foreground">{user.email}</span>
                 </div>
             </div>
@@ -186,12 +224,13 @@ export const columns: ColumnDef<User>[] = [
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 <ToggleStatusMenuItem userProfile={user} />
+                <ToggleAdminMenuItem userProfile={user} />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                 onClick={() => navigator.clipboard.writeText(user.id)}
                 >
                 Copy user ID
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled>Edit user</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DeleteUserMenuItem userId={user.id} userName={user.username} />
             </DropdownMenuContent>
