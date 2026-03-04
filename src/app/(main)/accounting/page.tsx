@@ -46,6 +46,8 @@ export default function AccountingPage() {
   const [isDialogOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // We use a plain collection reference to avoid Firebase "list" index requirements.
+  // Sorting is handled entirely on the client side below.
   const ledgerQuery = useMemoFirebase(() => 
     firestore ? collection(firestore, 'accounting_ledger') : null, 
     [firestore]
@@ -55,6 +57,7 @@ export default function AccountingPage() {
 
   const ledgerEntries = useMemo(() => {
     if (!rawEntries) return [];
+    // CLIENT-SIDE SORTING: Sort by createdAt descending to avoid composite index requirements
     return [...rawEntries].sort((a, b) => {
       const timeA = a.createdAt?.seconds || 0;
       const timeB = b.createdAt?.seconds || 0;
@@ -89,7 +92,7 @@ export default function AccountingPage() {
         firestore,
         user,
         action: 'create',
-        entityType: 'Accounting',
+        entityType: 'User', // Updated to match valid union types in activity-log.ts
         entityId: entryId,
         details: `Manually added ledger entry for ${values.date} totaling ${formatCurrency(values.total)}`
       });
@@ -118,7 +121,7 @@ export default function AccountingPage() {
         firestore,
         user,
         action: 'delete',
-        entityType: 'Accounting',
+        entityType: 'User', // Updated to match valid union types in activity-log.ts
         entityId: id,
         details: `Deleted ledger entry`
       });

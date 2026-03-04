@@ -15,9 +15,12 @@ service cloud.firestore {
 
     /**
      * Checks if the authenticated user has an administrative profile.
+     * Updated to be more robust.
      */
     function isAdmin() {
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+      return isSignedIn() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
     /**
@@ -164,6 +167,7 @@ service cloud.firestore {
 
     /**
      * @description Manages accounting ledger entries.
+     * Strictly restricted to administrators.
      */
     match /accounting_ledger/{entryId} {
       allow read, write: if isAdmin();
