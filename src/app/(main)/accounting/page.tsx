@@ -1,12 +1,11 @@
-
 'use client';
 
 import { useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, orderBy, doc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, TrendingUp, DollarSign, Scale, Percent, Plus, Trash2, CalendarIcon } from 'lucide-react';
+import { Loader2, TrendingUp, DollarSign, Scale, Percent, Plus, Trash2, Save } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -21,6 +20,7 @@ import { useToast } from '@/hooks/use-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { logActivity } from '@/lib/activity-log';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { AccountingEntry } from '@/lib/types';
 
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('en-US', {
@@ -39,11 +39,6 @@ const ledgerSchema = z.object({
 
 type LedgerFormData = z.infer<typeof ledgerSchema>;
 
-interface LedgerEntry extends LedgerFormData {
-  id: string;
-  createdAt: any;
-}
-
 export default function AccountingPage() {
   const firestore = useFirestore();
   const { user } = useUser();
@@ -52,11 +47,20 @@ export default function AccountingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const ledgerQuery = useMemoFirebase(() => 
-    firestore ? query(collection(firestore, 'accounting_ledger'), orderBy('createdAt', 'desc')) : null, 
+    firestore ? collection(firestore, 'accounting_ledger') : null, 
     [firestore]
   );
 
-  const { data: ledgerEntries, isLoading } = useCollection<LedgerEntry>(ledgerQuery);
+  const { data: rawEntries, isLoading } = useCollection<AccountingEntry>(ledgerQuery);
+
+  const ledgerEntries = useMemo(() => {
+    if (!rawEntries) return [];
+    return [...rawEntries].sort((a, b) => {
+      const timeA = a.createdAt?.seconds || 0;
+      const timeB = b.createdAt?.seconds || 0;
+      return timeB - timeA;
+    });
+  }, [rawEntries]);
 
   const form = useForm<LedgerFormData>({
     resolver: zodResolver(ledgerSchema),
@@ -124,7 +128,7 @@ export default function AccountingPage() {
     }
   };
 
-  const columns: ColumnDef<LedgerEntry>[] = useMemo(() => [
+  const columns: ColumnDef<AccountingEntry>[] = useMemo(() => [
     {
       accessorKey: 'date',
       header: 'Date',
@@ -342,26 +346,5 @@ export default function AccountingPage() {
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-function Save({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-      <polyline points="17 21 17 13 7 13 7 21" />
-      <polyline points="7 3 7 8 15 8" />
-    </svg>
   );
 }
