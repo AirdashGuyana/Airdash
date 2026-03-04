@@ -2,6 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Rules Deployment Trigger: 2025-03-03 14:30:00
+
     // ----------------------------------------------------------------------
     // Helper Functions
     // ----------------------------------------------------------------------
@@ -15,7 +17,6 @@ service cloud.firestore {
 
     /**
      * Checks if the authenticated user has an administrative profile.
-     * Updated to be more robust.
      */
     function isAdmin() {
       return isSignedIn() && 
@@ -170,7 +171,7 @@ service cloud.firestore {
      * Strictly restricted to administrators.
      */
     match /accounting_ledger/{entryId} {
-      allow read, write: if isAdmin();
+      allow get, list, write: if isAdmin();
     }
 
     /**
