@@ -154,10 +154,11 @@ service cloud.firestore {
     }
 
     /**
-     * @description Manages accounting ledger entries.
+     * @description Manages accounting ledger entries. Explicitly allowing list/get/write for authenticated users.
      */
     match /accounting_ledger/{entryId} {
-      allow read, write: if isSignedIn();
+      allow list, get: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
     /**
