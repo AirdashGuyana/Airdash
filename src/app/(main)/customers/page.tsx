@@ -13,7 +13,7 @@ import { Customer } from '@/lib/types';
 import { Loader2, Wand2, MoreHorizontal, Eye, Edit, Copy, GitMerge, Trash2, AlertTriangle, Phone, MapPin } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
 import { Input } from '@/components/ui/input';
@@ -168,6 +168,35 @@ export default function CustomersPage() {
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(customersQuery);
 
+  const isLoading = isUserLoading || areCustomersLoading;
+
+  // Scroll restoration logic
+  useEffect(() => {
+    if (!isLoading) {
+      const savedScrollPos = sessionStorage.getItem('customers-scroll-position');
+      if (savedScrollPos) {
+        const timer = setTimeout(() => {
+          window.scrollTo({
+            top: parseInt(savedScrollPos, 10),
+            behavior: 'instant'
+          });
+        }, 100);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [isLoading]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (!isLoading) {
+        sessionStorage.setItem('customers-scroll-position', window.scrollY.toString());
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isLoading]);
+
   const customersWithDuplicateInfo = useMemo(() => {
     if (!customers) return [];
 
@@ -271,8 +300,6 @@ export default function CustomersPage() {
     }
   };
 
-  const isLoading = isUserLoading || areCustomersLoading;
-
   return (
     <div className="space-y-6">
       <div className="flex justify-end gap-4">
@@ -293,9 +320,7 @@ export default function CustomersPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Customer List</CardTitle>
-          <CardDescription>A list of all customers in the system. Potential duplicates are marked with a warning icon.</CardDescription>
-            <div className="pt-4 flex flex-col sm:flex-row gap-4">
+            <div className="flex flex-col sm:flex-row gap-4">
                 <Input
                     placeholder="Search by name, ID, TIN, SD#, etc..."
                     value={searchTerm}
@@ -358,7 +383,10 @@ export default function CustomersPage() {
                                             {hasIdImages ? 'ID on File' : 'Missing ID'}
                                         </Badge>
                                     </div>
-                                    <p className="text-muted-foreground truncate pt-1 flex items-center gap-1.5"><MapPin className="h-3 w-3 shrink-0"/>{customer.address ? `${customer.address}, Guyana` : 'N/A'}</p>
+                                    <p className="text-muted-foreground pt-1 flex items-start gap-1.5 break-words">
+                                        <MapPin className="h-3 w-3 shrink-0 mt-1"/>
+                                        {customer.address ? `${customer.address}, Guyana` : 'N/A'}
+                                    </p>
                                     <p className="text-muted-foreground flex items-center gap-1.5"><Phone className="h-3 w-3 shrink-0"/>{customer.phoneNumber || 'N/A'}</p>
                                     <p className="text-muted-foreground"><span className="font-medium">ID:</span> {customer.idNumber || 'N/A'}</p>
                                     <p className="text-muted-foreground"><span className="font-medium">TIN:</span> {customer.tin || 'N/A'}</p>

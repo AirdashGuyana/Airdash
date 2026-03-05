@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import {
@@ -233,7 +231,7 @@ export default function EditCustomerPage() {
         });
 
         toast({ title: 'Customer Updated', description: `Successfully updated ${formattedName}.` });
-        router.push(`/customers/${customerId}`);
+        router.push('/customers');
     } catch (error) {
         console.error("Failed to update customer:", error);
         toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update customer details.' });
@@ -489,5 +487,3 @@ export default function EditCustomerPage() {
     </Form>
   );
 }
-
-    
