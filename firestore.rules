@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Rules Deployment Trigger: 2025-03-03 14:30:00
+    // Rules Deployment Trigger: 2026-03-05 02:25:00
 
     // ----------------------------------------------------------------------
     // Helper Functions
@@ -171,7 +171,7 @@ service cloud.firestore {
      * Strictly restricted to administrators.
      */
     match /accounting_ledger/{entryId} {
-      allow get, list, write: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
     /**

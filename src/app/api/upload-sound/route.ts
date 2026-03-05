@@ -1,32 +1,38 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { v4 as uuidv4 } from 'uuid';
 
-// Environment variables for Backblaze B2
 const B2_ENDPOINT = process.env.B2_ENDPOINT;
 const B2_REGION = process.env.B2_REGION;
 const B2_BUCKET_NAME = process.env.B2_BUCKET_NAME;
 const B2_ACCESS_KEY_ID = process.env.B2_ACCESS_KEY_ID;
 const B2_SECRET_ACCESS_KEY = process.env.B2_SECRET_ACCESS_KEY;
 
-// Check for missing environment variables
-if (!B2_ENDPOINT || !B2_REGION || !B2_BUCKET_NAME || !B2_ACCESS_KEY_ID || !B2_SECRET_ACCESS_KEY) {
-  throw new Error("Backblaze B2 environment variables are not fully set.");
-}
+let s3Client: S3Client | null = null;
 
-// Configure the S3 client for Backblaze B2
-const s3Client = new S3Client({
-  endpoint: `https://${B2_ENDPOINT}`,
-  region: B2_REGION,
-  credentials: {
-    accessKeyId: B2_ACCESS_KEY_ID,
-    secretAccessKey: B2_SECRET_ACCESS_KEY,
-  },
-});
+function getS3Client() {
+  if (s3Client) return s3Client;
+  if (!B2_ENDPOINT || !B2_REGION || !B2_BUCKET_NAME || !B2_ACCESS_KEY_ID || !B2_SECRET_ACCESS_KEY) {
+    return null;
+  }
+  s3Client = new S3Client({
+    endpoint: `https://${B2_ENDPOINT}`,
+    region: B2_REGION,
+    credentials: {
+      accessKeyId: B2_ACCESS_KEY_ID,
+      secretAccessKey: B2_SECRET_ACCESS_KEY,
+    },
+  });
+  return s3Client;
+}
 
 export async function POST(req: NextRequest) {
   try {
+    const client = getS3Client();
+    if (!client) {
+      return NextResponse.json({ error: 'Storage configuration is missing.' }, { status: 500 });
+    }
+
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
 
@@ -40,7 +46,6 @@ export async function POST(req: NextRequest) {
 
     const fileBuffer = await file.arrayBuffer();
     const fileExtension = file.name.split('.').pop() || 'mp3';
-    // Overwrite previous sound for simplicity, ensuring only one notification sound is stored.
     const key = `sounds/notification.${fileExtension}`;
 
     const command = new PutObjectCommand({
@@ -51,15 +56,12 @@ export async function POST(req: NextRequest) {
       ACL: 'public-read',
     });
 
-    await s3Client.send(command);
-
+    await client.send(command);
     const publicUrl = `https://${B2_BUCKET_NAME}.${B2_ENDPOINT}/${key}`;
-
     return NextResponse.json({ publicUrl });
 
   } catch (error) {
-    console.error("Error uploading sound to Backblaze B2:", error);
-    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-    return NextResponse.json({ error: 'Failed to upload file.', details: errorMessage }, { status: 500 });
+    console.error("Error uploading sound:", error);
+    return NextResponse.json({ error: 'Failed to upload file.' }, { status: 500 });
   }
 }

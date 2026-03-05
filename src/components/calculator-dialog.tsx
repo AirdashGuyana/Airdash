@@ -7,7 +7,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from './ui/button';
-import { CalculatorIcon } from 'lucide-react';
+import { Calculator as LucideCalculator } from 'lucide-react';
 import { Calculator } from './calculator';
 import { useState } from 'react';
 
@@ -28,7 +28,7 @@ export function CalculatorDialog({ initialValue, onConfirm }: CalculatorDialogPr
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
                 <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0">
-                    <CalculatorIcon className="h-4 w-4" />
+                    <LucideCalculator className="h-4 w-4" />
                     <span className="sr-only">Open calculator</span>
                 </Button>
             </DialogTrigger>

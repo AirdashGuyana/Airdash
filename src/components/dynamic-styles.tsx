@@ -47,5 +47,5 @@ export async function DynamicStyles() {
       .dark { ${darkVars.join(' ')} }
     `;
 
-    return <style>{styles}</style>;
+    return <style dangerouslySetInnerHTML={{ __html: styles }} />;
 }
