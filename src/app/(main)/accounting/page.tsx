@@ -1,11 +1,12 @@
+
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, doc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, TrendingUp, DollarSign, Scale, Percent, Plus, Trash2, Save } from 'lucide-react';
+import { Loader2, TrendingUp, DollarSign, Scale, Percent, Plus, Trash2, Save, ShoppingCart } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -21,6 +22,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { logActivity } from '@/lib/activity-log';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { AccountingEntry } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('en-US', {
@@ -33,8 +35,9 @@ const ledgerSchema = z.object({
   date: z.string().min(1, 'Date is required'),
   amountDwt: z.coerce.number().min(0, 'Must be positive'),
   taxRoyalty: z.coerce.number().min(0, 'Must be positive'),
-  total: z.coerce.number().min(0, 'Must be positive'),
-  profit: z.coerce.number().min(0, 'Must be positive'),
+  total: z.coerce.number().min(0, 'Must be positive'), // Total Paid
+  totalSold: z.coerce.number().min(0, 'Must be positive'), // Total Sold
+  profit: z.coerce.number(),
 });
 
 type LedgerFormData = z.infer<typeof ledgerSchema>;
@@ -46,8 +49,6 @@ export default function AccountingPage() {
   const [isDialogOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // We use a plain collection reference to avoid Firebase "list" index requirements.
-  // Sorting is handled entirely on the client side below.
   const ledgerQuery = useMemoFirebase(() => 
     firestore ? collection(firestore, 'accounting_ledger') : null, 
     [firestore]
@@ -57,7 +58,6 @@ export default function AccountingPage() {
 
   const ledgerEntries = useMemo(() => {
     if (!rawEntries) return [];
-    // CLIENT-SIDE SORTING: Sort by createdAt descending to avoid composite index requirements
     return [...rawEntries].sort((a, b) => {
       const timeA = a.createdAt?.seconds || 0;
       const timeB = b.createdAt?.seconds || 0;
@@ -72,9 +72,25 @@ export default function AccountingPage() {
       amountDwt: 0,
       taxRoyalty: 0,
       total: 0,
+      totalSold: 0,
       profit: 0,
     },
   });
+
+  // Profit Auto-calculation Logic
+  useEffect(() => {
+    const subscription = form.watch((values, { name, type }) => {
+      if (type !== 'change' || !name) return;
+      
+      if (['total', 'totalSold'].includes(name)) {
+        const totalPaid = parseFloat(String(values.total) || '0');
+        const totalSold = parseFloat(String(values.totalSold) || '0');
+        const profit = totalSold - totalPaid;
+        form.setValue('profit', parseFloat(profit.toFixed(2)));
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
 
   const onSubmit = async (values: LedgerFormData) => {
     if (!firestore || !user) return;
@@ -92,9 +108,9 @@ export default function AccountingPage() {
         firestore,
         user,
         action: 'create',
-        entityType: 'User', // Updated to match valid union types in activity-log.ts
+        entityType: 'User',
         entityId: entryId,
-        details: `Manually added ledger entry for ${values.date} totaling ${formatCurrency(values.total)}`
+        details: `Added ledger entry for ${values.date}. Paid: ${formatCurrency(values.total)}, Sold: ${formatCurrency(values.totalSold)}, Profit: ${formatCurrency(values.profit)}`
       });
 
       toast({ title: "Entry Added", description: "The record has been saved to the ledger." });
@@ -104,6 +120,7 @@ export default function AccountingPage() {
         amountDwt: 0,
         taxRoyalty: 0,
         total: 0,
+        totalSold: 0,
         profit: 0,
       });
     } catch (e) {
@@ -121,7 +138,7 @@ export default function AccountingPage() {
         firestore,
         user,
         action: 'delete',
-        entityType: 'User', // Updated to match valid union types in activity-log.ts
+        entityType: 'User',
         entityId: id,
         details: `Deleted ledger entry`
       });
@@ -148,14 +165,22 @@ export default function AccountingPage() {
     },
     {
       accessorKey: 'total',
-      header: () => <div className="text-right">Total</div>,
+      header: () => <div className="text-right">Total Paid</div>,
       cell: ({ row }) => <div className="text-right font-medium">{formatCurrency(row.original.total)}</div>,
+    },
+    {
+      accessorKey: 'totalSold',
+      header: () => <div className="text-right">Total Sold</div>,
+      cell: ({ row }) => <div className="text-right font-medium text-blue-600 dark:text-blue-400">{formatCurrency(row.original.totalSold || 0)}</div>,
     },
     {
       accessorKey: 'profit',
       header: () => <div className="text-right">Profit</div>,
       cell: ({ row }) => (
-        <div className="text-right font-semibold text-green-600 dark:text-green-400">
+        <div className={cn(
+            "text-right font-semibold",
+            row.original.profit >= 0 ? "text-green-600 dark:text-green-400" : "text-destructive"
+        )}>
           {formatCurrency(row.original.profit)}
         </div>
       ),
@@ -187,16 +212,17 @@ export default function AccountingPage() {
   ], [firestore, user]);
 
   const summary = useMemo(() => {
-    if (!ledgerEntries) return { totalDwt: 0, totalTaxRoyalty: 0, totalPaid: 0, totalProfit: 0 };
+    if (!ledgerEntries) return { totalDwt: 0, totalTaxRoyalty: 0, totalPaid: 0, totalSold: 0, totalProfit: 0 };
 
     return ledgerEntries.reduce((acc, entry) => {
       return {
         totalDwt: acc.totalDwt + (entry.amountDwt || 0),
         totalTaxRoyalty: acc.totalTaxRoyalty + (entry.taxRoyalty || 0),
         totalPaid: acc.totalPaid + (entry.total || 0),
+        totalSold: acc.totalSold + (entry.totalSold || 0),
         totalProfit: acc.totalProfit + (entry.profit || 0),
       };
-    }, { totalDwt: 0, totalTaxRoyalty: 0, totalPaid: 0, totalProfit: 0 });
+    }, { totalDwt: 0, totalTaxRoyalty: 0, totalPaid: 0, totalSold: 0, totalProfit: 0 });
   }, [ledgerEntries]);
 
   if (isLoading) {
@@ -220,7 +246,7 @@ export default function AccountingPage() {
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>New Ledger Entry</DialogTitle>
-              <DialogDescription>Manually enter financial data into the accounting ledger.</DialogDescription>
+              <DialogDescription>Manually enter financial data. Profit is auto-calculated.</DialogDescription>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
@@ -257,24 +283,37 @@ export default function AccountingPage() {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="total"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Total Paid</FormLabel>
-                      <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                    control={form.control}
+                    name="total"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Total Paid</FormLabel>
+                        <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                    <FormField
+                    control={form.control}
+                    name="totalSold"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Total Sold</FormLabel>
+                        <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                </div>
                 <FormField
                   control={form.control}
                   name="profit"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Profit</FormLabel>
-                      <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                      <FormLabel>Calculated Profit</FormLabel>
+                      <FormControl><Input type="number" step="0.01" {...field} readOnly className="bg-muted font-bold" /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -291,7 +330,7 @@ export default function AccountingPage() {
         </Dialog>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Amount DWT</CardTitle>
@@ -322,14 +361,27 @@ export default function AccountingPage() {
             <p className="text-xs text-muted-foreground">Total outgoings</p>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Sold</CardTitle>
+            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(summary.totalSold)}</div>
+            <p className="text-xs text-muted-foreground">Gross income</p>
+          </CardContent>
+        </Card>
         <Card className="bg-primary/5 border-primary/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Profit</CardTitle>
             <TrendingUp className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-primary">{formatCurrency(summary.totalProfit)}</div>
-            <p className="text-xs text-muted-foreground">Grand total earnings</p>
+            <div className={cn(
+                "text-2xl font-bold",
+                summary.totalProfit >= 0 ? "text-primary" : "text-destructive"
+            )}>{formatCurrency(summary.totalProfit)}</div>
+            <p className="text-xs text-muted-foreground">Net earnings</p>
           </CardContent>
         </Card>
       </div>
@@ -337,7 +389,7 @@ export default function AccountingPage() {
       <Card>
         <CardHeader>
           <CardTitle>Accounting Ledger</CardTitle>
-          <CardDescription>Manually entered financial records. All totals are calculated automatically based on your entries below.</CardDescription>
+          <CardDescription>Manually entered financial records. Profit is calculated as (Sold - Paid).</CardDescription>
         </CardHeader>
         <CardContent>
           <DataTable 

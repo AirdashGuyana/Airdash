@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -788,11 +789,12 @@
         "date": { "type": "string" },
         "amountDwt": { "type": "number" },
         "taxRoyalty": { "type": "number" },
-        "total": { "type": "number" },
+        "total": { "type": "number", "description": "Total Paid" },
+        "totalSold": { "type": "number", "description": "Total Sold" },
         "profit": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "date", "amountDwt", "total", "profit"]
+      "required": ["id", "date", "amountDwt", "total", "totalSold", "profit"]
     }
   },
   "auth": {

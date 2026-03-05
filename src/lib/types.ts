@@ -261,3 +261,14 @@ export interface CaptureSession {
     backImageUrl?: string;
     createdAt: any;
 }
+
+export interface AccountingEntry {
+  id: string;
+  date: string;
+  amountDwt: number;
+  taxRoyalty: number;
+  total: number; // Total Paid
+  totalSold: number; // Total Sold
+  profit: number;
+  createdAt: any;
+}
