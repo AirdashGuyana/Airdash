@@ -6,7 +6,7 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, doc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, TrendingUp, DollarSign, Scale, Percent, Plus, Trash2, Save, ShoppingCart } from 'lucide-react';
+import { Loader2, TrendingUp, DollarSign, Scale, Percent, Plus, Trash2, Save, ShoppingCart, Hash } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -32,6 +32,7 @@ const formatCurrency = (amount: number) => {
 };
 
 const ledgerSchema = z.object({
+  sheetNumber: z.string().optional(),
   date: z.string().min(1, 'Date is required'),
   amountDwt: z.coerce.number().min(0, 'Must be positive'),
   taxRoyalty: z.coerce.number().min(0, 'Must be positive'),
@@ -68,6 +69,7 @@ export default function AccountingPage() {
   const form = useForm<LedgerFormData>({
     resolver: zodResolver(ledgerSchema),
     defaultValues: {
+      sheetNumber: '',
       date: format(new Date(), 'yyyy-MM-dd'),
       amountDwt: 0,
       taxRoyalty: 0,
@@ -110,12 +112,13 @@ export default function AccountingPage() {
         action: 'create',
         entityType: 'User',
         entityId: entryId,
-        details: `Added ledger entry for ${values.date}. Paid: ${formatCurrency(values.total)}, Sold: ${formatCurrency(values.totalSold)}, Profit: ${formatCurrency(values.profit)}`
+        details: `Added ledger entry [Sheet: ${values.sheetNumber || 'N/A'}] for ${values.date}. Paid: ${formatCurrency(values.total)}, Sold: ${formatCurrency(values.totalSold)}, Profit: ${formatCurrency(values.profit)}`
       });
 
       toast({ title: "Entry Added", description: "The record has been saved to the ledger." });
       setIsOpen(false);
       form.reset({
+        sheetNumber: '',
         date: format(new Date(), 'yyyy-MM-dd'),
         amountDwt: 0,
         taxRoyalty: 0,
@@ -149,6 +152,11 @@ export default function AccountingPage() {
   };
 
   const columns: ColumnDef<AccountingEntry>[] = useMemo(() => [
+    {
+      accessorKey: 'sheetNumber',
+      header: 'Sheet #',
+      cell: ({ row }) => <div className="font-mono text-xs">{row.original.sheetNumber || 'N/A'}</div>,
+    },
     {
       accessorKey: 'date',
       header: 'Date',
@@ -250,6 +258,17 @@ export default function AccountingPage() {
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+                <FormField
+                  control={form.control}
+                  name="sheetNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Sheet Number</FormLabel>
+                      <FormControl><Input placeholder="e.g. Sheet 1" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <FormField
                   control={form.control}
                   name="date"

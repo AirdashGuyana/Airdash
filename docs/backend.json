@@ -786,6 +786,7 @@
       "description": "Represents a manual entry in the accounting ledger.",
       "properties": {
         "id": { "type": "string" },
+        "sheetNumber": { "type": "string", "description": "The sheet number for the entry." },
         "date": { "type": "string" },
         "amountDwt": { "type": "number" },
         "taxRoyalty": { "type": "number" },

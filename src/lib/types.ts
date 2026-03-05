@@ -264,6 +264,7 @@ export interface CaptureSession {
 
 export interface AccountingEntry {
   id: string;
+  sheetNumber?: string;
   date: string;
   amountDwt: number;
   taxRoyalty: number;
