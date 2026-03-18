@@ -3,12 +3,12 @@
 
 import { useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, doc, setDoc, updateDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, doc, setDoc, updateDoc, serverTimestamp, query, orderBy, where } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory, CompanyProfile, LandingPageSettings } from '@/lib/types';
+import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory, CompanyProfile, LandingPageSettings, ActivityLog } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, UserSquare, Wallet, Banknote, History, FilePlus, File, Database, DatabaseZap, Server } from 'lucide-react';
+import { Loader2, UserSquare, Wallet, Banknote, History, FilePlus, File, Database, DatabaseZap, Server, Globe, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -18,16 +18,22 @@ import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
 import Image from 'next/image';
 
-const formatCurrencyGYD = (amount: number) => {
+const formatCurrencyUSD = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
         style: 'currency',
-        currency: 'GYD',
+        currency: 'USD',
         maximumFractionDigits: 2,
     }).format(amount);
 };
 
 const BILLING_THRESHOLD = 50000;
 const HOSTING_FEE_MONTHLY = 7000;
+const DOMAIN_FEE_MONTHLY = 3000; // $36,000 per year / 12 months
+const WRITE_RATE = 1.6;
+const DELETE_RATE = 10;
+const RECORD_RATE = 3;
+const USER_RATE = 500;
+const FILE_RATE = 5;
 
 export default function BillingPage() {
     const firestore = useFirestore();
@@ -47,6 +53,11 @@ export default function BillingPage() {
         useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore])
     );
     
+    // Fetch deletion logs to calculate delete charges
+    const { data: deleteLogs, isLoading: logsLoading } = useCollection<ActivityLog>(
+        useMemoFirebase(() => firestore ? query(collection(firestore, 'activity_logs'), where('action', '==', 'delete')) : null, [firestore])
+    );
+    
     const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'billing_settings', 'main') : null, [firestore]);
     const { data: billingSettings, isLoading: settingsLoading } = useDoc<BillingSettings>(settingsRef);
     
@@ -61,13 +72,6 @@ export default function BillingPage() {
 
     // Calculation Logic
     const { usage, accumulatedCharges, totalAmountDue, isThresholdReached } = useMemo(() => {
-        const rates = {
-            perCustomerRate: billingSettings?.perCustomerRate ?? 1,
-            perTransactionRate: billingSettings?.perTransactionRate ?? 0.5,
-            perFileRate: billingSettings?.perFileRate ?? 5,
-            perUserRate: billingSettings?.perUserRate ?? 500,
-        };
-        
         // Calculate current total usage
         const totalCustomers = customers?.length ?? 0;
         const totalTransactions = transactions?.length ?? 0;
@@ -82,7 +86,7 @@ export default function BillingPage() {
 
         const currentUsage = { totalCustomers, totalTransactions, totalUsers, totalFiles };
 
-        // Find the last bill's usage stats to calculate the delta
+        // Find the last bill's usage stats to calculate the delta for one-time charges
         const lastBill = billingHistory?.[0]; // History is sorted desc by createdAt
         const lastBilledUsage = lastBill?.usage ?? {
             totalCustomers: 0,
@@ -91,47 +95,55 @@ export default function BillingPage() {
             totalFiles: 0,
         };
         
-        // --- ONE-TIME CHARGES (for new items since last bill) ---
-        const deltaCustomers = Math.max(0, currentUsage.totalCustomers - lastBilledUsage.totalCustomers);
+        // --- ONE-TIME CHARGES (Writes and Deletes) ---
+        // 1. New Writes (since last bill)
         const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastBilledUsage.totalTransactions);
-        const deltaUsers = Math.max(0, currentUsage.totalUsers - lastBilledUsage.totalUsers);
+        const writeCharges = deltaTransactions * WRITE_RATE;
 
-        const customerCost = deltaCustomers * rates.perCustomerRate;
-        const transactionCost = deltaTransactions * rates.perTransactionRate;
-        const userCost = deltaUsers * rates.perUserRate;
-    
-        const oneTimeCharges = customerCost + transactionCost + userCost;
-
-        // --- RECURRING CHARGES (Hosting + File Storage) ---
-        let recurringCharges = 0;
+        // 2. New Deletes (since last bill)
         const lastBillDate = lastBill?.createdAt?.toDate ? lastBill.createdAt.toDate() : (lastBill?.createdAt ? new Date(lastBill.createdAt) : null);
+        const deletesSinceLastBill = deleteLogs?.filter(log => {
+            const logDate = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+            return !lastBillDate || logDate > lastBillDate;
+        }).length ?? 0;
+        const deleteCharges = deletesSinceLastBill * DELETE_RATE;
 
+        const oneTimeCharges = writeCharges + deleteCharges;
+
+        // --- RECURRING CHARGES (Hosting, Domain, Seats, Records, Files) ---
+        let recurringCharges = 0;
         let startDate: Date | null = lastBillDate;
 
         if (!startDate) {
-            // If no last bill, find the earliest customer creation date to start the clock
-            const firstCustomerDate = customers?.reduce((earliest: Date | null, c) => {
+            // Start the clock from the first activity if no last bill exists
+            const firstActivityDate = customers?.reduce((earliest: Date | null, c) => {
                 if (!c.createdAt) return earliest;
                 const cDate = c.createdAt.toDate ? c.createdAt.toDate() : new Date(c.createdAt);
                 if (isNaN(cDate.getTime())) return earliest;
                 return !earliest || cDate < earliest ? cDate : earliest;
             }, null);
-            startDate = firstCustomerDate;
+            startDate = firstActivityDate;
         }
 
         if (startDate) {
-            const monthsPassed = differenceInCalendarMonths(new Date(), startDate);
-            const monthlyFileCost = currentUsage.totalFiles * rates.perFileRate;
-            recurringCharges = monthsPassed * (HOSTING_FEE_MONTHLY + monthlyFileCost);
+            const monthsPassed = Math.max(1, differenceInCalendarMonths(new Date(), startDate));
+            
+            const monthlyBasePlan = HOSTING_FEE_MONTHLY + DOMAIN_FEE_MONTHLY;
+            const monthlySeatCost = currentUsage.totalUsers * USER_RATE;
+            const monthlyRecordCost = currentUsage.totalCustomers * RECORD_RATE;
+            const monthlyFileCost = currentUsage.totalFiles * FILE_RATE;
+            
+            recurringCharges = monthsPassed * (monthlyBasePlan + monthlySeatCost + monthlyRecordCost + monthlyFileCost);
 
         } else if (currentUsage.totalFiles > 0 || currentUsage.totalCustomers > 0) {
-            // Fallback for the very first period of activity if no start date is found
-            const monthlyFileCost = currentUsage.totalFiles * rates.perFileRate;
-            recurringCharges = HOSTING_FEE_MONTHLY + monthlyFileCost;
+            // Initial charge for the first month
+            recurringCharges = (HOSTING_FEE_MONTHLY + DOMAIN_FEE_MONTHLY) 
+                + (currentUsage.totalUsers * USER_RATE)
+                + (currentUsage.totalCustomers * RECORD_RATE)
+                + (currentUsage.totalFiles * FILE_RATE);
         }
         
         const totalAccumulatedCharges = oneTimeCharges + recurringCharges;
-        
         const isBillingThresholdReached = totalAccumulatedCharges >= BILLING_THRESHOLD;
         
         const outstandingAmount = billingHistory
@@ -139,19 +151,19 @@ export default function BillingPage() {
             .reduce((acc, h) => acc + h.amount, 0) ?? 0;
 
         return { 
-            usage: currentUsage, 
+            usage: { ...currentUsage, totalDeletes: deletesSinceLastBill }, 
             accumulatedCharges: totalAccumulatedCharges, 
             totalAmountDue: outstandingAmount, 
             isThresholdReached: isBillingThresholdReached 
         };
-    }, [customers, transactions, users, billingSettings, billingHistory]);
+    }, [customers, transactions, users, deleteLogs, billingHistory]);
 
     const handleGenerateBill = async () => {
         if (!firestore || !user || !usage || !isThresholdReached) return;
 
         setIsGenerating(true);
         const currentMonthKey = format(new Date(), 'yyyy-MM');
-        const billId = currentMonthKey; // Use month as ID for idempotency for this period
+        const billId = currentMonthKey;
 
         const newBill: BillingHistory = {
             id: billId,
@@ -159,7 +171,7 @@ export default function BillingPage() {
             amount: accumulatedCharges,
             status: 'unpaid',
             createdAt: serverTimestamp(),
-            usage, // Store the CUMULATIVE usage totals at the time of billing for the next delta calculation
+            usage, // Snapshots the CUMULATIVE totals for next month's delta check
         };
 
         try {
@@ -171,7 +183,7 @@ export default function BillingPage() {
               action: 'create',
               entityType: 'Billing',
               entityId: billId,
-              details: `Generated invoice for ${currentMonthKey} totaling ${formatCurrencyGYD(accumulatedCharges)}`
+              details: `Generated invoice for ${currentMonthKey} totaling ${formatCurrencyUSD(accumulatedCharges)}`
             });
 
             toast({ title: "Invoice Generated", description: `An invoice for ${currentMonthKey} has been created.`});
@@ -198,7 +210,7 @@ export default function BillingPage() {
               action: 'update',
               entityType: 'Billing',
               entityId: historyId,
-              details: `Marked bill for ${historyId} as paid (${formatCurrencyGYD(amount)})`
+              details: `Marked bill for ${historyId} as paid (${formatCurrencyUSD(amount)})`
             });
             
             toast({ title: "Payment Recorded", description: "The bill has been marked as paid."});
@@ -210,75 +222,102 @@ export default function BillingPage() {
     }
 
 
-    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading || isProfileLoading || areSettingsLoading;
+    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading || isProfileLoading || areSettingsLoading || logsLoading;
 
     return (
         <div className="space-y-6">
             <div className="flex justify-end gap-4">
                <Button onClick={handleGenerateBill} disabled={isGenerating || !isThresholdReached} size="lg">
                     {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus className="mr-2 h-4 w-4" />}
-                    {isThresholdReached ? 'Generate Invoice' : `Threshold Not Met (${formatCurrencyGYD(BILLING_THRESHOLD)})`}
+                    {isThresholdReached ? 'Generate Invoice' : `Threshold Not Met (${formatCurrencyUSD(BILLING_THRESHOLD)})`}
                 </Button>
             </div>
             
              <div className="grid gap-6 md:grid-cols-3">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2"><Server /> Current Plan</CardTitle>
-                        <CardDescription>Your current monthly hosting subscription.</CardDescription>
+                        <CardTitle className="flex items-center gap-2"><Server /> Monthly Base Plan</CardTitle>
+                        <CardDescription>Your recurring core infrastructure fees.</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                         <p className="text-4xl font-bold">Core</p>
-                         <p className="text-muted-foreground">{formatCurrencyGYD(HOSTING_FEE_MONTHLY)} / month</p>
+                    <CardContent className="space-y-2">
+                         <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Cloud Hosting</span>
+                            <span className="font-semibold">{formatCurrencyUSD(HOSTING_FEE_MONTHLY)}</span>
+                         </div>
+                         <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Air Domain (36k/yr)</span>
+                            <span className="font-semibold">{formatCurrencyUSD(DOMAIN_FEE_MONTHLY)}</span>
+                         </div>
+                         <Separator />
+                         <p className="text-muted-foreground text-xs text-right">Total: {formatCurrencyUSD(HOSTING_FEE_MONTHLY + DOMAIN_FEE_MONTHLY)} / month</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-primary/5 border-primary/20">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Banknote />Total Amount Due</CardTitle>
-                        <CardDescription>This is the sum of all unpaid invoices from previous months.</CardDescription>
+                        <CardDescription>The sum of all unpaid invoices issued previously.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
-                            <p className="text-4xl font-bold text-primary">{formatCurrencyGYD(totalAmountDue)}</p>
+                            <p className="text-4xl font-bold text-primary">{formatCurrencyUSD(totalAmountDue)}</p>
                         )}
                     </CardContent>
                 </Card>
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Wallet />Accumulated Charges</CardTitle>
-                        <CardDescription>Charges based on your usage matrix and hosting. An invoice can be generated once this exceeds {formatCurrencyGYD(BILLING_THRESHOLD)}.</CardDescription>
+                        <CardDescription>Usage and recurring storage charges since the last bill. Invoicing starts at {formatCurrencyUSD(BILLING_THRESHOLD)}.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? <Skeleton className="h-12 w-1/2" /> : (
-                            <p className="text-4xl font-bold">{formatCurrencyGYD(accumulatedCharges)}</p>
+                            <p className="text-4xl font-bold">{formatCurrencyUSD(accumulatedCharges)}</p>
                         )}
                     </CardContent>
                 </Card>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Database Records</CardTitle><Database className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                    <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalCustomers}</div>}</CardContent>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalCustomers}</div>}
+                        <p className="text-[10px] text-muted-foreground">Recurring: {formatCurrencyUSD(RECORD_RATE)}/item/mo</p>
+                    </CardContent>
                 </Card>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Database Writes</CardTitle><DatabaseZap className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                    <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalTransactions}</div>}</CardContent>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalTransactions}</div>}
+                        <p className="text-[10px] text-muted-foreground">One-time: {formatCurrencyUSD(WRITE_RATE)}/write</p>
+                    </CardContent>
                 </Card>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Media Storage</CardTitle><File className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                    <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalFiles}</div>}</CardContent>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalFiles}</div>}
+                        <p className="text-[10px] text-muted-foreground">Recurring: {formatCurrencyUSD(FILE_RATE)}/item/mo</p>
+                    </CardContent>
                 </Card>
                  <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Admin Seats</CardTitle><UserSquare className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                    <CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalUsers}</div>}</CardContent>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalUsers}</div>}
+                        <p className="text-[10px] text-muted-foreground">Recurring: {formatCurrencyUSD(USER_RATE)}/seat/mo</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Record Deletions</CardTitle><Trash2 className="h-4 w-4 text-muted-foreground" /></CardHeader>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalDeletes}</div>}
+                        <p className="text-[10px] text-muted-foreground">One-time: {formatCurrencyUSD(DELETE_RATE)}/delete</p>
+                    </CardContent>
                 </Card>
             </div>
             
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><History /> Billing History</CardTitle>
-                    <CardDescription>A record of all generated monthly invoices and their usage snapshots.</CardDescription>
+                    <CardDescription>A record of issued invoices and their usage snapshots at generation time.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {isLoading ? <Skeleton className="h-64 w-full" /> : (
@@ -298,13 +337,14 @@ export default function BillingPage() {
                                             </div>
                                         </CardHeader>
                                         <CardContent className="space-y-2">
-                                            <p className="text-2xl font-bold">{formatCurrencyGYD(item.amount)}</p>
+                                            <p className="text-2xl font-bold">{formatCurrencyUSD(item.amount)}</p>
                                             <Separator />
                                             <div className="text-xs text-muted-foreground space-y-1 pt-2">
-                                                <p>Database Records at billing: {item.usage.totalCustomers}</p>
-                                                <p>Database Writes at billing: {item.usage.totalTransactions}</p>
-                                                <p>Media Storage units at billing: {item.usage.totalFiles}</p>
-                                                <p>Admin Seats at billing: {item.usage.totalUsers}</p>
+                                                <p>Total Records: {item.usage.totalCustomers}</p>
+                                                <p>Total Writes: {item.usage.totalTransactions}</p>
+                                                <p>Total Media Units: {item.usage.totalFiles}</p>
+                                                <p>Total Admin Seats: {item.usage.totalUsers}</p>
+                                                {item.usage.totalDeletes !== undefined && <p>Deletions in period: {item.usage.totalDeletes}</p>}
                                             </div>
                                         </CardContent>
                                         {item.status === 'unpaid' && (
@@ -322,7 +362,7 @@ export default function BillingPage() {
                             <div className="text-center py-10 border-2 border-dashed rounded-lg">
                                 <History className="mx-auto h-12 w-12 text-muted-foreground" />
                                 <h3 className="mt-4 text-lg font-medium">No Billing History</h3>
-                                <p className="mt-1 text-sm text-muted-foreground">Generated invoices will appear here once accumulated charges meet the threshold.</p>
+                                <p className="mt-1 text-sm text-muted-foreground">Issued invoices will appear here once accumulated charges exceed the threshold.</p>
                             </div>
                         )
                     )}
@@ -334,7 +374,7 @@ export default function BillingPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        <span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Unauthorized reproduction or distribution is strictly prohibited.
+                        <span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Storage, domain, and administrative seat charges reoccur monthly based on the current volume of data maintained in the system.
                     </p>
                     <Separator />
                     <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">

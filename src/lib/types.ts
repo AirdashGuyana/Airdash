@@ -183,6 +183,7 @@ export interface BillingHistory {
     totalTransactions: number;
     totalUsers: number;
     totalFiles: number;
+    totalDeletes?: number;
   }
 }
 
