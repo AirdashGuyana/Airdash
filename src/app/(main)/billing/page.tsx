@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -125,7 +126,7 @@ export default function BillingPage() {
 
         if (startDate) {
             const monthsPassed = Math.max(1, differenceInCalendarMonths(new Date(), startDate));
-            const yearsPassed = Math.max(1, differenceInCalendarYears(new Date(), startDate));
+            const yearsPassed = Math.max(0, differenceInCalendarYears(new Date(), startDate));
             
             const monthlySeatCost = currentUsage.totalUsers * USER_RATE;
             const monthlyRecordCost = currentUsage.totalCustomers * RECORD_RATE;
@@ -133,7 +134,10 @@ export default function BillingPage() {
             
             recurringUsageCharges = monthsPassed * (monthlySeatCost + monthlyRecordCost + monthlyFileCost);
             totalHostingCharges = monthsPassed * HOSTING_FEE_MONTHLY;
+            
+            // Domain is $36k per YEAR. If a calendar year has passed since last bill, or it's the very first bill.
             totalDomainCharges = yearsPassed * DOMAIN_FEE_ANNUAL;
+            if (!lastBill) totalDomainCharges = DOMAIN_FEE_ANNUAL;
 
         } else if (currentUsage.totalFiles > 0 || currentUsage.totalCustomers > 0) {
             // Initial charge for the first period
@@ -161,11 +165,14 @@ export default function BillingPage() {
     }, [customers, transactions, users, deleteLogs, billingHistory]);
 
     const handleGenerateBill = async () => {
-        if (!firestore || !user || !usage || !isThresholdReached) return;
+        if (!firestore || !user || !usage) return;
 
         setIsGenerating(true);
         const currentMonthKey = format(new Date(), 'yyyy-MM');
-        const billId = currentMonthKey;
+        
+        // Use a unique ID including current timestamp to allow multiple bills in a month if needed, 
+        // or just the month key if one per month is strictly enforced.
+        const billId = `${currentMonthKey}-${Date.now()}`;
 
         const newBill: BillingHistory = {
             id: billId,
@@ -173,7 +180,11 @@ export default function BillingPage() {
             amount: accumulatedCharges,
             status: 'unpaid',
             createdAt: serverTimestamp(),
-            usage, // Snapshots the CUMULATIVE totals
+            usage: {
+                ...usage,
+                hostingCharge: infraCharges.hosting,
+                domainCharge: infraCharges.domain,
+            },
         };
 
         try {
@@ -229,9 +240,9 @@ export default function BillingPage() {
     return (
         <div className="space-y-6">
             <div className="flex justify-end gap-4">
-               <Button onClick={handleGenerateBill} disabled={isGenerating || !isThresholdReached} size="lg">
+               <Button onClick={handleGenerateBill} disabled={isGenerating || accumulatedCharges <= 0} size="lg">
                     {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus className="mr-2 h-4 w-4" />}
-                    {isThresholdReached ? 'Generate Invoice' : `Threshold Not Met (${formatCurrencyUSD(BILLING_THRESHOLD)})`}
+                    {isThresholdReached ? 'Generate Invoice' : 'Generate Monthly Invoice'}
                 </Button>
             </div>
             
@@ -260,7 +271,7 @@ export default function BillingPage() {
                          <Separator />
                          <div className="flex items-start gap-2 text-[10px] text-muted-foreground bg-muted/50 p-2 rounded">
                             <Info className="h-3 w-3 mt-0.5 shrink-0" />
-                            <p>Domain fees are billed annually and maintained separately from database usage volumes.</p>
+                            <p>Domain fees are billed annually and fixed infrastructure charges appear on generated invoices.</p>
                          </div>
                     </CardContent>
                 </Card>
@@ -291,7 +302,7 @@ export default function BillingPage() {
                     <CardFooter>
                         <div className="w-full">
                             <div className="flex justify-between text-xs mb-1">
-                                <span>Invoicing Threshold</span>
+                                <span>Target Cycle Limit</span>
                                 <span>{formatCurrencyUSD(BILLING_THRESHOLD)}</span>
                             </div>
                             <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
@@ -345,8 +356,8 @@ export default function BillingPage() {
             
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><History className="h-5 w-5" /> Billing History</CardTitle>
-                    <CardDescription>A record of generated invoices and their payment status.</CardDescription>
+                    <CardTitle className="flex items-center gap-2"><History className="h-5 w-5" /> Billing History & Documentation</CardTitle>
+                    <CardDescription>A record of committed monthly invoices and fixed infrastructure payments.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {isLoading ? <Skeleton className="h-64 w-full" /> : (
@@ -362,7 +373,7 @@ export default function BillingPage() {
                                                         Generated on {item.createdAt ? format(item.createdAt.toDate(), 'd MMMM yyyy') : '...'}
                                                     </CardDescription>
                                                 </div>
-                                                <Badge variant={item.status === 'paid' ? 'secondary' : 'default'} className={item.status === 'unpaid' ? 'bg-red-500' : ''}>
+                                                <Badge variant={item.status === 'paid' ? 'secondary' : 'default'} className={item.status === 'unpaid' ? 'bg-red-500 text-white border-none' : ''}>
                                                     {item.status.toUpperCase()}
                                                 </Badge>
                                             </div>
@@ -375,6 +386,8 @@ export default function BillingPage() {
                                                 <p>Writes: {item.usage.totalTransactions}</p>
                                                 <p>Media Units: {item.usage.totalFiles}</p>
                                                 <p>Admin Seats: {item.usage.totalUsers}</p>
+                                                {item.usage.hostingCharge !== undefined && <p>Hosting: {formatCurrencyUSD(item.usage.hostingCharge)}</p>}
+                                                {item.usage.domainCharge !== undefined && <p>Domain: {formatCurrencyUSD(item.usage.domainCharge)}</p>}
                                                 {item.usage.totalDeletes !== undefined && <p>Deletions: {item.usage.totalDeletes}</p>}
                                             </div>
                                         </CardContent>
@@ -382,7 +395,7 @@ export default function BillingPage() {
                                             <CardFooter>
                                                 <Button onClick={() => handlePayBill(item.id, item.amount)} disabled={isPaying === item.id} className="w-full">
                                                     {isPaying === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Banknote className="mr-2 h-4 w-4" />}
-                                                    Pay Now
+                                                    Settle Invoice
                                                 </Button>
                                             </CardFooter>
                                         )}
@@ -393,7 +406,7 @@ export default function BillingPage() {
                             <div className="text-center py-10 border-2 border-dashed rounded-lg">
                                 <History className="mx-auto h-12 w-12 text-muted-foreground" />
                                 <h3 className="mt-4 text-lg font-medium">No Billing History</h3>
-                                <p className="mt-1 text-sm text-muted-foreground">Invoices are automatically generated when accumulated charges exceed {formatCurrencyUSD(BILLING_THRESHOLD)}.</p>
+                                <p className="mt-1 text-sm text-muted-foreground">Click "Generate Monthly Invoice" to document the current period's charges.</p>
                             </div>
                         )
                     )}
@@ -405,7 +418,7 @@ export default function BillingPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        <span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Data storage and administrative seat charges reoccur monthly based on the volume of records maintained. Infrastructure fees (Hosting & Domain) are fixed and billed on their respective cycles.
+                        <span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Data storage and administrative seat charges reoccur monthly based on the volume of records maintained. Infrastructure fees (Hosting & Domain) are documented on monthly invoices and fixed per their respective cycles.
                     </p>
                     <Separator />
                     <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">

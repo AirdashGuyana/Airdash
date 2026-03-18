@@ -184,6 +184,8 @@ export interface BillingHistory {
     totalUsers: number;
     totalFiles: number;
     totalDeletes?: number;
+    hostingCharge?: number;
+    domainCharge?: number;
   }
 }
 
