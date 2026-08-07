@@ -332,6 +332,8 @@ export default function PrintAllReceiptsPage() {
 
   const isColor = companyProfile?.receiptPrintColor ?? true;
 
+  console.log("[PrintAll] Auth user:", user?.uid, "User profile:", userProfile);
+
   return (
     <div className={cn(
         "bg-muted/40 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white",

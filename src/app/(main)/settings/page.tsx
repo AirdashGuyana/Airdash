@@ -1067,7 +1067,7 @@ function MyProfileForm() {
         if (!userDocRef) return;
         setIsSaving(true);
         try {
-            await updateDoc(userDocRef, { signatureDataUrl });
+            await setDoc(userDocRef, { signatureDataUrl }, { merge: true });
             setSignaturePreview(signatureDataUrl);
             toast({ title: 'Signature Updated', description: 'Your personal signature has been saved.' });
         } catch (e) {

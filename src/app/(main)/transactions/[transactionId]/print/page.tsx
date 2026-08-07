@@ -286,7 +286,8 @@ export default function PrintReceiptPage() {
       </div>
     );
   }
-  
+  console.log("[PrintPage] Auth user:", user?.uid, "User profile:", userProfile);
+
   return (
     <div className={cn(
         "bg-gray-100 min-h-screen p-4 sm:p-8 print:p-0 print:bg-white",
