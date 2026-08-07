@@ -172,9 +172,9 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url, pre
                 
                 <div className="grid grid-cols-2 gap-8 pt-8 print:pt-4">
                     <div className="flex flex-col justify-end min-h-[48px] relative">
-                        {preSigned && managerSignatureUrl && (
-                            <div className="absolute bottom-6 left-0 right-0 flex justify-center pointer-events-none">
-                                <img src={managerSignatureUrl} alt="Manager Signature" className="h-10 max-w-[140px] object-contain print:h-8" />
+                        {managerSignatureUrl && (
+                            <div className="absolute bottom-5 left-0 right-0 flex justify-center pointer-events-none">
+                                <img src={managerSignatureUrl} alt="Manager Signature" className="h-14 max-w-[180px] object-contain print:h-12" />
                             </div>
                         )}
                         <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
@@ -183,8 +183,8 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url, pre
                     </div>
                     <div className="flex flex-col justify-end min-h-[48px] relative">
                         {preSigned && customer.signatureDataUrl && (
-                            <div className="absolute bottom-6 left-0 right-0 flex justify-center pointer-events-none">
-                                <img src={customer.signatureDataUrl} alt="Customer Signature" className="h-10 max-w-[140px] object-contain print:h-8" />
+                            <div className="absolute bottom-5 left-0 right-0 flex justify-center pointer-events-none">
+                                <img src={customer.signatureDataUrl} alt="Customer Signature" className="h-14 max-w-[180px] object-contain print:h-12" />
                             </div>
                         )}
                         <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
@@ -344,7 +344,7 @@ export default function PrintReceiptPage() {
                     Back
                 </Button>
 
-                {!!(customer?.signatureDataUrl || userProfile?.signatureDataUrl) ? (
+                {customer?.signatureDataUrl ? (
                     <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-md">
                         <input 
                             type="checkbox" 
@@ -354,13 +354,13 @@ export default function PrintReceiptPage() {
                             className="h-4 w-4 rounded border-emerald-500/20 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600"
                         />
                         <label htmlFor="pre-signed" className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 select-none cursor-pointer">
-                            Pre-signed (Where signatures exist)
+                            Pre-sign Customer Signature
                         </label>
                     </div>
                 ) : (
                     <div className="flex items-center gap-2 bg-muted border px-3 py-1.5 rounded-md opacity-60">
                         <span className="text-xs font-semibold text-muted-foreground select-none">
-                            No Signatures on File
+                            No Customer Signature on File
                         </span>
                     </div>
                 )}
