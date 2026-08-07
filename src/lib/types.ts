@@ -18,6 +18,7 @@ export interface User {
   uid: string; // From Firebase Auth
   displayName?: string | null;
   photoURL?: string | null;
+  signatureDataUrl?: string;
 }
 
 export interface ActivityLog {

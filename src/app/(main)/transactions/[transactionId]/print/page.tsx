@@ -3,8 +3,8 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
-import { Customer, Transaction, CompanyProfile } from '@/lib/types';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { Customer, Transaction, CompanyProfile, User as AppUser } from '@/lib/types';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { toTitleCase } from '@/lib/utils';
 
 
-function ReceiptCopy({ transaction, customer, companyProfile, copyType, url, preSigned }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office', url: string | null, preSigned?: boolean }) {
+function ReceiptCopy({ transaction, customer, companyProfile, copyType, url, preSigned, managerSignatureUrl }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, copyType: 'Customer' | 'Office', url: string | null, preSigned?: boolean, managerSignatureUrl?: string }) {
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
     const formatDate = (dateStr: string) => {
         if (!dateStr) return 'N/A';
@@ -171,7 +171,12 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url, pre
                 </div>
                 
                 <div className="grid grid-cols-2 gap-8 pt-8 print:pt-4">
-                    <div className="flex flex-col justify-end min-h-[48px]">
+                    <div className="flex flex-col justify-end min-h-[48px] relative">
+                        {preSigned && managerSignatureUrl && (
+                            <div className="absolute bottom-6 left-0 right-0 flex justify-center pointer-events-none">
+                                <img src={managerSignatureUrl} alt="Manager Signature" className="h-10 max-w-[140px] object-contain print:h-8" />
+                            </div>
+                        )}
                         <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
                             <p className="font-medium">Managing Director</p>
                         </div>
@@ -256,7 +261,11 @@ export default function PrintReceiptPage() {
   const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, "company_profile", "main") : null, [firestore]);
   const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-  const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading;
+  const { user } = useUser();
+  const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [firestore, user]);
+  const { data: userProfile, isLoading: isUserLoading } = useDoc<AppUser>(userDocRef);
+
+  const isLoading = isTransactionLoading || isCustomerLoading || isProfileLoading || isUserLoading;
   const isColor = companyProfile?.receiptPrintColor ?? true;
 
   if (isLoading) {
@@ -334,7 +343,7 @@ export default function PrintReceiptPage() {
                     Back
                 </Button>
 
-                {customer?.signatureDataUrl ? (
+                {!!(customer?.signatureDataUrl || userProfile?.signatureDataUrl) ? (
                     <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-md">
                         <input 
                             type="checkbox" 
@@ -344,13 +353,13 @@ export default function PrintReceiptPage() {
                             className="h-4 w-4 rounded border-emerald-500/20 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600"
                         />
                         <label htmlFor="pre-signed" className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 select-none cursor-pointer">
-                            Pre-signed (Customer Signature)
+                            Pre-signed (Where signatures exist)
                         </label>
                     </div>
                 ) : (
                     <div className="flex items-center gap-2 bg-muted border px-3 py-1.5 rounded-md opacity-60">
                         <span className="text-xs font-semibold text-muted-foreground select-none">
-                            No Signature on File
+                            No Signatures on File
                         </span>
                     </div>
                 )}
@@ -363,10 +372,10 @@ export default function PrintReceiptPage() {
             
             <div className="space-y-0">
                 <div className="page-break">
-                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Customer" url={url} preSigned={preSigned} />
+                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Customer" url={url} preSigned={preSigned} managerSignatureUrl={userProfile?.signatureDataUrl} />
                 </div>
                  <div>
-                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Office" url={url} preSigned={preSigned} />
+                    <ReceiptCopy transaction={transaction} customer={customer} companyProfile={companyProfile} copyType="Office" url={url} preSigned={preSigned} managerSignatureUrl={userProfile?.signatureDataUrl} />
                 </div>
             </div>
         </div>

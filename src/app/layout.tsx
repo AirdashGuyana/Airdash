@@ -9,9 +9,8 @@ import { CompanyProfile } from '@/lib/types';
 import { DynamicStyles } from '@/components/dynamic-styles';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
-
 export async function generateMetadata(): Promise<Metadata> {
-  let companyName = 'Adroit Admin';
+  let companyName = process.env.NEXT_PUBLIC_COMPANY_NAME || process.env.COMPANY_NAME || 'Adroit Admin';
   try {
     const { firestore } = initializeFirebase();
     const profileRef = doc(firestore, "company_profile", "main");

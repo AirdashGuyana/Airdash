@@ -4,7 +4,7 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFirestore, useUser, useMemoFirebase, useAuth } from "@/firebase";
 import { firebaseConfig } from "@/firebase/config";
-import { Loader2, Save, Upload, PlusCircle, Trash2, User as UserIcon } from "lucide-react";
+import { Loader2, Save, Upload, PlusCircle, Trash2, User as UserIcon, PenTool } from "lucide-react";
 import { z } from "zod";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,9 +12,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc } from "firebase/firestore";
 import { useEffect, useState, useRef } from "react";
-import type { CompanyProfile, LandingPageSettings, AppearanceSettings } from "@/lib/types";
+import type { CompanyProfile, LandingPageSettings, AppearanceSettings, User } from "@/lib/types";
 import { useDoc } from "@/firebase/firestore/use-doc";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
@@ -25,6 +25,7 @@ import { IconPicker } from "@/components/icon-picker";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { hexToHslString, hslStringToHex } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
+import { SignatureCaptureDialog } from "@/components/customers/signature-capture-dialog";
 
 
 // Schemas for individual forms
@@ -1045,6 +1046,103 @@ function FirebaseSettingsForm() {
     );
 }
 
+function MyProfileForm() {
+    const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
+    
+    const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [firestore, user]);
+    const { data: userProfile, isLoading } = useDoc<User>(userDocRef);
+    
+    const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+
+    useEffect(() => {
+        if (userProfile?.signatureDataUrl) {
+            setSignaturePreview(userProfile.signatureDataUrl);
+        }
+    }, [userProfile]);
+
+    const handleSaveSignature = async (signatureDataUrl: string) => {
+        if (!userDocRef) return;
+        setIsSaving(true);
+        try {
+            await updateDoc(userDocRef, { signatureDataUrl });
+            setSignaturePreview(signatureDataUrl);
+            toast({ title: 'Signature Updated', description: 'Your personal signature has been saved.' });
+        } catch (e) {
+            console.error(e);
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to save signature.' });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    if (isLoading) {
+        return (
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-48" />
+                    <Skeleton className="h-4 w-64" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <Skeleton className="h-28 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </CardContent>
+            </Card>
+        );
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>My Profile</CardTitle>
+                <CardDescription>
+                    Manage your personal account profile, including your digital signature for printed receipts.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-muted-foreground uppercase">Username</label>
+                        <Input value={userProfile?.username || ''} disabled />
+                    </div>
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-muted-foreground uppercase">Email Address</label>
+                        <Input value={userProfile?.email || ''} disabled />
+                    </div>
+                </div>
+
+                <div className="space-y-4 pt-4 border-t border-border/10">
+                    <div className="space-y-1">
+                        <h4 className="text-sm font-semibold">Personal Digital Signature</h4>
+                        <p className="text-xs text-muted-foreground">
+                            This signature will be pre-filled under the &quot;Managing Director&quot; line on printed receipts when pre-signing is selected.
+                        </p>
+                    </div>
+
+                    <div className="relative h-28 w-full max-w-md rounded-lg border bg-white flex items-center justify-center overflow-hidden">
+                        {signaturePreview ? (
+                            <img src={signaturePreview} alt="Signature preview" className="h-full object-contain p-2" />
+                        ) : (
+                            <span className="text-sm text-muted-foreground">No Signature captured yet.</span>
+                        )}
+                    </div>
+
+                    <div className="max-w-md">
+                        <SignatureCaptureDialog onSave={handleSaveSignature}>
+                            <Button type="button" variant="outline" className="w-full" disabled={isSaving}>
+                                <PenTool className="mr-2 h-4 w-4" />
+                                {signaturePreview ? 'Update Signature' : 'Capture Signature'}
+                            </Button>
+                        </SignatureCaptureDialog>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
 // #endregion
 
 export default function SettingsPage() {
@@ -1063,14 +1161,18 @@ export default function SettingsPage() {
     return (
         <div className="space-y-6">
             <Tabs defaultValue="general" className="w-full">
-                <TabsList className="grid w-full grid-cols-4">
+                <TabsList className="grid w-full grid-cols-5">
                     <TabsTrigger value="general">General</TabsTrigger>
+                    <TabsTrigger value="profile">My Profile</TabsTrigger>
                     <TabsTrigger value="appearance">Appearance</TabsTrigger>
                     <TabsTrigger value="landing-page">Landing Page</TabsTrigger>
                     <TabsTrigger value="firebase">Firebase</TabsTrigger>
                 </TabsList>
                 <TabsContent value="general" className="mt-6 space-y-6">
                     <CompanyProfileForm />
+                </TabsContent>
+                <TabsContent value="profile" className="mt-6 space-y-6">
+                    <MyProfileForm />
                 </TabsContent>
                  <TabsContent value="appearance" className="mt-6 space-y-6">
                     <AppearanceSettingsForm />

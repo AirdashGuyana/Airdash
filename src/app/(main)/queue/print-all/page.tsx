@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { doc, updateDoc, writeBatch } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { Customer, Transaction, CompanyProfile, Queue } from '@/lib/types';
+import { Customer, Transaction, CompanyProfile, Queue, User as AppUser } from '@/lib/types';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { toTitleCase } from '@/lib/utils';
 
 
-function SingleReceipt({ transaction, customer, companyProfile, preSigned }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, preSigned?: boolean }) {
+function SingleReceipt({ transaction, customer, companyProfile, preSigned, managerSignatureUrl }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, preSigned?: boolean, managerSignatureUrl?: string }) {
     const qrCodeUrl = (typeof window !== 'undefined' && transaction.id)
         ? `${window.location.origin}/verify/receipt/${transaction.id}`
         : null;
@@ -176,7 +176,12 @@ function SingleReceipt({ transaction, customer, companyProfile, preSigned }: { t
                 </div>
 
                 <div className="grid grid-cols-2 gap-8 pt-8 print:pt-4">
-                    <div className="flex flex-col justify-end min-h-[48px]">
+                    <div className="flex flex-col justify-end min-h-[48px] relative">
+                        {preSigned && managerSignatureUrl && (
+                            <div className="absolute bottom-6 left-0 right-0 flex justify-center pointer-events-none">
+                                <img src={managerSignatureUrl} alt="Manager Signature" className="h-10 max-w-[140px] object-contain print:h-8" />
+                            </div>
+                        )}
                         <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
                             <p className="font-medium">Managing Director</p>
                         </div>
@@ -223,7 +228,7 @@ function SingleReceipt({ transaction, customer, companyProfile, preSigned }: { t
     );
 }
 
-function FullReceipt({ transactionId, preSigned }: { transactionId: string, preSigned: boolean }) {
+function FullReceipt({ transactionId, preSigned, managerSignatureUrl }: { transactionId: string, preSigned: boolean, managerSignatureUrl?: string }) {
     const firestore = useFirestore();
     
     const transactionRef = useMemoFirebase(() => doc(firestore, 'transactions', transactionId), [firestore, transactionId]);
@@ -243,7 +248,7 @@ function FullReceipt({ transactionId, preSigned }: { transactionId: string, preS
         return null;
     }
 
-    return <SingleReceipt transaction={transaction} customer={customer} companyProfile={companyProfile} preSigned={preSigned} />;
+    return <SingleReceipt transaction={transaction} customer={customer} companyProfile={companyProfile} preSigned={preSigned} managerSignatureUrl={managerSignatureUrl} />;
 }
 
 export default function PrintAllReceiptsPage() {
@@ -272,6 +277,9 @@ export default function PrintAllReceiptsPage() {
 
   const companyProfileRef = useMemoFirebase(() => doc(firestore, 'company_profile', 'main'), [firestore]);
   const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
+  const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [firestore, user]);
+  const { data: userProfile, isLoading: isUserLoading } = useDoc<AppUser>(userDocRef);
 
   useEffect(() => {
     if (!isQueueLoading && queue) {
@@ -314,7 +322,7 @@ export default function PrintAllReceiptsPage() {
     }
   }, [isQueueLoading, queue, firestore, user, queueRef]);
 
-  if (isLoading || isProfileLoading) {
+  if (isLoading || isProfileLoading || isUserLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin mr-2" /> Preparing batch for printing...
@@ -401,7 +409,7 @@ export default function PrintAllReceiptsPage() {
             </div>
             
             {transactionIds.length > 0 ? (
-                transactionIds.map(id => <FullReceipt key={id} transactionId={id} preSigned={preSigned} />)
+                transactionIds.map(id => <FullReceipt key={id} transactionId={id} preSigned={preSigned} managerSignatureUrl={userProfile?.signatureDataUrl} />)
             ) : (
                 <Card>
                     <CardHeader><h1 className="text-xl font-semibold">Queue is Empty</h1></CardHeader>
