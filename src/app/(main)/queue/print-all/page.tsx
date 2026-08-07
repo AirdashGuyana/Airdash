@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { toTitleCase } from '@/lib/utils';
 
 
-function SingleReceipt({ transaction, customer, companyProfile }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null }) {
+function SingleReceipt({ transaction, customer, companyProfile, preSigned }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, preSigned?: boolean }) {
     const qrCodeUrl = (typeof window !== 'undefined' && transaction.id)
         ? `${window.location.origin}/verify/receipt/${transaction.id}`
         : null;
@@ -176,11 +176,20 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
                 </div>
 
                 <div className="grid grid-cols-2 gap-8 pt-8 print:pt-4">
-                    <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
-                        <p className="font-medium">Managing Director</p>
+                    <div className="flex flex-col justify-end min-h-[48px]">
+                        <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
+                            <p className="font-medium">Managing Director</p>
+                        </div>
                     </div>
-                    <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
-                        <p className="font-medium">Received by</p>
+                    <div className="flex flex-col justify-end min-h-[48px] relative">
+                        {preSigned && customer.signatureDataUrl && (
+                            <div className="absolute bottom-6 left-0 right-0 flex justify-center pointer-events-none">
+                                <img src={customer.signatureDataUrl} alt="Customer Signature" className="h-10 max-w-[140px] object-contain print:h-8" />
+                            </div>
+                        )}
+                        <div className="border-t border-foreground print:border-black pt-1 text-center text-xs">
+                            <p className="font-medium">Received by</p>
+                        </div>
                     </div>
                 </div>
                 
@@ -214,7 +223,7 @@ function SingleReceipt({ transaction, customer, companyProfile }: { transaction:
     );
 }
 
-function FullReceipt({ transactionId }: { transactionId: string }) {
+function FullReceipt({ transactionId, preSigned }: { transactionId: string, preSigned: boolean }) {
     const firestore = useFirestore();
     
     const transactionRef = useMemoFirebase(() => doc(firestore, 'transactions', transactionId), [firestore, transactionId]);
@@ -234,13 +243,25 @@ function FullReceipt({ transactionId }: { transactionId: string }) {
         return null;
     }
 
-    return <SingleReceipt transaction={transaction} customer={customer} companyProfile={companyProfile} />;
+    return <SingleReceipt transaction={transaction} customer={customer} companyProfile={companyProfile} preSigned={preSigned} />;
 }
 
 export default function PrintAllReceiptsPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { user } = useUser();
+  const [preSigned, setPreSigned] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('pre-signed-receipts');
+      return saved === 'true';
+    }
+    return false;
+  });
+
+  const handlePreSignedToggle = (checked: boolean) => {
+    setPreSigned(checked);
+    localStorage.setItem('pre-signed-receipts', String(checked));
+  };
   
   const [transactionIds, setTransactionIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -359,6 +380,20 @@ export default function PrintAllReceiptsPage() {
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back
                 </Button>
+
+                <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-md">
+                    <input 
+                        type="checkbox" 
+                        id="pre-signed" 
+                        checked={preSigned} 
+                        onChange={(e) => handlePreSignedToggle(e.target.checked)} 
+                        className="h-4 w-4 rounded border-emerald-500/20 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600"
+                    />
+                    <label htmlFor="pre-signed" className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 select-none cursor-pointer">
+                        Pre-signed (Where signature exists)
+                    </label>
+                </div>
+
                 <Button onClick={() => window.print()} disabled={transactionIds.length === 0}>
                     <Printer className="mr-2 h-4 w-4" />
                     Print All Receipts ({transactionIds.length})
@@ -366,7 +401,7 @@ export default function PrintAllReceiptsPage() {
             </div>
             
             {transactionIds.length > 0 ? (
-                transactionIds.map(id => <FullReceipt key={id} transactionId={id} />)
+                transactionIds.map(id => <FullReceipt key={id} transactionId={id} preSigned={preSigned} />)
             ) : (
                 <Card>
                     <CardHeader><h1 className="text-xl font-semibold">Queue is Empty</h1></CardHeader>

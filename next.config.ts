@@ -33,6 +33,12 @@ const nextConfig: NextConfig = {
         hostname: 'vgtstorage.s3.us-east-005.backblazeb2.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'firebasestorage.googleapis.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

@@ -3,6 +3,7 @@
 'use client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFirestore, useUser, useMemoFirebase, useAuth } from "@/firebase";
+import { firebaseConfig } from "@/firebase/config";
 import { Loader2, Save, Upload, PlusCircle, Trash2, User as UserIcon } from "lucide-react";
 import { z } from "zod";
 import { useForm, useFieldArray } from "react-hook-form";
@@ -877,6 +878,173 @@ function CompanyProfileForm() {
     );
 }
 
+function FirebaseSettingsForm() {
+    const { toast } = useToast();
+    const [configJson, setConfigJson] = useState('');
+    const [fields, setFields] = useState({
+        apiKey: '',
+        projectId: '',
+        appId: '',
+        authDomain: '',
+        messagingSenderId: '',
+    });
+    
+    // Load current configuration on mount
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const stored = window.localStorage.getItem('custom_firebase_config');
+            if (stored) {
+                try {
+                    const parsed = JSON.parse(stored);
+                    setFields(parsed);
+                    setConfigJson(JSON.stringify(parsed, null, 2));
+                } catch (e) {}
+            } else {
+                // Show default config as placeholder
+                setFields(firebaseConfig);
+                setConfigJson(JSON.stringify(firebaseConfig, null, 2));
+            }
+        }
+    }, []);
+
+    const handleJsonChange = (val: string) => {
+        setConfigJson(val);
+        try {
+            // Attempt to parse and auto-fill fields if valid
+            const cleanVal = val.trim().replace(/^const\s+firebaseConfig\s*=\s*/, '').replace(/;$/, '');
+            const parsed = JSON.parse(cleanVal);
+            if (parsed.projectId && parsed.apiKey) {
+                setFields({
+                    apiKey: parsed.apiKey || '',
+                    projectId: parsed.projectId || '',
+                    appId: parsed.appId || '',
+                    authDomain: parsed.authDomain || '',
+                    messagingSenderId: parsed.messagingSenderId || '',
+                });
+            }
+        } catch (e) {
+            // Silently fail parsing while typing
+        }
+    };
+
+    const handleFieldChange = (key: string, value: string) => {
+        const updated = { ...fields, [key]: value };
+        setFields(updated);
+        setConfigJson(JSON.stringify(updated, null, 2));
+    };
+
+    const handleApply = () => {
+        if (!fields.projectId || !fields.apiKey || !fields.appId) {
+            toast({
+                variant: 'destructive',
+                title: 'Invalid Config',
+                description: 'Project ID, API Key, and App ID are required.',
+            });
+            return;
+        }
+
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem('custom_firebase_config', JSON.stringify(fields));
+            toast({
+                title: 'Firebase Project Updated',
+                description: 'Reloading app to apply project changes...',
+            });
+            setTimeout(() => {
+                window.location.reload();
+            }, 1500);
+        }
+    };
+
+    const handleReset = () => {
+        if (typeof window !== 'undefined') {
+            window.localStorage.removeItem('custom_firebase_config');
+            toast({
+                title: 'Reset to Default Project',
+                description: 'Reloading app to apply default configuration...',
+            });
+            setTimeout(() => {
+                window.location.reload();
+            }, 1500);
+        }
+    };
+
+    const isUsingCustom = typeof window !== 'undefined' && !!window.localStorage.getItem('custom_firebase_config');
+
+    return (
+        <Card className="border-border/40">
+            <CardHeader>
+                <CardTitle>Firebase Project Settings</CardTitle>
+                <CardDescription>
+                    Connect this instance to a different Firebase project. Changes are saved locally to your browser.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                {isUsingCustom ? (
+                    <div className="bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 p-4 rounded-xl text-xs flex flex-col gap-1">
+                        <span className="font-bold">⚠️ Custom Firebase Project Active</span>
+                        <span>You are currently connected to project: <span className="font-mono font-bold">{fields.projectId}</span>.</span>
+                    </div>
+                ) : (
+                    <div className="bg-zinc-500/10 border border-zinc-500/20 text-zinc-800 dark:text-zinc-300 p-4 rounded-xl text-xs flex flex-col gap-1">
+                        <span className="font-bold">ℹ️ Default Firebase Project Active</span>
+                        <span>Connected to default project: <span className="font-mono font-bold">{fields.projectId}</span>.</span>
+                    </div>
+                )}
+
+                <div className="space-y-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Paste Firebase Config JSON</label>
+                    <Textarea 
+                        placeholder={`{\n  "projectId": "...",\n  "apiKey": "...",\n  ...\n}`}
+                        value={configJson}
+                        onChange={(e) => handleJsonChange(e.target.value)}
+                        rows={6}
+                        className="font-mono text-xs"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                        Paste the <code>firebaseConfig</code> object from your Firebase console. The fields below will auto-fill.
+                    </p>
+                </div>
+
+                <div className="border-t border-border/10 pt-4 space-y-4">
+                    <h3 className="text-sm font-semibold">Individual Config Fields</h3>
+                    <div className="grid md:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-muted-foreground">Project ID</label>
+                            <Input value={fields.projectId} onChange={(e) => handleFieldChange('projectId', e.target.value)} placeholder="e.g. project-id-123" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-muted-foreground">API Key</label>
+                            <Input value={fields.apiKey} onChange={(e) => handleFieldChange('apiKey', e.target.value)} placeholder="AIzaSy..." />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-muted-foreground">App ID</label>
+                            <Input value={fields.appId} onChange={(e) => handleFieldChange('appId', e.target.value)} placeholder="1:1234:web:..." />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-muted-foreground">Auth Domain</label>
+                            <Input value={fields.authDomain} onChange={(e) => handleFieldChange('authDomain', e.target.value)} placeholder="project.firebaseapp.com" />
+                        </div>
+                        <div className="space-y-1.5 md:col-span-2">
+                            <label className="text-xs font-bold text-muted-foreground">Messaging Sender ID</label>
+                            <Input value={fields.messagingSenderId} onChange={(e) => handleFieldChange('messagingSenderId', e.target.value)} placeholder="e.g. 1234567890" />
+                        </div>
+                    </div>
+                </div>
+            </CardContent>
+            <CardFooter className="flex flex-col sm:flex-row gap-3 border-t border-border/10 pt-4">
+                <Button onClick={handleApply} className="w-full sm:w-auto font-bold rounded-xl bg-primary text-primary-foreground">
+                    Apply & Switch Project
+                </Button>
+                {isUsingCustom && (
+                    <Button onClick={handleReset} variant="outline" className="w-full sm:w-auto font-bold rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive">
+                        Reset to Default Project
+                    </Button>
+                )}
+            </CardFooter>
+        </Card>
+    );
+}
+
 // #endregion
 
 export default function SettingsPage() {
@@ -895,10 +1063,11 @@ export default function SettingsPage() {
     return (
         <div className="space-y-6">
             <Tabs defaultValue="general" className="w-full">
-                <TabsList className="grid w-full grid-cols-3">
+                <TabsList className="grid w-full grid-cols-4">
                     <TabsTrigger value="general">General</TabsTrigger>
                     <TabsTrigger value="appearance">Appearance</TabsTrigger>
                     <TabsTrigger value="landing-page">Landing Page</TabsTrigger>
+                    <TabsTrigger value="firebase">Firebase</TabsTrigger>
                 </TabsList>
                 <TabsContent value="general" className="mt-6 space-y-6">
                     <CompanyProfileForm />
@@ -913,6 +1082,9 @@ export default function SettingsPage() {
                     <TestimonialsSettingsForm />
                     <ContactSettingsForm />
                     <FooterSettingsForm />
+                </TabsContent>
+                <TabsContent value="firebase" className="mt-6 space-y-6">
+                    <FirebaseSettingsForm />
                 </TabsContent>
             </Tabs>
         </div>

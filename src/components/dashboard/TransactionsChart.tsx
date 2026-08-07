@@ -8,7 +8,7 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart';
 
-export function TransactionsChart({ data, config }: { data: any[], config: any }) {
+export default function TransactionsChart({ data, config }: { data: any[], config: any }) {
   return (
     <ChartContainer config={config} className="h-[250px] w-full">
       <LineChart data={data} accessibilityLayer>

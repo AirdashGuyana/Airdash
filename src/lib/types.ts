@@ -56,6 +56,8 @@ export interface Customer {
   isPortalEnabled?: boolean;
   portalPin?: string;
   portalPinHasBeenChanged?: boolean;
+  addressStructured?: { lot: string; street: string; town: string; region: string; } | null;
+  signatureDataUrl?: string;
 }
 
 export interface Transaction {
@@ -89,6 +91,7 @@ export interface Transaction {
     beforeSmelt?: number;
     dryWeight?: number;
     wetWeight?: number;
+    addressStructured?: { lot: string; street: string; town: string; region: string; } | null;
 }
 
 export interface CompanyProfile {
@@ -268,6 +271,7 @@ export interface CaptureSession {
 export interface AccountingEntry {
   id: string;
   sheetNumber?: string;
+  ggbExtractNumber?: string;
   date: string;
   amountDwt: number;
   taxRoyalty: number;
@@ -275,4 +279,6 @@ export interface AccountingEntry {
   totalSold: number; // Total Sold
   profit: number;
   createdAt: any;
+  isGGB?: boolean;
+  status?: 'sold' | 'unsold';
 }

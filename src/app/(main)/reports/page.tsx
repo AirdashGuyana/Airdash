@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
+import { useToast } from '@/hooks/use-toast';
 import { collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Download } from 'lucide-react';
+import { Loader2, Download, FileSpreadsheet } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { customerColumns } from '@/components/dashboard/customer-columns';
 import { format, parse, isValid } from 'date-fns';
@@ -14,6 +15,9 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const SALES_THRESHOLD = 2000000;
 
@@ -28,6 +32,11 @@ const toTitleCase = (str: string) => {
 
 export default function ReportsPage() {
   const firestore = useFirestore();
+  const { toast } = useToast();
+  const [isDownloadingFiu, setIsDownloadingFiu] = useState<{ [month: string]: boolean }>({});
+  const [mobileSearch, setMobileSearch] = useState<{ [month: string]: string }>({});
+
+
 
   const { data: customers, isLoading: areCustomersLoading } = useCollection<Customer>(
     useMemoFirebase(() => firestore ? collection(firestore, 'customers') : null, [firestore])
@@ -239,6 +248,52 @@ export default function ReportsPage() {
     doc.save(`Top_Customer_Report_${month.replace(' ', '_')}_Detailed.pdf`);
   };
 
+  const handleDownloadFiuExcel = async (month: string, reportData: any[]) => {
+    setIsDownloadingFiu(prev => ({ ...prev, [month]: true }));
+    try {
+      const response = await fetch('/api/fiu-extract', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          reportData,
+          month,
+        }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to generate FIU report');
+      }
+
+      const blob = await response.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `FIU_Report_${month.replace(/\s+/g, '_')}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(downloadUrl);
+
+      toast({
+        title: 'Excel generated!',
+        description: `Successfully prefilled FIU report for ${month}.`
+      });
+    } catch (error) {
+      console.error('FIU generation error:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Generation failed',
+        description: (error as Error).message || 'Something went wrong.'
+      });
+    } finally {
+      setIsDownloadingFiu(prev => ({ ...prev, [month]: false }));
+    }
+  };
+
+
 
   const isLoading = areCustomersLoading || areTransactionsLoading;
 
@@ -252,7 +307,7 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="border-border/40">
         <CardHeader>
           <CardTitle>Top Customer Reports</CardTitle>
           <CardDescription>
@@ -264,23 +319,121 @@ export default function ReportsPage() {
             <Accordion type="single" collapsible className="w-full">
               {Object.entries(monthlyReports).map(([month, reportData]) => (
                   reportData.length > 0 && (
-                  <AccordionItem value={month} key={month}>
-                      <div className="flex items-center w-full">
-                        <AccordionTrigger className="text-lg font-medium flex-1">
+                  <AccordionItem value={month} key={month} className="border-b border-border/10">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full border-b border-border/10">
+                        <AccordionTrigger className="text-base sm:text-lg font-bold flex-1 text-left py-4 hover:no-underline">
                           {month}
                         </AccordionTrigger>
-                        <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(month, reportData)} className="ml-4">
-                          <Download className="mr-2 h-4 w-4" />
-                          Download PDF
-                        </Button>
+                        <div className="hidden sm:flex gap-2 ml-4 py-2 self-center" onClick={(e) => e.stopPropagation()}>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="rounded-lg text-xs"
+                            onClick={() => handleDownloadPdf(month, reportData)}
+                          >
+                            <Download className="mr-2 h-4 w-4" />
+                            Download PDF
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            disabled={isDownloadingFiu[month]}
+                            onClick={() => handleDownloadFiuExcel(month, reportData)}
+                            className="border-emerald-500/20 hover:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg text-xs"
+                          >
+                            {isDownloadingFiu[month] ? (
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                              <FileSpreadsheet className="mr-2 h-4 w-4" />
+                            )}
+                            FIU Excel
+                          </Button>
+                        </div>
                       </div>
-                      <AccordionContent>
-                        <DataTable
-                          columns={customerColumns}
-                          data={reportData.map(r => ({...r.customer, monthlyTotal: r.monthlyTotal}))}
-                          filterColumn="name"
-                          filterPlaceholder="Filter by name..."
-                        />
+                      <AccordionContent className="pt-4 space-y-4">
+                        {/* Mobile Actions Panel */}
+                        <div className="flex sm:hidden gap-2 w-full pb-2">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="flex-1 text-xs rounded-xl h-9"
+                            onClick={() => handleDownloadPdf(month, reportData)}
+                          >
+                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                            PDF
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            disabled={isDownloadingFiu[month]}
+                            onClick={() => handleDownloadFiuExcel(month, reportData)}
+                            className="flex-1 text-xs border-emerald-500/20 hover:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl h-9"
+                          >
+                            {isDownloadingFiu[month] ? (
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
+                            )}
+                            FIU Excel
+                          </Button>
+                        </div>
+
+                        {/* Desktop Table View */}
+                        <div className="hidden md:block">
+                          <DataTable
+                            columns={customerColumns}
+                            data={reportData.map(r => ({...r.customer, monthlyTotal: r.monthlyTotal}))}
+                            filterColumn="name"
+                            filterPlaceholder="Filter by name..."
+                          />
+                        </div>
+
+                        {/* Mobile Cards List View */}
+                        <div className="block md:hidden space-y-3 pt-1">
+                          <Input
+                            placeholder="Filter by name..."
+                            value={mobileSearch[month] || ''}
+                            onChange={(e) => setMobileSearch(prev => ({ ...prev, [month]: e.target.value }))}
+                            className="w-full text-xs font-mono"
+                          />
+                          
+                          {reportData.filter(r => r.customer.name.toLowerCase().includes((mobileSearch[month] || '').toLowerCase())).length === 0 ? (
+                            <div className="py-6 text-center rounded-xl bg-zinc-55/50 border border-dashed text-muted-foreground text-xs">
+                              No customer match found for "{mobileSearch[month]}".
+                            </div>
+                          ) : (
+                            <div className="space-y-3">
+                              {reportData
+                                .filter(r => r.customer.name.toLowerCase().includes((mobileSearch[month] || '').toLowerCase()))
+                                .map((item) => (
+                                  <Card key={item.customer.id} className="border-border/40 p-4 bg-card/60 backdrop-blur-sm shadow-sm flex flex-col gap-2.5">
+                                    <div className="flex justify-between items-start pb-2 border-b border-border/10">
+                                      <div className="flex flex-col gap-0.5">
+                                        <Link href={`/customers/${item.customer.id}`} className="font-extrabold text-xs text-foreground hover:underline uppercase tracking-wide">
+                                          {item.customer.name}
+                                        </Link>
+                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                          Acc: {item.customer.accountNumber || 'No Account #'}
+                                        </span>
+                                      </div>
+                                      <span className="font-black text-xs font-mono text-emerald-600 dark:text-emerald-400">
+                                        {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(item.monthlyTotal)}
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2 text-[10px] text-muted-foreground font-mono leading-relaxed">
+                                      <div>
+                                        <span className="font-bold text-foreground">TIN:</span> {item.customer.tin || '—'}
+                                      </div>
+                                      <div className="text-right truncate" title={item.customer.address || ''}>
+                                        <span className="font-bold text-foreground">Addr:</span> {item.customer.address || '—'}
+                                      </div>
+                                    </div>
+                                  </Card>
+                                ))
+                              }
+                            </div>
+                          )}
+                        </div>
                       </AccordionContent>
                   </AccordionItem>
                   )

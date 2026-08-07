@@ -32,7 +32,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useState } from 'react';
-import { Loader2, Plus, Camera } from 'lucide-react';
+import { Loader2, Plus, Camera, PenTool } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { addDoc, collection, serverTimestamp, setDoc, doc } from 'firebase/firestore';
@@ -40,12 +40,16 @@ import { useFirestore, useUser } from '@/firebase';
 import Image from 'next/image';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from './id-capture-dialog';
+import { SignatureCaptureDialog } from './signature-capture-dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { toTitleCase } from '@/lib/utils';
 
 const customerFormSchema = z.object({
   name: z.string().min(1, { message: 'Name is required.' }),
-  address: z.string().min(5, { message: 'Address is required.' }),
+  addressLot: z.string().optional(),
+  addressStreet: z.string().min(1, { message: 'Street name is required.' }),
+  addressTown: z.string().min(1, { message: 'Town is required.' }),
+  addressRegion: z.string().min(1, { message: 'Region is required.' }),
   phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
@@ -54,6 +58,7 @@ const customerFormSchema = z.object({
   location: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
+  signatureDataUrl: z.string().optional(),
 });
 
 function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
@@ -64,12 +69,16 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
   const [isUploading, setIsUploading] = useState(false);
   const [imagePreviewFront, setImagePreviewFront] = useState<string | null>(null);
   const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
+  const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof customerFormSchema>>({
     resolver: zodResolver(customerFormSchema),
     defaultValues: {
       name: '',
-      address: '',
+      addressLot: '',
+      addressStreet: '',
+      addressTown: '',
+      addressRegion: '',
       phoneNumber: '',
       idType: 'ID',
       idNumber: '',
@@ -78,6 +87,7 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
       location: '',
       idImageUrlFront: '',
       idImageUrlBack: '',
+      signatureDataUrl: '',
     },
   });
   
@@ -135,17 +145,33 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     const formattedName = toTitleCase(values.name);
     const accountNumber = generateAccountNumber(formattedName);
 
+    let compiledAddress = '';
+    if (values.addressLot?.trim()) {
+      compiledAddress += `Lot ${values.addressLot.trim()}, `;
+    }
+    compiledAddress += `${values.addressStreet.trim()}, ${values.addressTown.trim()}, Region ${values.addressRegion.trim()}`;
+
     const customerData = {
-      ...values,
       name: formattedName,
       accountNumber,
-      location: values.location,
+      address: compiledAddress,
+      addressStructured: {
+        lot: values.addressLot?.trim() || '',
+        street: values.addressStreet.trim(),
+        town: values.addressTown.trim(),
+        region: values.addressRegion.trim(),
+      },
+      phoneNumber: values.phoneNumber || '',
+      idType: values.idType,
+      idNumber: values.idNumber,
+      tin: values.tin,
+      location: values.location || '',
       sdNumbers: values.sdNumber ? [values.sdNumber] : [],
       createdAt: serverTimestamp(),
       idImageUrlFront: values.idImageUrlFront || '',
       idImageUrlBack: values.idImageUrlBack || '',
+      signatureDataUrl: values.signatureDataUrl || '',
     };
-    delete (customerData as any).sdNumber;
 
     try {
         const newCustomerId = doc(collection(firestore, 'customers')).id;
@@ -211,19 +237,52 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                 </FormItem>
               )}
             />
-            <FormField
-            control={form.control}
-            name="address"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>Address</FormLabel>
-                <FormControl>
-                    <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
-                </FormControl>
-                <FormMessage />
-                </FormItem>
-            )}
-            />
+            <div className="flex flex-wrap gap-4">
+              <FormField
+                control={form.control}
+                name="addressLot"
+                render={({ field }) => (
+                  <FormItem className="w-20 shrink-0">
+                    <FormLabel>Lot #</FormLabel>
+                    <FormControl><Input placeholder="12" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="addressStreet"
+                render={({ field }) => (
+                  <FormItem className="flex-1 min-w-[150px]">
+                    <FormLabel>Street Name</FormLabel>
+                    <FormControl><Input placeholder="Main St" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="addressTown"
+                render={({ field }) => (
+                  <FormItem className="flex-1 min-w-[150px]">
+                    <FormLabel>Town / Village</FormLabel>
+                    <FormControl><Input placeholder="Mahdia" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="addressRegion"
+                render={({ field }) => (
+                  <FormItem className="w-24 shrink-0">
+                    <FormLabel>Region</FormLabel>
+                    <FormControl><Input placeholder="8" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
              <FormField
               control={form.control}
               name="idType"
@@ -328,6 +387,30 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
                         Capture ID Card
                     </Button>
                 </IdCaptureDialog>
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader className="p-4"><CardTitle className="text-base">Digital Signature</CardTitle></CardHeader>
+            <CardContent className="p-4 space-y-4">
+                <div className="relative h-28 w-full rounded-lg border bg-white flex items-center justify-center overflow-hidden">
+                    {signaturePreview ? (
+                        <img src={signaturePreview} alt="Signature preview" className="h-full object-contain p-2" />
+                    ) : (
+                        <span className="text-sm text-muted-foreground">No Signature on File</span>
+                    )}
+                </div>
+                <SignatureCaptureDialog 
+                    onSave={(signatureDataUrl) => {
+                        setSignaturePreview(signatureDataUrl);
+                        form.setValue('signatureDataUrl', signatureDataUrl);
+                    }}
+                >
+                    <Button type="button" variant="outline" className="w-full">
+                        <PenTool className="mr-2 h-4 w-4" />
+                        {signaturePreview ? 'Update Signature' : 'Capture Signature'}
+                    </Button>
+                </SignatureCaptureDialog>
             </CardContent>
         </Card>
 

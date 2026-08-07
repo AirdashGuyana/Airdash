@@ -454,7 +454,7 @@ export default function CustomerDetailsPage() {
                             <Dialog>
                                 <DialogTrigger asChild>
                                 <div className="relative aspect-[16/9] w-full cursor-pointer overflow-hidden rounded-lg border shadow-sm">
-                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-cover" />
+                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
                                 </div>
                                 </DialogTrigger>
                                 <DialogContent className="max-w-2xl w-full">
@@ -462,7 +462,7 @@ export default function CustomerDetailsPage() {
                                         <DialogTitle>Customer ID (Front): {customer.idNumber}</DialogTitle>
                                     </DialogHeader>
                                     <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
-                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill className="object-contain" />
+                                    <Image src={customer.idImageUrlFront} alt="Customer ID Front" fill sizes="(max-width: 1200px) 100vw, 80vw" className="object-contain" />
                                     </div>
                                 </DialogContent>
                             </Dialog>
@@ -478,7 +478,7 @@ export default function CustomerDetailsPage() {
                             <Dialog>
                                 <DialogTrigger asChild>
                                 <div className="relative aspect-[16/9] w-full cursor-pointer overflow-hidden rounded-lg border shadow-sm">
-                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-cover" />
+                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
                                 </div>
                                 </DialogTrigger>
                                 <DialogContent className="max-w-2xl w-full">
@@ -486,7 +486,7 @@ export default function CustomerDetailsPage() {
                                         <DialogTitle>Customer ID (Back): {customer.idNumber}</DialogTitle>
                                     </DialogHeader>
                                     <div className="relative mx-auto w-full max-w-xl aspect-[16/9] overflow-hidden rounded-md">
-                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill className="object-contain" />
+                                    <Image src={customer.idImageUrlBack} alt="Customer ID Back" fill sizes="(max-width: 1200px) 100vw, 80vw" className="object-contain" />
                                     </div>
                                 </DialogContent>
                             </Dialog>

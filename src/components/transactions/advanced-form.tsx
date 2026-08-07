@@ -55,6 +55,10 @@ const transactionFormSchema = z.object({
   sdNumber: z.string().min(1, { message: 'An SD number is required.' }),
   phoneNumber: z.string().optional(),
   address: z.string().optional(),
+  addressLot: z.string().optional(),
+  addressStreet: z.string().optional(),
+  addressTown: z.string().optional(),
+  addressRegion: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']).optional(),
   idNumber: z.string().optional(),
   tin: z.string().optional(),
@@ -86,6 +90,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
+  const isCalculatingRef = useRef(false);
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null);
   const [newSdNumber, setNewSdNumber] = useState('');
@@ -119,6 +124,10 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       t: 0,
       phoneNumber: '',
       address: '',
+      addressLot: '',
+      addressStreet: '',
+      addressTown: '',
+      addressRegion: '',
       idType: 'ID',
       idNumber: '',
       tin: '',
@@ -143,7 +152,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
   
   useEffect(() => {
     const subscription = form.watch((values, { name, type }) => {
-      if (type !== 'change' || !name) return;
+      if (type !== 'change' || !name || isCalculatingRef.current) return;
       
       // Purity Calculation (independent)
       if (name === 'wetWeight' || name === 'dryWeight') {
@@ -160,31 +169,48 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
       }
 
       // Main financial calculation
-      if (['amountDwt', 'grossDwt'].includes(name)) {
-        const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const grossDwt = parseFloat(String(values.grossDwt) || '0');
+      const amountDwt = parseFloat(String(values.amountDwt) || '0');
+      const grossDwt = parseFloat(String(values.grossDwt) || '0');
+      const netDwt = parseFloat(String(values.netDwt) || '0');
 
-        if (amountDwt > 0 && grossDwt > 0) {
-            const g = amountDwt * grossDwt;
-            const r = g * 0.05;
-            const t = g * 0.025;
-            const finalTotal = g - (r + t);
-            
-            form.setValue('g', parseFloat(g.toFixed(2)));
-            form.setValue('r', parseFloat(r.toFixed(2)));
-            form.setValue('t', parseFloat(t.toFixed(2)));
-            form.setValue('total', parseFloat(finalTotal.toFixed(2)));
-            
-            // Calculate Net DWT
-            const netDwt = finalTotal / amountDwt;
-            form.setValue('netDwt', parseFloat(netDwt.toFixed(2)));
-        } else {
-            form.setValue('g', 0);
-            form.setValue('r', 0);
-            form.setValue('t', 0);
-            form.setValue('total', 0);
+      isCalculatingRef.current = true;
+      try {
+        if (name === 'grossDwt') {
+          if (grossDwt > 0) {
+            const calculatedNet = grossDwt * 0.925;
+            form.setValue('netDwt', parseFloat(calculatedNet.toFixed(2)));
+          } else {
             form.setValue('netDwt', 0);
+          }
+        } else if (name === 'netDwt') {
+          if (netDwt > 0) {
+            const calculatedGross = netDwt / 0.925;
+            form.setValue('grossDwt', parseFloat(calculatedGross.toFixed(2)));
+          } else {
+            form.setValue('grossDwt', 0);
+          }
         }
+
+        // Recalculate G, R, T, Total using latest values
+        const currentGrossDwt = name === 'netDwt' ? (netDwt > 0 ? netDwt / 0.925 : 0) : grossDwt;
+        if (amountDwt > 0 && currentGrossDwt > 0) {
+          const g = amountDwt * currentGrossDwt;
+          const r = g * 0.05;
+          const t = g * 0.025;
+          const finalTotal = g - (r + t);
+          
+          form.setValue('g', parseFloat(g.toFixed(2)));
+          form.setValue('r', parseFloat(r.toFixed(2)));
+          form.setValue('t', parseFloat(t.toFixed(2)));
+          form.setValue('total', parseFloat(finalTotal.toFixed(2)));
+        } else {
+          form.setValue('g', 0);
+          form.setValue('r', 0);
+          form.setValue('t', 0);
+          form.setValue('total', 0);
+        }
+      } finally {
+        isCalculatingRef.current = false;
       }
     });
     return () => subscription.unsubscribe();
@@ -199,6 +225,10 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
         setExistingCustomer(foundCustomer);
         form.setValue('customerName', foundCustomer.name);
         form.setValue('address', foundCustomer.address);
+        form.setValue('addressLot', foundCustomer.addressStructured?.lot || '');
+        form.setValue('addressStreet', foundCustomer.addressStructured?.street || '');
+        form.setValue('addressTown', foundCustomer.addressStructured?.town || '');
+        form.setValue('addressRegion', foundCustomer.addressStructured?.region || '');
         form.setValue('idType', foundCustomer.idType);
         form.setValue('idNumber', foundCustomer.idNumber);
         form.setValue('phoneNumber', foundCustomer.phoneNumber || '');
@@ -221,6 +251,10 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
             ...form.getValues(),
             customerName: formattedName,
             address: '',
+            addressLot: '',
+            addressStreet: '',
+            addressTown: '',
+            addressRegion: '',
             phoneNumber: '',
             idType: 'ID',
             idNumber: '',
@@ -353,11 +387,23 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
         if (isNewCustomer) {
             const accountNumber = generateAccountNumber(formattedCustomerName);
             const newCustomerId = doc(collection(firestore, 'customers')).id;
+            let compiledAddress = '';
+            if (values.addressLot?.trim()) {
+                compiledAddress += `Lot ${values.addressLot.trim()}, `;
+            }
+            compiledAddress += `${values.addressStreet?.trim() || ''}, ${values.addressTown?.trim() || ''}, Region ${values.addressRegion?.trim() || ''}`;
+
             const newCustomerData: Partial<Customer> & { id: string } = {
                 id: newCustomerId,
                 name: formattedCustomerName,
                 accountNumber: accountNumber,
-                address: values.address,
+                address: compiledAddress,
+                addressStructured: {
+                    lot: values.addressLot?.trim() || '',
+                    street: values.addressStreet?.trim() || '',
+                    town: values.addressTown?.trim() || '',
+                    region: values.addressRegion?.trim() || '',
+                },
                 phoneNumber: values.phoneNumber,
                 idType: values.idType,
                 idNumber: values.idNumber,
@@ -424,11 +470,25 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
         const now = new Date();
         const transactionId = `VGT-${format(now, 'yyyyMMdd-HHmmss')}`;
 
+        let compiledAddress = '';
+        if (isNewCustomer) {
+            if (values.addressLot?.trim()) {
+                compiledAddress += `Lot ${values.addressLot.trim()}, `;
+            }
+            compiledAddress += `${values.addressStreet?.trim() || ''}, ${values.addressTown?.trim() || ''}, Region ${values.addressRegion?.trim() || ''}`;
+        }
+
         const transactionData: Omit<Transaction, 'id'> & { id: string } = {
             id: transactionId,
             customerId: customerId,
             customerName: formattedCustomerName,
-            address: existingCustomer?.address || values.address || '',
+            address: existingCustomer?.address || compiledAddress || values.address || '',
+            addressStructured: existingCustomer?.addressStructured || (values.addressStreet ? {
+                lot: values.addressLot?.trim() || '',
+                street: values.addressStreet?.trim() || '',
+                town: values.addressTown?.trim() || '',
+                region: values.addressRegion?.trim() || '',
+            } : null),
             idType: existingCustomer?.idType || values.idType || 'ID',
             idNumber: existingCustomer?.idNumber || values.idNumber || '',
             tin: existingCustomer?.tin || values.tin || '',
@@ -623,7 +683,12 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
                             {isNewCustomer ? (
                               <>
                                   <FormField control={form.control} name="phoneNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input placeholder="e.g. 592-123-4567" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                  <FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel>Address</FormLabel><FormControl><Textarea placeholder="123 Main St, Anytown, USA" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                  <div className="flex flex-wrap gap-4">
+                                      <FormField control={form.control} name="addressLot" render={({ field }) => (<FormItem className="w-20 shrink-0"><FormLabel>Lot #</FormLabel><FormControl><Input placeholder="12" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                      <FormField control={form.control} name="addressStreet" render={({ field }) => (<FormItem className="flex-1 min-w-[150px]"><FormLabel>Street Name</FormLabel><FormControl><Input placeholder="Main St" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                      <FormField control={form.control} name="addressTown" render={({ field }) => (<FormItem className="flex-1 min-w-[150px]"><FormLabel>Town / Village</FormLabel><FormControl><Input placeholder="Mahdia" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                      <FormField control={form.control} name="addressRegion" render={({ field }) => (<FormItem className="w-24 shrink-0"><FormLabel>Region</FormLabel><FormControl><Input placeholder="8" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                  </div>
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                       <FormField control={form.control} name="idType" render={({ field }) => (<FormItem><FormLabel>ID Type</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select ID type" /></SelectTrigger></FormControl><SelectContent><SelectItem value="ID">ID</SelectItem><SelectItem value="PASSPORT">Passport</SelectItem><SelectItem value="DRIVERS">Driver's License</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
                                       <FormField control={form.control} name="idNumber" render={({ field }) => (<FormItem><FormLabel>ID Number</FormLabel><FormControl><Input placeholder="Enter ID number" {...field} /></FormControl><FormMessage /></FormItem>)} />
@@ -684,7 +749,7 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
              <FormField control={form.control} name="grossDwt" render={({ field }) => (<FormItem><FormLabel>Gross DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('grossDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
             <FormField control={form.control} name="purity" render={({ field }) => (<FormItem><FormLabel>Purity (%)</FormLabel><FormControl><Input type="number" placeholder="0.0" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
              <FormField control={form.control} name="total" render={({ field }) => (<FormItem><FormLabel>Total</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
-             <FormField control={form.control} name="netDwt" render={({ field }) => (<FormItem><FormLabel>Net DWT</FormLabel><FormControl><Input type="number" {...field} readOnly className="bg-muted"/></FormControl><FormMessage /></FormItem>)} />
+             <FormField control={form.control} name="netDwt" render={({ field }) => (<FormItem><FormLabel>Net DWT</FormLabel><FormControl><div className="flex gap-2"><Input type="number" placeholder="0.00" {...field} /><CalculatorDialog initialValue={field.value} onConfirm={(val) => form.setValue('netDwt', val)} /></div></FormControl><FormMessage /></FormItem>)} />
         </div>
 
         <Accordion type="single" collapsible className="w-full">

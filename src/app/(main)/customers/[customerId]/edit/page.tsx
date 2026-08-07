@@ -27,7 +27,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRef, useState, useEffect } from 'react';
-import { Loader2, Save, ArrowLeft, PlusCircle, X, Camera } from 'lucide-react';
+import { Loader2, Save, ArrowLeft, PlusCircle, X, Camera, AlertTriangle, PenTool } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -40,11 +40,17 @@ import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'fireba
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
 import { IdCaptureDialog } from '@/components/customers/id-capture-dialog';
+import { SignatureCaptureDialog } from '@/components/customers/signature-capture-dialog';
 import { toTitleCase } from '@/lib/utils';
 
 const customerFormSchema = z.object({
   name: z.string().min(1, { message: 'Name is required.' }),
-  address: z.string().min(1, { message: 'Address is required.' }),
+  address: z.string().optional(),
+  isStructured: z.boolean().default(false),
+  addressLot: z.string().optional(),
+  addressStreet: z.string().optional(),
+  addressTown: z.string().optional(),
+  addressRegion: z.string().optional(),
   phoneNumber: z.string().optional(),
   idType: z.enum(['ID', 'PASSPORT', 'DRIVERS']),
   idNumber: z.string().min(1, { message: 'ID number is required.' }),
@@ -52,6 +58,7 @@ const customerFormSchema = z.object({
   location: z.string().optional(),
   idImageUrlFront: z.string().optional(),
   idImageUrlBack: z.string().optional(),
+  signatureDataUrl: z.string().optional(),
 });
 
 type CustomerFormData = z.infer<typeof customerFormSchema>;
@@ -67,6 +74,7 @@ export default function EditCustomerPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [imagePreviewFront, setImagePreviewFront] = useState<string | null>(null);
   const [imagePreviewBack, setImagePreviewBack] = useState<string | null>(null);
+  const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
   const [newSdNumber, setNewSdNumber] = useState('');
   
   const customerRef = useMemoFirebase(() => {
@@ -80,7 +88,12 @@ export default function EditCustomerPage() {
     resolver: zodResolver(customerFormSchema),
     defaultValues: {
       name: '',
+      isStructured: false,
       address: '',
+      addressLot: '',
+      addressStreet: '',
+      addressTown: '',
+      addressRegion: '',
       phoneNumber: '',
       idType: 'ID',
       idNumber: '',
@@ -93,9 +106,15 @@ export default function EditCustomerPage() {
 
   useEffect(() => {
     if (customer) {
+      const hasStructured = !!(customer as any).addressStructured;
       form.reset({
         name: customer.name,
-        address: customer.address,
+        isStructured: hasStructured,
+        address: customer.address || '',
+        addressLot: (customer as any).addressStructured?.lot || '',
+        addressStreet: (customer as any).addressStructured?.street || '',
+        addressTown: (customer as any).addressStructured?.town || '',
+        addressRegion: (customer as any).addressStructured?.region || '',
         phoneNumber: customer.phoneNumber || '',
         idType: customer.idType,
         idNumber: customer.idNumber,
@@ -103,6 +122,7 @@ export default function EditCustomerPage() {
         location: customer.location || '',
         idImageUrlFront: customer.idImageUrlFront,
         idImageUrlBack: customer.idImageUrlBack,
+        signatureDataUrl: customer.signatureDataUrl || '',
       });
       if (customer.idImageUrlFront) {
         setImagePreviewFront(customer.idImageUrlFront);
@@ -110,8 +130,99 @@ export default function EditCustomerPage() {
       if (customer.idImageUrlBack) {
         setImagePreviewBack(customer.idImageUrlBack);
       }
+      if (customer.signatureDataUrl) {
+        setSignaturePreview(customer.signatureDataUrl);
+      }
     }
   }, [customer, form]);
+
+  const handleUpgradeAddress = () => {
+    const currentAddress = form.getValues('address') || '';
+    const addressLower = currentAddress.toLowerCase();
+    
+    // 1. Region
+    let region = '';
+    const regionRegex = /(?:region|reg\.?|r|rg)\s*(\d+)/i;
+    const match = currentAddress.match(regionRegex);
+    if (match && match[1]) {
+      region = match[1];
+    }
+    
+    // 2. Town
+    let town = '';
+    const GUYANA_TOWNS_MAP: { [key: string]: { town: string; region: string } } = {
+      'mahdia': { town: 'Mahdia', region: '8' },
+      'bartica': { town: 'Bartica', region: '7' },
+      'linden': { town: 'Linden', region: '10' },
+      'georgetown': { town: 'Georgetown', region: '4' },
+      'lethem': { town: 'Lethem', region: '9' },
+      'mabaruma': { town: 'Mabaruma', region: '1' },
+      'anna regina': { town: 'Anna Regina', region: '2' },
+      'vreed-en-hoop': { town: 'Vreed-en-Hoop', region: '3' },
+      'charity': { town: 'Charity', region: '2' },
+      'new amsterdam': { town: 'New Amsterdam', region: '6' },
+      'corriverton': { town: 'Corriverton', region: '6' },
+      'rose hall': { town: 'Rose Hall', region: '6' },
+    };
+    
+    let matchedKey = '';
+    for (const key of Object.keys(GUYANA_TOWNS_MAP)) {
+      if (addressLower.includes(key)) {
+        town = GUYANA_TOWNS_MAP[key].town;
+        matchedKey = key;
+        if (!region) {
+          region = GUYANA_TOWNS_MAP[key].region;
+        }
+        break;
+      }
+    }
+    
+    const parts = currentAddress.split(',').map(s => s.trim());
+    if (!town) {
+      if (parts.length > 2) {
+        town = parts[parts.length - 2];
+      } else if (parts.length === 2) {
+        if (region && parts[1].toLowerCase().includes(region)) {
+          town = parts[0];
+        } else {
+          town = parts[0];
+        }
+      } else {
+        town = parts[0];
+      }
+    }
+    
+    if (!region && parts.length > 1) {
+      const lastPart = parts[parts.length - 1];
+      const digits = lastPart.replace(/\D/g, '');
+      if (digits) {
+        region = digits;
+      }
+    }
+    
+    // 3. Street
+    const filteredParts = parts.filter((part) => {
+      const partLower = part.toLowerCase();
+      if (partLower.includes('region') || partLower.includes('reg') || (region && partLower === region)) {
+        return false;
+      }
+      if (town && partLower.includes(town.toLowerCase())) {
+        return false;
+      }
+      if (matchedKey && partLower.includes(matchedKey)) {
+        return false;
+      }
+      return true;
+    });
+    
+    const street = filteredParts.join(', ');
+    
+    form.setValue('isStructured', true);
+    form.setValue('addressLot', '');
+    form.setValue('addressStreet', street);
+    form.setValue('addressTown', town);
+    form.setValue('addressRegion', region);
+  };
   
   const handleCaptureComplete = async (images: { front: string, back: string }) => {
     setIsUploading(true);
@@ -210,14 +321,50 @@ export default function EditCustomerPage() {
     setIsSubmitting(true);
     try {
         const formattedName = toTitleCase(values.name);
-        const updatedData: Partial<Omit<Customer, 'sdNumbers' | 'id' | 'accountNumber' | 'documents'>> = {
-            ...values,
+        
+        let compiledAddress = '';
+        let addressStructured: any = null;
+
+        if (values.isStructured) {
+          let lotStr = values.addressLot?.trim() || '';
+          let streetStr = values.addressStreet?.trim() || '';
+          let townStr = values.addressTown?.trim() || '';
+          let regionStr = values.addressRegion?.trim() || '';
+
+          if (lotStr) {
+            compiledAddress += `Lot ${lotStr}, `;
+          }
+          compiledAddress += `${streetStr}, ${townStr}, Region ${regionStr}`;
+
+          addressStructured = {
+            lot: lotStr,
+            street: streetStr,
+            town: townStr,
+            region: regionStr,
+          };
+        } else {
+          compiledAddress = values.address || '';
+        }
+
+        const updatedData: any = {
             name: formattedName,
+            address: compiledAddress,
+            phoneNumber: values.phoneNumber || '',
+            idType: values.idType,
+            idNumber: values.idNumber,
+            tin: values.tin,
+            location: values.location || '',
+            idImageUrlFront: values.idImageUrlFront || '',
+            idImageUrlBack: values.idImageUrlBack || '',
+            signatureDataUrl: values.signatureDataUrl || '',
             updatedAt: serverTimestamp(),
         };
-        
-        updatedData.idImageUrlFront = values.idImageUrlFront || '';
-        updatedData.idImageUrlBack = values.idImageUrlBack || '';
+
+        if (values.isStructured && addressStructured) {
+          updatedData.addressStructured = addressStructured;
+        } else if (!values.isStructured) {
+          updatedData.addressStructured = null;
+        }
 
         await updateDoc(customerRef, updatedData);
 
@@ -331,19 +478,95 @@ export default function EditCustomerPage() {
                         </FormItem>
                         )}
                     />
-                    <FormField
-                        control={form.control}
-                        name="address"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Address</FormLabel>
-                            <FormControl>
-                            <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <FormLabel>Address</FormLabel>
+                        {!form.watch('isStructured') ? (
+                          <Button 
+                            type="button" 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={handleUpgradeAddress}
+                            className="bg-amber-500/10 hover:bg-amber-500/25 text-amber-600 border-amber-500/20 text-xs font-semibold py-1 px-3.5 h-8 flex items-center gap-1.5"
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5 animate-pulse text-amber-500" />
+                            Upgrade to New Format
+                          </Button>
+                        ) : (
+                          <Button 
+                            type="button" 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => form.setValue('isStructured', false)}
+                            className="text-xs text-muted-foreground hover:text-foreground h-8 py-1"
+                          >
+                            Revert to Legacy Format
+                          </Button>
                         )}
-                    />
+                      </div>
+
+                      {!form.watch('isStructured') ? (
+                        <FormField
+                            control={form.control}
+                            name="address"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormControl>
+                                <Textarea placeholder="123 Main St, Anytown, USA" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                      ) : (
+                        <div className="flex flex-wrap gap-4">
+                          <FormField
+                            control={form.control}
+                            name="addressLot"
+                            render={({ field }) => (
+                              <FormItem className="w-20 shrink-0">
+                                <FormLabel className="text-xs">Lot #</FormLabel>
+                                <FormControl><Input placeholder="12" {...field} /></FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="addressStreet"
+                            render={({ field }) => (
+                              <FormItem className="flex-1 min-w-[150px]">
+                                <FormLabel className="text-xs">Street Name</FormLabel>
+                                <FormControl><Input placeholder="Main St" {...field} /></FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="addressTown"
+                            render={({ field }) => (
+                              <FormItem className="flex-1 min-w-[150px]">
+                                <FormLabel className="text-xs">Town / Village</FormLabel>
+                                <FormControl><Input placeholder="Mahdia" {...field} /></FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="addressRegion"
+                            render={({ field }) => (
+                              <FormItem className="w-24 shrink-0">
+                                <FormLabel className="text-xs">Region</FormLabel>
+                                <FormControl><Input placeholder="8" {...field} /></FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                      )}
+                    </div>
                     </CardContent>
                 </Card>
                 <Card>
@@ -452,7 +675,7 @@ export default function EditCustomerPage() {
                                 <FormLabel>Front</FormLabel>
                                 <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
                                     {imagePreviewFront ? (
-                                        <Image src={imagePreviewFront} alt="ID front preview" fill className="rounded-md object-cover" />
+                                        <Image src={imagePreviewFront} alt="ID front preview" fill sizes="(max-width: 768px) 100vw, 33vw" className="rounded-md object-cover" />
                                     ) : (
                                         <span className="text-sm text-muted-foreground">No Image</span>
                                     )}
@@ -462,7 +685,7 @@ export default function EditCustomerPage() {
                                 <FormLabel>Back</FormLabel>
                                 <div className="relative aspect-[16/9] w-full rounded-lg border bg-muted flex items-center justify-center">
                                     {imagePreviewBack ? (
-                                        <Image src={imagePreviewBack} alt="ID back preview" fill className="rounded-md object-cover" />
+                                        <Image src={imagePreviewBack} alt="ID back preview" fill sizes="(max-width: 768px) 100vw, 33vw" className="rounded-md object-cover" />
                                     ) : (
                                         <span className="text-sm text-muted-foreground">No Image</span>
                                     )}
@@ -478,6 +701,29 @@ export default function EditCustomerPage() {
                                 Capture ID Card (Front & Back)
                             </Button>
                         </IdCaptureDialog>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader><CardTitle>Digital Signature</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="relative h-28 w-full rounded-lg border bg-white flex items-center justify-center overflow-hidden">
+                            {signaturePreview ? (
+                                <img src={signaturePreview} alt="Signature preview" className="h-full object-contain p-2" />
+                            ) : (
+                                <span className="text-sm text-muted-foreground">No Signature on File</span>
+                            )}
+                        </div>
+                        <SignatureCaptureDialog 
+                            onSave={(signatureDataUrl) => {
+                                setSignaturePreview(signatureDataUrl);
+                                form.setValue('signatureDataUrl', signatureDataUrl, { shouldDirty: true });
+                            }}
+                        >
+                            <Button type="button" variant="outline" className="w-full">
+                                <PenTool className="mr-2 h-4 w-4" />
+                                {signaturePreview ? 'Update Signature' : 'Capture Signature'}
+                            </Button>
+                        </SignatureCaptureDialog>
                     </CardContent>
                 </Card>
             </div>

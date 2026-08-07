@@ -1,0 +1,4 @@
+- [x] Write automated ledger entry logic inside handleInjectAndDownload in ggb-extractor/page.tsx
+- [x] Implement selectedEntry state and form resetting in accounting/page.tsx
+- [x] Update onSubmit handler in accounting/page.tsx to handle edit Mode
+- [x] Add edit buttons to columns action cells in accounting/page.tsx

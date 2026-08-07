@@ -8,7 +8,7 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart';
 
-export function SalesChart({ data, config }: { data: any[], config: any }) {
+export default function SalesChart({ data, config }: { data: any[], config: any }) {
   return (
     <ChartContainer config={config} className="h-[250px] w-full">
       <BarChart data={data} accessibilityLayer>

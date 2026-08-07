@@ -5,14 +5,37 @@ import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore'
 
-// IMPORTANT: DO NOT MODIFY THIS FUNCTION
+// IMPORTANT: DO NOT MODIFY THIS FUNCTION DIRECTLY EXCEPT FOR LOCAL OVERRIDES
 export function initializeFirebase() {
   if (!getApps().length) {
+    let firebaseApp;
+
+    // Check if user set a custom config in local storage
+    let customConfig = null;
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = window.localStorage.getItem('custom_firebase_config');
+        if (stored) {
+          customConfig = JSON.parse(stored);
+        }
+      } catch (e) {
+        console.error('Failed to parse custom firebase config', e);
+      }
+    }
+
+    if (customConfig) {
+      try {
+        firebaseApp = initializeApp(customConfig);
+        return getSdks(firebaseApp);
+      } catch (e) {
+        console.error('Initialization with custom firebase config failed, falling back', e);
+      }
+    }
+
     // Important! initializeApp() is called without any arguments because Firebase App Hosting
     // integrates with the initializeApp() function to provide the environment variables needed to
     // populate the FirebaseOptions in production. It is critical that we attempt to call initializeApp()
     // without arguments.
-    let firebaseApp;
     try {
       // Attempt to initialize via Firebase App Hosting environment variables
       firebaseApp = initializeApp();

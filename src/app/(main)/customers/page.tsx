@@ -45,6 +45,37 @@ import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/comp
 import { Badge } from '@/components/ui/badge';
 import { toTitleCase } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+
+const getInitials = (name: string) => {
+  const parts = name.split(' ').filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
+const parseAddress = (address: string = '') => {
+  if (!address) return { lot: '', street: '', town: '', region: '' };
+  const parts = address.split(',').map((s) => s.trim());
+  return {
+    lot: '',
+    street: parts[0] || '',
+    town: parts[1] || '',
+    region: parts[2] || '',
+  };
+};
+
+const getStructuredAddress = (customer: Customer) => {
+  if (customer.addressStructured) {
+    return {
+      lot: customer.addressStructured.lot || '',
+      street: customer.addressStructured.street || '',
+      town: customer.addressStructured.town || '',
+      region: customer.addressStructured.region || ''
+    };
+  }
+  return parseAddress(customer.address);
+};
 
 const AddCustomerDialog = dynamic(
   () => import('@/components/customers/add-customer-dialog').then(mod => mod.AddCustomerDialog),
@@ -347,55 +378,118 @@ export default function CustomersPage() {
           ) : (
              <>
                 {filteredCustomers.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <div className="space-y-3">
                         {filteredCustomers.map(customer => {
-                            const hasIdImages = customer.idImageUrlFront && customer.idImageUrlBack;
+                            const addr = getStructuredAddress(customer);
                             return (
-                            <Card key={customer.id} className="flex flex-col">
-                                <CardHeader className="flex-row items-start justify-between pb-2">
-                                    <div className="min-w-0 flex-1 space-y-1">
-                                        <CardTitle className="text-lg truncate">
-                                            <div className="flex items-center gap-2">
+                            <Card key={customer.id} className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 border-emerald-800/10 bg-card/50 backdrop-blur-sm shadow-sm hover:shadow-md transition-all duration-300">
+                                <div className="flex items-center gap-4 flex-1 min-w-0">
+                                    {/* ID Profile Picture or Initials */}
+                                    <div className="h-12 w-12 rounded-full overflow-hidden border border-emerald-500/20 bg-emerald-500/5 shrink-0 flex items-center justify-center relative">
+                                        {customer.idImageUrlFront ? (
+                                            <img 
+                                                src={customer.idImageUrlFront} 
+                                                alt={customer.name} 
+                                                className="h-full w-full object-cover" 
+                                            />
+                                        ) : (
+                                            <span className="text-emerald-400 font-extrabold text-sm">
+                                                {getInitials(customer.name)}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {/* Responsive Info Grid */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 flex-1 min-w-0">
+                                        {/* Column 1: Name and Account */}
+                                        <div className="min-w-0">
+                                            <CardTitle className="text-base font-extrabold tracking-tight text-foreground leading-tight">
                                                 {customer.duplicateReason && (
-                                                    <TooltipProvider>
-                                                        <Tooltip>
-                                                            <TooltipTrigger>
-                                                                <AlertTriangle className="h-4 w-4 text-amber-500" />
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                <p>Potential Duplicate: {customer.duplicateReason}</p>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    </TooltipProvider>
+                                                    <span className="inline-block mr-1.5 align-middle">
+                                                        <TooltipProvider>
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    <p>Potential Duplicate: {customer.duplicateReason}</p>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        </TooltipProvider>
+                                                    </span>
                                                 )}
-                                                <Link href={`/customers/${customer.id}`} className="hover:underline">
+                                                <Link href={`/customers/${customer.id}`} className="hover:underline hover:text-emerald-400 transition-colors align-middle break-words whitespace-normal inline">
                                                     {toTitleCase(customer.name)}
                                                 </Link>
+                                                {customer.signatureDataUrl && (
+                                                    <span className="inline-block ml-1.5 align-middle">
+                                                        <TooltipProvider>
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <Badge variant="outline" className="h-4 bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] px-1.5 py-0 cursor-help select-none">
+                                                                        Signed
+                                                                    </Badge>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    <p>Digital Signature is on file</p>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        </TooltipProvider>
+                                                    </span>
+                                                )}
+                                            </CardTitle>
+                                            <CardDescription className="text-xs font-mono mt-1">{customer.accountNumber || 'No Account #'}</CardDescription>
+                                        </div>
+
+                                        {/* Column 2: Contact & TIN */}
+                                        <div className="text-xs space-y-1">
+                                            <div className="flex items-center gap-1.5 text-foreground font-medium">
+                                                <Phone className="h-3.5 w-3.5 text-emerald-500/60 shrink-0" />
+                                                <span>{customer.phoneNumber || 'N/A'}</span>
                                             </div>
-                                        </CardTitle>
-                                        <CardDescription>{customer.accountNumber || 'No Account #'}</CardDescription>
+                                            <div className="text-muted-foreground">
+                                                <span className="font-semibold text-[9px] uppercase text-muted-foreground/60 mr-1.5">TIN</span>
+                                                <span className="text-foreground">{customer.tin || 'N/A'}</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Column 3: ID Document & Licenses */}
+                                        <div className="text-xs space-y-1">
+                                            <div className="text-foreground">
+                                                <span className="font-semibold text-[9px] uppercase text-muted-foreground/60 mr-1.5">{customer.idType || 'ID'}</span>
+                                                <span>{customer.idNumber || 'N/A'}</span>
+                                            </div>
+                                            <div className="flex flex-wrap gap-1 items-center">
+                                                <span className="font-semibold text-[9px] uppercase text-muted-foreground/60 mr-1">SD#</span>
+                                                {customer.sdNumbers && customer.sdNumbers.length > 0 ? (
+                                                    customer.sdNumbers.map(sd => (
+                                                        <Badge key={sd} variant="secondary" className="text-[9px] py-0 px-1 font-mono leading-none h-4">
+                                                            {sd}
+                                                        </Badge>
+                                                    ))
+                                                ) : (
+                                                    <span className="text-muted-foreground text-[10px]">None</span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Column 4: Address */}
+                                        <div className="text-xs flex items-start gap-1.5 text-muted-foreground">
+                                            <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500/70" />
+                                            <div className="min-w-0 leading-normal">
+                                                <span className="text-foreground break-words">{customer.address ? `${customer.address}, Guyana` : 'N/A'}</span>
+                                                {customer.address && !customer.addressStructured && (
+                                                    <Badge variant="outline" className="h-4 bg-amber-500/10 text-amber-600 border-amber-500/20 text-[9px] px-1 py-0 ml-1 inline-flex align-middle">
+                                                        Old Format
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
+                                </div>
+                                <div className="flex justify-end shrink-0 pl-2">
                                     <CustomerActions customer={customer} />
-                                </CardHeader>
-                                <CardContent className="space-y-1.5 text-sm flex-grow pt-2">
-                                    <div>
-                                        <Badge variant={hasIdImages ? 'secondary' : 'outline'} className={hasIdImages ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}>
-                                            {hasIdImages ? 'ID on File' : 'Missing ID'}
-                                        </Badge>
-                                    </div>
-                                    <p className="text-muted-foreground pt-1 flex items-start gap-1.5 break-words">
-                                        <MapPin className="h-3 w-3 shrink-0 mt-1"/>
-                                        {customer.address ? `${customer.address}, Guyana` : 'N/A'}
-                                    </p>
-                                    <p className="text-muted-foreground flex items-center gap-1.5"><Phone className="h-3 w-3 shrink-0"/>{customer.phoneNumber || 'N/A'}</p>
-                                    <p className="text-muted-foreground"><span className="font-medium">ID:</span> {customer.idNumber || 'N/A'}</p>
-                                    <p className="text-muted-foreground"><span className="font-medium">TIN:</span> {customer.tin || 'N/A'}</p>
-                                    <div className="flex flex-wrap gap-1 pt-1">
-                                        {customer.sdNumbers && customer.sdNumbers.length > 0 ? customer.sdNumbers.map(sd => (
-                                            <Badge key={sd} variant="secondary">{sd}</Badge>
-                                        )) : <span className="text-xs text-muted-foreground">No SD Numbers</span>}
-                                    </div>
-                                </CardContent>
+                                </div>
                             </Card>
                         )})}
                     </div>

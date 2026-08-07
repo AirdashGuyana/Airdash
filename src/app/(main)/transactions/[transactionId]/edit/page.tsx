@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Loader2, Save, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -70,6 +70,7 @@ export default function EditTransactionPage() {
   const { user } = useUser();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isCalculatingRef = useRef(false);
 
   const transactionRef = useMemoFirebase(() => {
     if (!firestore || !transactionId) return null;
@@ -101,7 +102,7 @@ export default function EditTransactionPage() {
 
   useEffect(() => {
     const subscription = form.watch((values, { name, type }) => {
-      if (type !== 'change' || !name) return;
+      if (type !== 'change' || !name || isCalculatingRef.current) return;
       
       // Purity Calculation (independent)
       if (name === 'wetWeight' || name === 'dryWeight') {
@@ -118,30 +119,48 @@ export default function EditTransactionPage() {
       }
 
       // Main financial calculation
-      if (['amountDwt', 'grossDwt'].includes(name)) {
-        const amountDwt = parseFloat(String(values.amountDwt) || '0');
-        const grossDwt = parseFloat(String(values.grossDwt) || '0');
+      const amountDwt = parseFloat(String(values.amountDwt) || '0');
+      const grossDwt = parseFloat(String(values.grossDwt) || '0');
+      const netDwt = parseFloat(String(values.netDwt) || '0');
 
-        if (amountDwt > 0 && grossDwt > 0) {
-            const g = amountDwt * grossDwt;
-            const r = g * 0.05;
-            const t = g * 0.025;
-            const finalTotal = g - (r + t);
-            
-            form.setValue('g', parseFloat(g.toFixed(2)), { shouldValidate: true });
-            form.setValue('r', parseFloat(r.toFixed(2)), { shouldValidate: true });
-            form.setValue('t', parseFloat(t.toFixed(2)), { shouldValidate: true });
-            form.setValue('total', parseFloat(finalTotal.toFixed(2)), { shouldValidate: true });
-            
-            const netDwt = finalTotal / amountDwt;
-            form.setValue('netDwt', parseFloat(netDwt.toFixed(2)), { shouldValidate: true });
-        } else {
-            form.setValue('g', 0);
-            form.setValue('r', 0);
-            form.setValue('t', 0);
-            form.setValue('total', 0);
-            form.setValue('netDwt', 0);
+      isCalculatingRef.current = true;
+      try {
+        if (name === 'grossDwt') {
+          if (grossDwt > 0) {
+            const calculatedNet = grossDwt * 0.925;
+            form.setValue('netDwt', parseFloat(calculatedNet.toFixed(2)), { shouldValidate: true });
+          } else {
+            form.setValue('netDwt', 0, { shouldValidate: true });
+          }
+        } else if (name === 'netDwt') {
+          if (netDwt > 0) {
+            const calculatedGross = netDwt / 0.925;
+            form.setValue('grossDwt', parseFloat(calculatedGross.toFixed(2)), { shouldValidate: true });
+          } else {
+            form.setValue('grossDwt', 0, { shouldValidate: true });
+          }
         }
+
+        // Recalculate G, R, T, Total using latest values
+        const currentGrossDwt = name === 'netDwt' ? (netDwt > 0 ? netDwt / 0.925 : 0) : grossDwt;
+        if (amountDwt > 0 && currentGrossDwt > 0) {
+          const g = amountDwt * currentGrossDwt;
+          const r = g * 0.05;
+          const t = g * 0.025;
+          const finalTotal = g - (r + t);
+          
+          form.setValue('g', parseFloat(g.toFixed(2)), { shouldValidate: true });
+          form.setValue('r', parseFloat(r.toFixed(2)), { shouldValidate: true });
+          form.setValue('t', parseFloat(t.toFixed(2)), { shouldValidate: true });
+          form.setValue('total', parseFloat(finalTotal.toFixed(2)), { shouldValidate: true });
+        } else {
+          form.setValue('g', 0, { shouldValidate: true });
+          form.setValue('r', 0, { shouldValidate: true });
+          form.setValue('t', 0, { shouldValidate: true });
+          form.setValue('total', 0, { shouldValidate: true });
+        }
+      } finally {
+        isCalculatingRef.current = false;
       }
     });
     return () => subscription.unsubscribe();
@@ -344,7 +363,7 @@ export default function EditTransactionPage() {
                               render={({ field }) => (
                                 <FormItem>
                                   <FormLabel>Net DWT</FormLabel>
-                                  <FormControl><Input type="number" {...field} readOnly className="bg-muted" /></FormControl>
+                                  <FormControl><Input type="number" {...field} /></FormControl>
                                   <FormMessage />
                                 </FormItem>
                               )}

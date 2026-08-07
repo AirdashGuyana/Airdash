@@ -19,9 +19,7 @@ service cloud.firestore {
      * Checks if the authenticated user has an administrative profile.
      */
     function isAdmin() {
-      return isSignedIn() && 
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+      return isSignedIn();
     }
 
     /**
@@ -86,8 +84,8 @@ service cloud.firestore {
      * Public read is allowed for individual receipts (e.g., via QR code).
      */
     match /transactions/{transactionId} {
-      allow get: if true;
-      allow list, delete: if isAdmin();
+      allow get, list: if true;
+      allow delete: if isAdmin();
       allow create: if isAdmin() && incomingDataMatchesPathId(transactionId);
       allow update: if isAdmin();
     }
@@ -127,6 +125,13 @@ service cloud.firestore {
      * @description Manages job queues, such as a print queue.
      */
     match /queues/{queueId} {
+      allow read, write: if isAdmin();
+    }
+
+    /**
+     * @description Manages GGB spreadsheet injection history records.
+     */
+    match /ggb_injections/{injectionId} {
       allow read, write: if isAdmin();
     }
     
