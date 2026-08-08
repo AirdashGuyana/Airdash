@@ -38,13 +38,9 @@ const formatCurrencyUSD = (amount: number) => {
 };
 
 const BILLING_THRESHOLD = 50000;
-const HOSTING_FEE_MONTHLY = 7000;
-const DOMAIN_FEE_ANNUAL = 36000;
-const WRITE_RATE = 1.6;
-const DELETE_RATE = 10;
-const RECORD_RATE = 3;
-const USER_RATE = 500;
-const FILE_RATE = 5;
+const HOSTING_FEE_MONTHLY = 8000;
+const GGB_INJECTION_RATE = 800;
+const REPORT_DOWNLOAD_RATE = 1500;
 
 export default function BillingPage() {
     const firestore = useFirestore();
@@ -64,8 +60,12 @@ export default function BillingPage() {
         useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore])
     );
     
-    const { data: deleteLogs, isLoading: logsLoading } = useCollection<ActivityLog>(
-        useMemoFirebase(() => firestore ? query(collection(firestore, 'activity_logs'), where('action', '==', 'delete')) : null, [firestore])
+    const { data: ggbInjections, isLoading: ggbLoading } = useCollection<any>(
+        useMemoFirebase(() => firestore ? collection(firestore, 'ggb_injections') : null, [firestore])
+    );
+    
+    const { data: reportDownloads, isLoading: reportDownloadsLoading } = useCollection<any>(
+        useMemoFirebase(() => firestore ? collection(firestore, 'report_downloads') : null, [firestore])
     );
     
     const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'billing_settings', 'main') : null, [firestore]);
@@ -82,37 +82,25 @@ export default function BillingPage() {
 
     // Calculation Logic
     const { usage, accumulatedCharges, totalAmountDue, isThresholdReached, infraCharges } = useMemo(() => {
-        const totalCustomers = customers?.length ?? 0;
-        const totalTransactions = transactions?.length ?? 0;
-        const totalUsers = users?.length ?? 0;
-        
-        let totalFiles = 0;
-        customers?.forEach(c => {
-            if (c.idImageUrlFront) totalFiles++;
-            if (c.idImageUrlBack) totalFiles++;
-            totalFiles += c.documents?.length ?? 0;
-        });
-
-        const currentUsage = { totalCustomers, totalTransactions, totalUsers, totalFiles };
         const lastBill = billingHistory?.[0];
-        const lastBilledUsage = lastBill?.usage ?? { totalCustomers: 0, totalTransactions: 0, totalUsers: 0, totalFiles: 0 };
-        
-        const deltaTransactions = Math.max(0, currentUsage.totalTransactions - lastBilledUsage.totalTransactions);
-        const writeCharges = deltaTransactions * WRITE_RATE;
-
         const lastBillDate = lastBill?.createdAt?.toDate ? lastBill.createdAt.toDate() : (lastBill?.createdAt ? new Date(lastBill.createdAt) : null);
-        const deletesSinceLastBill = deleteLogs?.filter(log => {
-            const logDate = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
-            return !lastBillDate || logDate > lastBillDate;
+
+        // Count GGB injections since last bill
+        const ggbInjectionsCount = ggbInjections?.filter(injection => {
+            const injectionDate = injection.createdAt?.toDate ? injection.createdAt.toDate() : new Date(injection.createdAt);
+            return !lastBillDate || injectionDate > lastBillDate;
         }).length ?? 0;
-        const deleteCharges = deletesSinceLastBill * DELETE_RATE;
+        const ggbInjectionsCharge = ggbInjectionsCount * GGB_INJECTION_RATE;
 
-        const oneTimeCharges = writeCharges + deleteCharges;
+        // Count Report downloads since last bill
+        const reportDownloadsCount = reportDownloads?.filter(download => {
+            const downloadDate = download.createdAt?.toDate ? download.createdAt.toDate() : new Date(download.createdAt);
+            return !lastBillDate || downloadDate > lastBillDate;
+        }).length ?? 0;
+        const reportDownloadsCharge = reportDownloadsCount * REPORT_DOWNLOAD_RATE;
 
-        let recurringUsageCharges = 0;
         let totalHostingCharges = 0;
-        let totalDomainCharges = 0;
-        let startDate: Date | null = lastBillDate;
+        let startDate: Date | null = lastBillDate || null;
 
         if (!startDate) {
             const firstActivityDate = customers?.reduce((earliest: Date | null, c) => {
@@ -121,40 +109,36 @@ export default function BillingPage() {
                 if (isNaN(cDate.getTime())) return earliest;
                 return !earliest || cDate < earliest ? cDate : earliest;
             }, null);
-            startDate = firstActivityDate;
+            startDate = firstActivityDate || null;
         }
 
         if (startDate) {
             const monthsPassed = Math.max(1, differenceInCalendarMonths(new Date(), startDate));
-            const yearsPassed = Math.max(0, differenceInCalendarYears(new Date(), startDate));
-            
-            const monthlySeatCost = currentUsage.totalUsers * USER_RATE;
-            const monthlyRecordCost = currentUsage.totalCustomers * RECORD_RATE;
-            const monthlyFileCost = currentUsage.totalFiles * FILE_RATE;
-            
-            recurringUsageCharges = monthsPassed * (monthlySeatCost + monthlyRecordCost + monthlyFileCost);
             totalHostingCharges = monthsPassed * HOSTING_FEE_MONTHLY;
-            
-            totalDomainCharges = yearsPassed * DOMAIN_FEE_ANNUAL;
-            if (!lastBill) totalDomainCharges = DOMAIN_FEE_ANNUAL;
-
-        } else if (currentUsage.totalFiles > 0 || currentUsage.totalCustomers > 0) {
-            recurringUsageCharges = (currentUsage.totalUsers * USER_RATE) + (currentUsage.totalCustomers * RECORD_RATE) + (currentUsage.totalFiles * FILE_RATE);
+        } else {
             totalHostingCharges = HOSTING_FEE_MONTHLY;
-            totalDomainCharges = DOMAIN_FEE_ANNUAL;
         }
         
-        const totalAccumulatedCharges = oneTimeCharges + recurringUsageCharges + totalHostingCharges + totalDomainCharges;
+        const totalAccumulatedCharges = totalHostingCharges + ggbInjectionsCharge + reportDownloadsCharge;
         const outstandingAmount = billingHistory?.filter(h => h.status === 'unpaid').reduce((acc, h) => acc + h.amount, 0) ?? 0;
 
         return { 
-            usage: { ...currentUsage, totalDeletes: deletesSinceLastBill }, 
+            usage: { 
+                totalCustomers: customers?.length ?? 0,
+                totalTransactions: transactions?.length ?? 0,
+                totalUsers: users?.length ?? 0,
+                totalFiles: 0,
+                ggbInjectionsCount,
+                ggbInjectionsCharge,
+                reportDownloadsCount,
+                reportDownloadsCharge,
+            }, 
             accumulatedCharges: totalAccumulatedCharges, 
             totalAmountDue: outstandingAmount, 
             isThresholdReached: totalAccumulatedCharges >= BILLING_THRESHOLD,
-            infraCharges: { hosting: totalHostingCharges, domain: totalDomainCharges }
+            infraCharges: { hosting: totalHostingCharges }
         };
-    }, [customers, transactions, users, deleteLogs, billingHistory]);
+    }, [customers, transactions, users, ggbInjections, reportDownloads, billingHistory]);
 
     // Chart Data Preparation
     const chartData = useMemo(() => {
@@ -168,9 +152,8 @@ export default function BillingPage() {
 
         const usageTrends = sortedHistory.map(item => ({
             month: format(parse(item.month, 'yyyy-MM', new Date()), 'MMM yy'),
-            totalCustomers: item.usage.totalCustomers,
-            totalTransactions: item.usage.totalTransactions,
-            totalFiles: item.usage.totalFiles,
+            ggbInjections: item.usage.ggbInjectionsCount ?? 0,
+            reportDownloads: item.usage.reportDownloadsCount ?? 0,
         }));
 
         const financialHistory = sortedHistory.map(item => ({
@@ -192,7 +175,17 @@ export default function BillingPage() {
             amount: accumulatedCharges,
             status: 'unpaid',
             createdAt: serverTimestamp(),
-            usage: { ...usage, hostingCharge: infraCharges.hosting, domainCharge: infraCharges.domain },
+            usage: {
+                totalCustomers: usage.totalCustomers,
+                totalTransactions: usage.totalTransactions,
+                totalUsers: usage.totalUsers,
+                totalFiles: 0,
+                hostingCharge: infraCharges.hosting,
+                ggbInjectionsCount: usage.ggbInjectionsCount,
+                ggbInjectionsCharge: usage.ggbInjectionsCharge,
+                reportDownloadsCount: usage.reportDownloadsCount,
+                reportDownloadsCharge: usage.reportDownloadsCharge,
+            },
         };
         try {
             await setDoc(doc(firestore, 'billing_history', billId), newBill);
@@ -215,12 +208,11 @@ export default function BillingPage() {
         } finally { setIsPaying(null); }
     }
 
-    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading || isProfileLoading || areSettingsLoading || logsLoading;
+    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading || isProfileLoading || areSettingsLoading || ggbLoading || reportDownloadsLoading;
 
     const usageChartConfig = {
-        totalCustomers: { label: "Records", color: "hsl(var(--chart-1))" },
-        totalTransactions: { label: "Writes", color: "hsl(var(--chart-2))" },
-        totalFiles: { label: "Media", color: "hsl(var(--chart-3))" },
+        ggbInjections: { label: "GGB Injections", color: "hsl(var(--chart-1))" },
+        reportDownloads: { label: "Report Downloads", color: "hsl(var(--chart-2))" },
     };
 
     const financialChartConfig = {
@@ -242,9 +234,7 @@ export default function BillingPage() {
                     <CardContent className="space-y-2">
                          <div className="flex justify-between items-center"><div className="flex flex-col"><span className="text-sm font-medium">Cloud Hosting</span><span className="text-[10px] text-muted-foreground">Monthly recurrence</span></div><span className="font-semibold">{formatCurrencyUSD(HOSTING_FEE_MONTHLY)}</span></div>
                          <Separator />
-                         <div className="flex justify-between items-center"><div className="flex flex-col"><span className="text-sm font-medium">Air Domain</span><span className="text-[10px] text-muted-foreground">Annual renewal</span></div><span className="font-semibold">{formatCurrencyUSD(DOMAIN_FEE_ANNUAL)}</span></div>
-                         <Separator />
-                         <div className="flex items-start gap-2 text-[10px] text-muted-foreground bg-muted/50 p-2 rounded"><Info className="h-3 w-3 mt-0.5 shrink-0" /><p>Domain fees are billed annually and fixed infrastructure charges appear on generated invoices.</p></div>
+                         <div className="flex items-start gap-2 text-[10px] text-muted-foreground bg-muted/50 p-2 rounded"><Info className="h-3 w-3 mt-0.5 shrink-0" /><p>Hosting fees are billed monthly and fixed infrastructure charges appear on generated invoices.</p></div>
                     </CardContent>
                 </Card>
                 <Card className="bg-primary/5 border-primary/20">
@@ -264,12 +254,27 @@ export default function BillingPage() {
                 </Card>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-                <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Database Records</CardTitle><Database className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalCustomers}</div>}<p className="text-[10px] text-muted-foreground">Recurring: {formatCurrencyUSD(RECORD_RATE)}/item/mo</p></CardContent></Card>
-                <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Database Writes</CardTitle><DatabaseZap className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalTransactions}</div>}<p className="text-[10px] text-muted-foreground">One-time: {formatCurrencyUSD(WRITE_RATE)}/write</p></CardContent></Card>
-                <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Media Storage</CardTitle><File className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalFiles}</div>}<p className="text-[10px] text-muted-foreground">Recurring: {formatCurrencyUSD(FILE_RATE)}/item/mo</p></CardContent></Card>
-                <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Admin Seats</CardTitle><UserSquare className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalUsers}</div>}<p className="text-[10px] text-muted-foreground">Recurring: {formatCurrencyUSD(USER_RATE)}/seat/mo</p></CardContent></Card>
-                <Card><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">Record Deletions</CardTitle><Trash2 className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent>{isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.totalDeletes}</div>}<p className="text-[10px] text-muted-foreground">One-time: {formatCurrencyUSD(DELETE_RATE)}/delete</p></CardContent></Card>
+            <div className="grid gap-6 md:grid-cols-2">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">GGB Spreadsheet Injections</CardTitle>
+                        <DatabaseZap className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.ggbInjectionsCount}</div>}
+                        <p className="text-[10px] text-muted-foreground">Usage: {formatCurrencyUSD(GGB_INJECTION_RATE)}/injection</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Report Excel Downloads</CardTitle>
+                        <File className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.reportDownloadsCount}</div>}
+                        <p className="text-[10px] text-muted-foreground">Usage: {formatCurrencyUSD(REPORT_DOWNLOAD_RATE)}/download</p>
+                    </CardContent>
+                </Card>
             </div>
 
             <Card>
@@ -300,7 +305,31 @@ export default function BillingPage() {
                                 {billingHistory.map(item => (
                                     <Card key={item.id} className={item.status === 'paid' ? 'bg-secondary/50' : 'border-primary/30 shadow-sm'}>
                                         <CardHeader><div className="flex justify-between items-start"><div><CardTitle>{format(new Date(item.month), 'MMMM yyyy')}</CardTitle><CardDescription>Generated on {item.createdAt ? format(item.createdAt.toDate(), 'd MMMM yyyy') : '...'}</CardDescription></div><Badge variant={item.status === 'paid' ? 'secondary' : 'default'} className={item.status === 'unpaid' ? 'bg-red-500 text-white border-none' : ''}>{item.status.toUpperCase()}</Badge></div></CardHeader>
-                                        <CardContent className="space-y-2"><p className="text-2xl font-bold">{formatCurrencyUSD(item.amount)}</p><Separator /><div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-2"><p>Records: {item.usage.totalCustomers}</p><p>Writes: {item.usage.totalTransactions}</p><p>Media Units: {item.usage.totalFiles}</p><p>Admin Seats: {item.usage.totalUsers}</p>{item.usage.hostingCharge !== undefined && <p>Hosting: {formatCurrencyUSD(item.usage.hostingCharge)}</p>}{item.usage.domainCharge !== undefined && <p>Domain: {formatCurrencyUSD(item.usage.domainCharge)}</p>}{item.usage.totalDeletes !== undefined && <p>Deletions: {item.usage.totalDeletes}</p>}</div></CardContent>
+                                        <CardContent className="space-y-2">
+                                            <p className="text-2xl font-bold">{formatCurrencyUSD(item.amount)}</p>
+                                            <Separator />
+                                            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-2">
+                                                {item.usage.hostingCharge !== undefined && (
+                                                    <p>Hosting: {formatCurrencyUSD(item.usage.hostingCharge)}</p>
+                                                )}
+                                                {item.usage.ggbInjectionsCount !== undefined && (
+                                                    <p>GGB Injections: {item.usage.ggbInjectionsCount} ({formatCurrencyUSD(item.usage.ggbInjectionsCharge || 0)})</p>
+                                                )}
+                                                {item.usage.reportDownloadsCount !== undefined && (
+                                                    <p>Report Downloads: {item.usage.reportDownloadsCount} ({formatCurrencyUSD(item.usage.reportDownloadsCharge || 0)})</p>
+                                                )}
+                                                {item.usage.ggbInjectionsCount === undefined && item.usage.reportDownloadsCount === undefined && (
+                                                    <>
+                                                        <p>Records: {item.usage.totalCustomers}</p>
+                                                        <p>Writes: {item.usage.totalTransactions}</p>
+                                                        <p>Media Units: {item.usage.totalFiles}</p>
+                                                        <p>Admin Seats: {item.usage.totalUsers}</p>
+                                                        {item.usage.domainCharge !== undefined && <p>Domain: {formatCurrencyUSD(item.usage.domainCharge)}</p>}
+                                                        {item.usage.totalDeletes !== undefined && <p>Deletions: {item.usage.totalDeletes}</p>}
+                                                    </>
+                                                )}
+                                            </div>
+                                        </CardContent>
                                         {item.status === 'unpaid' && (<CardFooter><Button onClick={() => handlePayBill(item.id, item.amount)} disabled={isPaying === item.id} className="w-full">{isPaying === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Banknote className="mr-2 h-4 w-4" />}Settle Invoice</Button></CardFooter>)}
                                     </Card>
                                 ))}
@@ -312,7 +341,7 @@ export default function BillingPage() {
             <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> Ownership & Licensing Policy</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
-                    <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Data storage and administrative seat charges reoccur monthly based on the volume of records maintained. Infrastructure fees (Hosting & Domain) are documented on monthly invoices and fixed per their respective cycles.</p>
+                    <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Data storage and administrative seat charges reoccur monthly based on the volume of records maintained. Infrastructure fees (Hosting) are documented on monthly invoices and fixed per their respective cycles.</p>
                     <Separator />
                     <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
                         {landingPageSettings?.developerLogoUrl && (<a href={landingPageSettings.developerLink || '#'} target="_blank" rel="noopener noreferrer" className="shrink-0"><div className="relative h-16 w-16 rounded-full overflow-hidden border-2 border-primary/50"><Image src={landingPageSettings.developerLogoUrl} alt="Developer Logo" fill className="object-cover" /></div></a>)}

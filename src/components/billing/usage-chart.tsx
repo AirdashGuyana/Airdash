@@ -31,24 +31,16 @@ export function BillingUsageChart({ data, config }: { data: any[], config: any }
         <ChartLegend content={<ChartLegendContent />} />
         <Line 
             type="monotone" 
-            dataKey="totalCustomers" 
-            stroke="var(--color-totalCustomers)" 
+            dataKey="ggbInjections" 
+            stroke="var(--color-ggbInjections)" 
             strokeWidth={2} 
             dot={{ r: 4 }} 
             activeDot={{ r: 6 }}
         />
         <Line 
             type="monotone" 
-            dataKey="totalTransactions" 
-            stroke="var(--color-totalTransactions)" 
-            strokeWidth={2} 
-            dot={{ r: 4 }} 
-            activeDot={{ r: 6 }}
-        />
-        <Line 
-            type="monotone" 
-            dataKey="totalFiles" 
-            stroke="var(--color-totalFiles)" 
+            dataKey="reportDownloads" 
+            stroke="var(--color-reportDownloads)" 
             strokeWidth={2} 
             dot={{ r: 4 }} 
             activeDot={{ r: 6 }}

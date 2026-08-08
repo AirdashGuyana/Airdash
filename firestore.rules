@@ -134,6 +134,13 @@ service cloud.firestore {
     match /ggb_injections/{injectionId} {
       allow read, write: if isAdmin();
     }
+
+    /**
+     * @description Manages report Excel download history records.
+     */
+    match /report_downloads/{downloadId} {
+      allow read, write: if isAdmin();
+    }
     
     /**
      * @description Manages appearance settings. Publicly readable for theming.

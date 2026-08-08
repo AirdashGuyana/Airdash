@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
-import { collection } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Download, FileSpreadsheet } from 'lucide-react';
@@ -32,6 +32,7 @@ const toTitleCase = (str: string) => {
 
 export default function ReportsPage() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const { toast } = useToast();
   const [isDownloadingFiu, setIsDownloadingFiu] = useState<{ [month: string]: boolean }>({});
   const [mobileSearch, setMobileSearch] = useState<{ [month: string]: string }>({});
@@ -276,6 +277,22 @@ export default function ReportsPage() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(downloadUrl);
+
+      // Save report download log to Firestore for billing tracking
+      if (firestore) {
+        try {
+          const downloadRef = doc(collection(firestore, 'report_downloads'));
+          await setDoc(downloadRef, {
+            id: downloadRef.id,
+            month,
+            createdAt: serverTimestamp(),
+            userName: user?.displayName || user?.email || 'System',
+            userId: user?.uid || 'unknown'
+          });
+        } catch (e) {
+          console.error("Failed to log report download in billing:", e);
+        }
+      }
 
       toast({
         title: 'Excel generated!',

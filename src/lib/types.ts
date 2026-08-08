@@ -190,6 +190,10 @@ export interface BillingHistory {
     totalDeletes?: number;
     hostingCharge?: number;
     domainCharge?: number;
+    ggbInjectionsCount?: number;
+    ggbInjectionsCharge?: number;
+    reportDownloadsCount?: number;
+    reportDownloadsCharge?: number;
   }
 }
 
