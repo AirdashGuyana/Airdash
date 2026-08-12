@@ -11,26 +11,36 @@ const B2_SECRET_ACCESS_KEY = process.env.B2_SECRET_ACCESS_KEY;
 let s3Client: S3Client | null = null;
 
 function getS3Client() {
-  if (s3Client) return s3Client;
-  if (!B2_ENDPOINT || !B2_REGION || !B2_BUCKET_NAME || !B2_ACCESS_KEY_ID || !B2_SECRET_ACCESS_KEY) {
-    return null;
+  if (s3Client) return { client: s3Client, error: null };
+
+  const missing: string[] = [];
+  if (!B2_ENDPOINT) missing.push('B2_ENDPOINT');
+  if (!B2_REGION) missing.push('B2_REGION');
+  if (!B2_BUCKET_NAME) missing.push('B2_BUCKET_NAME');
+  if (!B2_ACCESS_KEY_ID) missing.push('B2_ACCESS_KEY_ID');
+  if (!B2_SECRET_ACCESS_KEY) missing.push('B2_SECRET_ACCESS_KEY');
+
+  if (missing.length > 0) {
+    return { client: null, error: `Missing environment variables: ${missing.join(', ')}` };
   }
+
   s3Client = new S3Client({
     endpoint: `https://${B2_ENDPOINT}`,
-    region: B2_REGION,
+    region: B2_REGION!,
     credentials: {
-      accessKeyId: B2_ACCESS_KEY_ID,
-      secretAccessKey: B2_SECRET_ACCESS_KEY,
+      accessKeyId: B2_ACCESS_KEY_ID!,
+      secretAccessKey: B2_SECRET_ACCESS_KEY!,
     },
   });
-  return s3Client;
+  return { client: s3Client, error: null };
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const client = getS3Client();
+    const { client, error: configError } = getS3Client();
     if (!client) {
-      return NextResponse.json({ error: 'Storage configuration is missing.' }, { status: 500 });
+      console.error('[upload-id] Storage config error:', configError);
+      return NextResponse.json({ error: `Storage configuration error: ${configError}` }, { status: 500 });
     }
 
     const formData = await req.formData();
@@ -48,7 +58,7 @@ export async function POST(req: NextRequest) {
       Bucket: B2_BUCKET_NAME,
       Key: key,
       Body: Buffer.from(fileBuffer),
-      ContentType: file.type,
+      ContentType: file.type || 'image/jpeg',
       ACL: 'public-read',
     });
 
@@ -57,7 +67,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ publicUrl });
 
   } catch (error) {
-    console.error("Error uploading ID image:", error);
-    return NextResponse.json({ error: 'Failed to upload file.' }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error('[upload-id] Upload failed:', msg);
+    return NextResponse.json({ error: `Upload failed: ${msg}` }, { status: 500 });
   }
 }

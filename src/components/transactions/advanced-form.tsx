@@ -304,7 +304,8 @@ export function AdvancedTransactionForm({ customers, areCustomersLoading, compan
   const handleIdCaptureComplete = async (images: { front: string, back: string }) => {
       setIsUploadingId(true);
       const uploadImage = async (dataUrl: string) => {
-          const blob = await(await fetch(dataUrl)).blob();
+          const arrayBuffer = await (await fetch(dataUrl)).arrayBuffer();
+          const blob = new Blob([arrayBuffer], { type: 'image/jpeg' });
           const formData = new FormData();
           formData.append('file', blob, 'captured-id.jpg');
           const response = await fetch('/api/upload-id', { method: 'POST', body: formData });

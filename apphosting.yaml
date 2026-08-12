@@ -5,3 +5,29 @@ runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
   maxInstances: 1
+
+env:
+  # Backblaze B2 Storage Configuration
+  - variable: B2_ENDPOINT
+    value: s3.us-east-005.backblazeb2.com
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: B2_REGION
+    value: us-east-005
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: B2_BUCKET_NAME
+    value: vgtstorage
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: B2_ACCESS_KEY_ID
+    value: 0058b395cdc1b210000000008
+    availability:
+      - RUNTIME
+  - variable: B2_SECRET_ACCESS_KEY
+    secret: b2-secret-access-key
+    availability:
+      - RUNTIME

@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 import { QuickActionsBar } from '@/components/dashboard/quick-actions-bar';
 import AnalyticsCalendar from '@/components/dashboard/AnalyticsCalendar';
+import { UpdateBanner } from '@/components/dashboard/UpdateBanner';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { logActivity } from '@/lib/activity-log';
@@ -687,6 +688,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+        <UpdateBanner />
         <QuickActionsBar />
         <AnalyticsCalendar transactions={transactions || []} customers={customers} />
 

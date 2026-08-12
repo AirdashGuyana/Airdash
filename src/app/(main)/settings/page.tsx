@@ -12,10 +12,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { doc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc, collection, addDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { useEffect, useState, useRef } from "react";
-import type { CompanyProfile, LandingPageSettings, AppearanceSettings, User } from "@/lib/types";
+import type { CompanyProfile, LandingPageSettings, AppearanceSettings, User, AppUpdate } from "@/lib/types";
 import { useDoc } from "@/firebase/firestore/use-doc";
+import { useCollection } from "@/firebase/firestore/use-collection";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
@@ -1145,6 +1147,128 @@ function MyProfileForm() {
 
 // #endregion
 
+
+// ─── Manage App Updates ──────────────────────────────────────────────────────
+function ManageUpdatesForm() {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [title, setTitle] = useState('');
+    const [body, setBody] = useState('');
+    const [type, setType] = useState<AppUpdate['type']>('feature');
+    const [isSaving, setIsSaving] = useState(false);
+
+    const updatesQuery = useMemoFirebase(
+        () => firestore ? collection(firestore, 'app_updates') : null,
+        [firestore]
+    );
+    const { data: updates, isLoading } = useCollection<AppUpdate>(updatesQuery);
+
+    const handleAdd = async () => {
+        if (!firestore || !title.trim() || !body.trim()) return;
+        setIsSaving(true);
+        try {
+            await addDoc(collection(firestore, 'app_updates'), {
+                title: title.trim(),
+                body: body.trim(),
+                type,
+                active: true,
+                publishedAt: serverTimestamp(),
+            });
+            setTitle(''); setBody(''); setType('feature');
+            toast({ title: 'Banner Published', description: 'The update banner is now live on the dashboard.' });
+        } catch {
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to publish banner.' });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleToggle = async (update: AppUpdate) => {
+        if (!firestore) return;
+        await updateDoc(doc(firestore, 'app_updates', update.id), { active: !update.active });
+    };
+
+    const handleDelete = async (id: string) => {
+        if (!firestore) return;
+        await deleteDoc(doc(firestore, 'app_updates', id));
+    };
+
+    const TYPE_COLORS: Record<AppUpdate['type'], string> = {
+        feature: 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300',
+        fix: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+        info: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+        alert: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Dashboard Update Banners</CardTitle>
+                <CardDescription>Publish announcements that appear at the top of the dashboard for all users. Users can dismiss individual banners.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                {/* Create new banner */}
+                <div className="space-y-3 p-4 border rounded-xl bg-muted/30">
+                    <h3 className="font-semibold text-sm">Publish New Banner</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="sm:col-span-2">
+                            <Input placeholder="Banner title (e.g. New bulk export feature)" value={title} onChange={e => setTitle(e.target.value)} />
+                        </div>
+                        <Select value={type} onValueChange={(v: AppUpdate['type']) => setType(v)}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="feature">✨ Feature</SelectItem>
+                                <SelectItem value="fix">🐛 Bug Fix</SelectItem>
+                                <SelectItem value="info">ℹ️ Info</SelectItem>
+                                <SelectItem value="alert">📢 Notice</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Textarea placeholder="Describe what changed or what users should know…" value={body} onChange={e => setBody(e.target.value)} rows={2} />
+                    <Button onClick={handleAdd} disabled={isSaving || !title.trim() || !body.trim()} className="w-full sm:w-auto">
+                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                        Publish Banner
+                    </Button>
+                </div>
+
+                {/* Existing banners */}
+                {isLoading ? (
+                    <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /><span className="text-sm">Loading banners…</span></div>
+                ) : !updates || updates.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No banners yet.</p>
+                ) : (
+                    <div className="space-y-2">
+                        {updates.sort((a, b) => (b.publishedAt?.seconds ?? 0) - (a.publishedAt?.seconds ?? 0)).map(u => (
+                            <div key={u.id} className="flex items-start gap-3 p-3 border rounded-xl">
+                                <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${TYPE_COLORS[u.type]}`}>
+                                    {u.type}
+                                </span>
+                                <div className="flex-1 min-w-0">
+                                    <p className="font-medium text-sm truncate">{u.title}</p>
+                                    <p className="text-xs text-muted-foreground truncate">{u.body}</p>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                    <button
+                                        onClick={() => handleToggle(u)}
+                                        className={`text-xs font-semibold px-2 py-1 rounded-lg transition-colors ${
+                                            u.active ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-muted text-muted-foreground hover:bg-muted/60'
+                                        }`}
+                                    >
+                                        {u.active ? 'Live' : 'Hidden'}
+                                    </button>
+                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(u.id)}>
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
 export default function SettingsPage() {
     const { isUserLoading } = useUser();
 
@@ -1161,12 +1285,13 @@ export default function SettingsPage() {
     return (
         <div className="space-y-6">
             <Tabs defaultValue="general" className="w-full">
-                <TabsList className="grid w-full grid-cols-5">
+                <TabsList className="grid w-full grid-cols-6">
                     <TabsTrigger value="general">General</TabsTrigger>
                     <TabsTrigger value="profile">My Profile</TabsTrigger>
                     <TabsTrigger value="appearance">Appearance</TabsTrigger>
                     <TabsTrigger value="landing-page">Landing Page</TabsTrigger>
                     <TabsTrigger value="firebase">Firebase</TabsTrigger>
+                    <TabsTrigger value="updates">Updates</TabsTrigger>
                 </TabsList>
                 <TabsContent value="general" className="mt-6 space-y-6">
                     <CompanyProfileForm />
@@ -1187,6 +1312,9 @@ export default function SettingsPage() {
                 </TabsContent>
                 <TabsContent value="firebase" className="mt-6 space-y-6">
                     <FirebaseSettingsForm />
+                </TabsContent>
+                <TabsContent value="updates" className="mt-6 space-y-6">
+                    <ManageUpdatesForm />
                 </TabsContent>
             </Tabs>
         </div>

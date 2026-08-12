@@ -95,7 +95,8 @@ function AddCustomerForm({ onFinished }: { onFinished: () => void }) {
     setIsUploading(true);
     
     const uploadImage = async (dataUrl: string, side: 'front' | 'back') => {
-        const blob = await(await fetch(dataUrl)).blob();
+        const arrayBuffer = await (await fetch(dataUrl)).arrayBuffer();
+        const blob = new Blob([arrayBuffer], { type: 'image/jpeg' });
         const formData = new FormData();
         formData.append('file', blob, 'captured-id.jpg');
 

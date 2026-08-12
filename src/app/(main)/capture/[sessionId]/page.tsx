@@ -152,7 +152,8 @@ export default function CapturePage() {
         setIsUploading(true);
         try {
             const imageToUpload = activeCapture === 'front' ? frontImage : backImage;
-            const blob = await (await fetch(imageToUpload!)).blob();
+            const arrayBuffer = await (await fetch(imageToUpload!)).arrayBuffer();
+            const blob = new Blob([arrayBuffer], { type: 'image/jpeg' });
             const formData = new FormData();
             formData.append('file', blob, 'captured-id.jpg');
 

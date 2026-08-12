@@ -14,6 +14,10 @@ export function useAutoCapture({ videoRef, active, onCapture }: UseAutoCapturePr
   const prevFrame = useRef<Float32Array | null>(null);
   const stableStartTime = useRef<number | null>(null);
   const animationFrameId = useRef<number | null>(null);
+  // Store onCapture in a ref so it can be called from the rAF loop
+  // without putting it in the effect deps (which would restart the loop on every render)
+  const onCaptureRef = useRef(onCapture);
+  useEffect(() => { onCaptureRef.current = onCapture; }, [onCapture]);
 
   const resetAutoCapture = () => {
     setIsStable(false);
@@ -91,7 +95,7 @@ export function useAutoCapture({ videoRef, active, onCapture }: UseAutoCapturePr
           setProgress(currentProgress);
 
           if (elapsed >= targetDuration) {
-            onCapture();
+            onCaptureRef.current();
             resetAutoCapture();
             return;
           }
@@ -111,7 +115,9 @@ export function useAutoCapture({ videoRef, active, onCapture }: UseAutoCapturePr
         cancelAnimationFrame(animationFrameId.current);
       }
     };
-  }, [active, autoCaptureEnabled, onCapture, videoRef]);
+  // onCapture intentionally omitted — we update it via onCaptureRef instead
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, autoCaptureEnabled, videoRef]);
 
   return {
     autoCaptureEnabled,

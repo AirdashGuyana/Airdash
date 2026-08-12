@@ -6,6 +6,16 @@ export interface CustomerDocument {
   createdAt: any;
 }
 
+export interface AppUpdate {
+  id: string;
+  title: string;
+  body: string;
+  type: 'feature' | 'fix' | 'info' | 'alert';
+  publishedAt: any;
+  active: boolean;
+}
+
+
 export interface User {
   id: string;
   name?: string; // name is not on the default user object
