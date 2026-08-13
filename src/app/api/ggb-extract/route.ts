@@ -233,10 +233,14 @@ export async function POST(req: NextRequest) {
       row.getCell(10).value = parseDistrict(tx.district);
 
       // Col 11 (K): Source of Gold - Type
-      row.getCell(11).value = 'Shop';
+      // "SD" if the SD number contains any digit (e.g. "1234", "SD-45A"),
+      // blank if it's a word-only value (e.g. "pump", "technician", "punter").
+      const sdRaw = String(tx.sdNumber || '').trim();
+      const sdHasDigit = /\d/.test(sdRaw);
+      row.getCell(11).value = sdHasDigit ? 'SD' : '';
 
       // Col 12 (L): Source of Gold - License/Equipment Number
-      row.getCell(12).value = String(tx.sdNumber || '');
+      row.getCell(12).value = sdRaw;
 
       // Col 13 (M): Quantity - Grams (blank per user request)
       row.getCell(13).value = '';
