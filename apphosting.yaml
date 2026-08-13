@@ -28,6 +28,6 @@ env:
     availability:
       - RUNTIME
   - variable: B2_SECRET_ACCESS_KEY
-    secret: b2-secret-access-key
+    value: K0056Qo+GUrNZvc2pz4lfl0hkMlpdLg
     availability:
       - RUNTIME
