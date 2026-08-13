@@ -192,5 +192,14 @@ service cloud.firestore {
     match /capture_sessions/{sessionId} {
       allow read, write: if true;
     }
+
+    /**
+     * @description Dashboard update banners. All authenticated users can read;
+     *              only administrators can create, update, or delete.
+     */
+    match /app_updates/{updateId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
   }
 }
