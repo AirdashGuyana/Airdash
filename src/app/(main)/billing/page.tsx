@@ -1,46 +1,47 @@
-
 'use client';
 
 import { useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, doc, setDoc, updateDoc, serverTimestamp, query, orderBy, where } from 'firebase/firestore';
+import { collection, doc, setDoc, updateDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { Customer, Transaction, User as AppUser, BillingSettings, BillingHistory, CompanyProfile, LandingPageSettings, ActivityLog } from '@/lib/types';
+import { BillingHistory, CompanyProfile, LandingPageSettings } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, UserSquare, Wallet, Banknote, History, FilePlus, File, Database, DatabaseZap, Server, Trash2, ShieldCheck, Info, BarChart3, LineChart } from 'lucide-react';
+import {
+    Loader2, Banknote, History, FilePlus, DatabaseZap, FileSpreadsheet,
+    ShieldCheck, BarChart3, LineChart, CheckCircle2, Clock,
+} from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { format, differenceInCalendarMonths, differenceInCalendarYears, parse } from 'date-fns';
+import { format, parse } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { logActivity } from '@/lib/activity-log';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 
-const BillingUsageChart = dynamic(() => import('@/components/billing/usage-chart').then(mod => mod.BillingUsageChart), {
-    ssr: false,
-    loading: () => <Skeleton className="h-[300px] w-full" />,
-});
+const BillingUsageChart = dynamic(
+    () => import('@/components/billing/usage-chart').then(mod => mod.BillingUsageChart),
+    { ssr: false, loading: () => <Skeleton className="h-[280px] w-full" /> }
+);
+const BillingChargesChart = dynamic(
+    () => import('@/components/billing/charges-chart').then(mod => mod.BillingChargesChart),
+    { ssr: false, loading: () => <Skeleton className="h-[280px] w-full" /> }
+);
 
-const BillingChargesChart = dynamic(() => import('@/components/billing/charges-chart').then(mod => mod.BillingChargesChart), {
-    ssr: false,
-    loading: () => <Skeleton className="h-[300px] w-full" />,
-});
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-const formatCurrencyUSD = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: 'USD',
-        maximumFractionDigits: 2,
-    }).format(amount);
-};
+/** Only events on or after this date are counted. Fresh start. */
+const BILLING_START_DATE = new Date('2026-08-20T00:00:00.000Z');
 
-const BILLING_THRESHOLD = 50000;
-const HOSTING_FEE_MONTHLY = 8000;
-const GGB_INJECTION_RATE = 800;
-const REPORT_DOWNLOAD_RATE = 1500;
+const GGB_INJECTION_RATE_GYD = 800;
+const FIU_DOWNLOAD_RATE_GYD = 1500;
+
+const formatGYD = (amount: number) =>
+    `GYD $${new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)}`;
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function BillingPage() {
     const firestore = useFirestore();
@@ -49,114 +50,84 @@ export default function BillingPage() {
     const [isGenerating, setIsGenerating] = useState(false);
     const [isPaying, setIsPaying] = useState<string | null>(null);
 
-    // Data Fetching
-    const { data: customers, isLoading: customersLoading } = useCollection<Customer>(
-        useMemoFirebase(() => firestore ? collection(firestore, 'customers') : null, [firestore])
-    );
-    const { data: transactions, isLoading: transactionsLoading } = useCollection<Transaction>(
-        useMemoFirebase(() => firestore ? collection(firestore, 'transactions') : null, [firestore])
-    );
-    const { data: users, isLoading: usersLoading } = useCollection<AppUser>(
-        useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore])
-    );
-    
+    // ── Data Fetching ──────────────────────────────────────────────────────────
     const { data: ggbInjections, isLoading: ggbLoading } = useCollection<any>(
         useMemoFirebase(() => firestore ? collection(firestore, 'ggb_injections') : null, [firestore])
     );
-    
-    const { data: reportDownloads, isLoading: reportDownloadsLoading } = useCollection<any>(
+    const { data: fiuDownloads, isLoading: fiuLoading } = useCollection<any>(
         useMemoFirebase(() => firestore ? collection(firestore, 'report_downloads') : null, [firestore])
     );
-    
-    const settingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'billing_settings', 'main') : null, [firestore]);
-    const { data: billingSettings, isLoading: settingsLoading } = useDoc<BillingSettings>(settingsRef);
-    
-    const billingHistoryQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'billing_history'), orderBy('createdAt', 'desc')) : null, [firestore]);
+    const billingHistoryQuery = useMemoFirebase(
+        () => firestore ? query(collection(firestore, 'billing_history'), orderBy('createdAt', 'desc')) : null,
+        [firestore]
+    );
     const { data: billingHistory, isLoading: historyLoading } = useCollection<BillingHistory>(billingHistoryQuery);
 
-    const companyProfileRef = useMemoFirebase(() => firestore ? doc(firestore, 'company_profile', 'main') : null, [firestore]);
-    const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+    const companyProfileRef = useMemoFirebase(
+        () => firestore ? doc(firestore, 'company_profile', 'main') : null, [firestore]
+    );
+    const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
 
-    const landingPageSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'landing_page_settings', 'main') : null, [firestore]);
-    const { data: landingPageSettings, isLoading: areSettingsLoading } = useDoc<LandingPageSettings>(landingPageSettingsRef);
+    const landingPageSettingsRef = useMemoFirebase(
+        () => firestore ? doc(firestore, 'landing_page_settings', 'main') : null, [firestore]
+    );
+    const { data: landingPageSettings } = useDoc<LandingPageSettings>(landingPageSettingsRef);
 
-    // Calculation Logic
-    const { usage, accumulatedCharges, totalAmountDue, isThresholdReached, infraCharges } = useMemo(() => {
+    // ── Calculation Logic ──────────────────────────────────────────────────────
+    const { ggbCount, fiuCount, ggbCharge, fiuCharge, accumulatedTotal, outstandingTotal } = useMemo(() => {
         const lastBill = billingHistory?.[0];
-        const lastBillDate = lastBill?.createdAt?.toDate ? lastBill.createdAt.toDate() : (lastBill?.createdAt ? new Date(lastBill.createdAt) : null);
+        const lastBillDate = lastBill?.createdAt?.toDate
+            ? lastBill.createdAt.toDate()
+            : lastBill?.createdAt ? new Date(lastBill.createdAt) : null;
 
-        // Count GGB injections since last bill
-        const ggbInjectionsCount = ggbInjections?.filter(injection => {
-            const injectionDate = injection.createdAt?.toDate ? injection.createdAt.toDate() : new Date(injection.createdAt);
-            return !lastBillDate || injectionDate > lastBillDate;
-        }).length ?? 0;
-        const ggbInjectionsCharge = ggbInjectionsCount * GGB_INJECTION_RATE;
+        // Effective start: the later of BILLING_START_DATE and lastBillDate
+        const countFrom = lastBillDate && lastBillDate > BILLING_START_DATE
+            ? lastBillDate
+            : BILLING_START_DATE;
 
-        // Count Report downloads since last bill
-        const reportDownloadsCount = reportDownloads?.filter(download => {
-            const downloadDate = download.createdAt?.toDate ? download.createdAt.toDate() : new Date(download.createdAt);
-            return !lastBillDate || downloadDate > lastBillDate;
-        }).length ?? 0;
-        const reportDownloadsCharge = reportDownloadsCount * REPORT_DOWNLOAD_RATE;
-
-        let totalHostingCharges = 0;
-        let startDate: Date | null = lastBillDate || null;
-
-        if (!startDate) {
-            const firstActivityDate = customers?.reduce((earliest: Date | null, c) => {
-                if (!c.createdAt) return earliest;
-                const cDate = c.createdAt.toDate ? c.createdAt.toDate() : new Date(c.createdAt);
-                if (isNaN(cDate.getTime())) return earliest;
-                return !earliest || cDate < earliest ? cDate : earliest;
-            }, null);
-            startDate = firstActivityDate || null;
-        }
-
-        if (startDate) {
-            const monthsPassed = Math.max(1, differenceInCalendarMonths(new Date(), startDate));
-            totalHostingCharges = monthsPassed * HOSTING_FEE_MONTHLY;
-        } else {
-            totalHostingCharges = HOSTING_FEE_MONTHLY;
-        }
-        
-        const totalAccumulatedCharges = totalHostingCharges + ggbInjectionsCharge + reportDownloadsCharge;
-        const outstandingAmount = billingHistory?.filter(h => h.status === 'unpaid').reduce((acc, h) => acc + h.amount, 0) ?? 0;
-
-        return { 
-            usage: { 
-                totalCustomers: customers?.length ?? 0,
-                totalTransactions: transactions?.length ?? 0,
-                totalUsers: users?.length ?? 0,
-                totalFiles: 0,
-                ggbInjectionsCount,
-                ggbInjectionsCharge,
-                reportDownloadsCount,
-                reportDownloadsCharge,
-            }, 
-            accumulatedCharges: totalAccumulatedCharges, 
-            totalAmountDue: outstandingAmount, 
-            isThresholdReached: totalAccumulatedCharges >= BILLING_THRESHOLD,
-            infraCharges: { hosting: totalHostingCharges }
+        const toDate = (val: any): Date | null => {
+            if (!val) return null;
+            if (val?.toDate) return val.toDate();
+            const d = new Date(val);
+            return isNaN(d.getTime()) ? null : d;
         };
-    }, [customers, transactions, users, ggbInjections, reportDownloads, billingHistory]);
 
-    // Chart Data Preparation
+        const ggbCount = ggbInjections?.filter(item => {
+            const d = toDate(item.createdAt);
+            return d && d >= countFrom;
+        }).length ?? 0;
+
+        const fiuCount = fiuDownloads?.filter(item => {
+            const d = toDate(item.createdAt);
+            return d && d >= countFrom;
+        }).length ?? 0;
+
+        const ggbCharge = ggbCount * GGB_INJECTION_RATE_GYD;
+        const fiuCharge = fiuCount * FIU_DOWNLOAD_RATE_GYD;
+        const accumulatedTotal = ggbCharge + fiuCharge;
+
+        const outstandingTotal = billingHistory
+            ?.filter(h => h.status === 'unpaid')
+            .reduce((acc, h) => acc + h.amount, 0) ?? 0;
+
+        return { ggbCount, fiuCount, ggbCharge, fiuCharge, accumulatedTotal, outstandingTotal };
+    }, [ggbInjections, fiuDownloads, billingHistory]);
+
+    // ── Chart Data ─────────────────────────────────────────────────────────────
     const chartData = useMemo(() => {
         if (!billingHistory) return { usageTrends: [], financialHistory: [] };
 
-        const sortedHistory = [...billingHistory].sort((a, b) => {
-            const dateA = new Date(a.month);
-            const dateB = new Date(b.month);
-            return dateA.getTime() - dateB.getTime();
-        });
+        const sorted = [...billingHistory].sort((a, b) =>
+            new Date(a.month).getTime() - new Date(b.month).getTime()
+        );
 
-        const usageTrends = sortedHistory.map(item => ({
+        const usageTrends = sorted.map(item => ({
             month: format(parse(item.month, 'yyyy-MM', new Date()), 'MMM yy'),
             ggbInjections: item.usage.ggbInjectionsCount ?? 0,
-            reportDownloads: item.usage.reportDownloadsCount ?? 0,
+            fiuDownloads: item.usage.fiuDownloadsCount ?? 0,
         }));
 
-        const financialHistory = sortedHistory.map(item => ({
+        const financialHistory = sorted.map(item => ({
             month: format(parse(item.month, 'yyyy-MM', new Date()), 'MMM yy'),
             amount: item.amount,
         }));
@@ -164,189 +135,348 @@ export default function BillingPage() {
         return { usageTrends, financialHistory };
     }, [billingHistory]);
 
+    // ── Handlers ───────────────────────────────────────────────────────────────
     const handleGenerateBill = async () => {
-        if (!firestore || !user || !usage) return;
+        if (!firestore || !user) return;
         setIsGenerating(true);
         const currentMonthKey = format(new Date(), 'yyyy-MM');
         const billId = `${currentMonthKey}-${Date.now()}`;
         const newBill: BillingHistory = {
             id: billId,
             month: currentMonthKey,
-            amount: accumulatedCharges,
+            amount: accumulatedTotal,
             status: 'unpaid',
             createdAt: serverTimestamp(),
             usage: {
-                totalCustomers: usage.totalCustomers,
-                totalTransactions: usage.totalTransactions,
-                totalUsers: usage.totalUsers,
-                totalFiles: 0,
-                hostingCharge: infraCharges.hosting,
-                ggbInjectionsCount: usage.ggbInjectionsCount,
-                ggbInjectionsCharge: usage.ggbInjectionsCharge,
-                reportDownloadsCount: usage.reportDownloadsCount,
-                reportDownloadsCharge: usage.reportDownloadsCharge,
+                ggbInjectionsCount: ggbCount,
+                ggbInjectionsCharge: ggbCharge,
+                fiuDownloadsCount: fiuCount,
+                fiuDownloadsCharge: fiuCharge,
             },
         };
         try {
             await setDoc(doc(firestore, 'billing_history', billId), newBill);
-            logActivity({ firestore, user, action: 'create', entityType: 'Billing', entityId: billId, details: `Generated invoice for ${currentMonthKey} totaling ${formatCurrencyUSD(accumulatedCharges)}` });
-            toast({ title: "Invoice Generated", description: `An invoice for ${currentMonthKey} has been created.`});
-        } catch (error) {
+            logActivity({
+                firestore, user, action: 'create', entityType: 'Billing', entityId: billId,
+                details: `Generated invoice for ${currentMonthKey} — ${formatGYD(accumulatedTotal)}`,
+            });
+            toast({ title: 'Invoice Generated', description: `Invoice for ${currentMonthKey} created.` });
+        } catch {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not generate the invoice.' });
-        } finally { setIsGenerating(false); }
+        } finally {
+            setIsGenerating(false);
+        }
     };
-    
+
     const handlePayBill = async (historyId: string, amount: number) => {
         if (!firestore || !user) return;
         setIsPaying(historyId);
         try {
-            await updateDoc(doc(firestore, 'billing_history', historyId), { status: 'paid', paidAt: serverTimestamp() });
-            logActivity({ firestore, user, action: 'update', entityType: 'Billing', entityId: historyId, details: `Marked bill for ${historyId} as paid (${formatCurrencyUSD(amount)})` });
-            toast({ title: "Payment Recorded", description: "The bill has been marked as paid."});
-        } catch (error) {
+            await updateDoc(doc(firestore, 'billing_history', historyId), {
+                status: 'paid',
+                paidAt: serverTimestamp(),
+            });
+            logActivity({
+                firestore, user, action: 'update', entityType: 'Billing', entityId: historyId,
+                details: `Settled invoice ${historyId} (${formatGYD(amount)})`,
+            });
+            toast({ title: 'Payment Recorded', description: 'The bill has been marked as paid.' });
+        } catch {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not update payment status.' });
-        } finally { setIsPaying(null); }
-    }
-
-    const isLoading = customersLoading || transactionsLoading || usersLoading || settingsLoading || historyLoading || isProfileLoading || areSettingsLoading || ggbLoading || reportDownloadsLoading;
-
-    const usageChartConfig = {
-        ggbInjections: { label: "GGB Injections", color: "hsl(var(--chart-1))" },
-        reportDownloads: { label: "Report Downloads", color: "hsl(var(--chart-2))" },
+        } finally {
+            setIsPaying(null);
+        }
     };
 
+    const isLoading = ggbLoading || fiuLoading || historyLoading;
+
+    const usageChartConfig = {
+        ggbInjections: { label: 'GGB Injections', color: 'hsl(var(--chart-1))' },
+        fiuDownloads: { label: 'FIU Downloads', color: 'hsl(var(--chart-2))' },
+    };
     const financialChartConfig = {
-        amount: { label: "Amount Due", color: "hsl(var(--primary))" },
+        amount: { label: 'Amount (GYD)', color: 'hsl(var(--primary))' },
     };
 
     return (
         <div className="space-y-6">
-            <div className="flex justify-end gap-4">
-               <Button onClick={handleGenerateBill} disabled={isGenerating || accumulatedCharges <= 0} size="lg">
-                    {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus className="mr-2 h-4 w-4" />}
-                    Generate Monthly Invoice
+
+            {/* ── Page Header ─────────────────────────────────────────────── */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight">Billing</h1>
+                    <p className="text-sm text-muted-foreground mt-1">
+                        Charges apply from <span className="font-medium text-foreground">20 August 2026</span> onwards.
+                    </p>
+                </div>
+                <Button
+                    onClick={handleGenerateBill}
+                    disabled={isGenerating || accumulatedTotal <= 0}
+                    size="lg"
+                >
+                    {isGenerating
+                        ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        : <FilePlus className="mr-2 h-4 w-4" />}
+                    Generate Invoice
                 </Button>
             </div>
-            
-             <div className="grid gap-6 md:grid-cols-3">
-                <Card>
-                    <CardHeader><CardTitle className="flex items-center gap-2"><Server className="h-5 w-5" /> Fixed Infrastructure</CardTitle><CardDescription>Core systems and identity maintenance.</CardDescription></CardHeader>
-                    <CardContent className="space-y-2">
-                         <div className="flex justify-between items-center"><div className="flex flex-col"><span className="text-sm font-medium">Cloud Hosting</span><span className="text-[10px] text-muted-foreground">Monthly recurrence</span></div><span className="font-semibold">{formatCurrencyUSD(HOSTING_FEE_MONTHLY)}</span></div>
-                         <Separator />
-                         <div className="flex items-start gap-2 text-[10px] text-muted-foreground bg-muted/50 p-2 rounded"><Info className="h-3 w-3 mt-0.5 shrink-0" /><p>Hosting fees are billed monthly and fixed infrastructure charges appear on generated invoices.</p></div>
-                    </CardContent>
-                </Card>
-                <Card className="bg-primary/5 border-primary/20">
-                    <CardHeader><CardTitle className="flex items-center gap-2"><Banknote className="h-5 w-5" />Total Amount Due</CardTitle><CardDescription>All issued unpaid invoices.</CardDescription></CardHeader>
-                    <CardContent>{isLoading ? <Skeleton className="h-12 w-1/2" /> : <p className="text-4xl font-bold text-primary">{formatCurrencyUSD(totalAmountDue)}</p>}</CardContent>
-                    <CardFooter><p className="text-xs text-muted-foreground">Please settle outstanding invoices to avoid service interruption.</p></CardFooter>
-                </Card>
-                <Card>
-                    <CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" />Accumulated Charges</CardTitle><CardDescription>Building since last generated bill.</CardDescription></CardHeader>
-                    <CardContent>{isLoading ? <Skeleton className="h-12 w-1/2" /> : <p className="text-4xl font-bold">{formatCurrencyUSD(accumulatedCharges)}</p>}</CardContent>
-                    <CardFooter>
-                        <div className="w-full">
-                            <div className="flex justify-between text-xs mb-1"><span>Target Cycle Limit</span><span>{formatCurrencyUSD(BILLING_THRESHOLD)}</span></div>
-                            <div className="h-2 w-full bg-muted rounded-full overflow-hidden"><div className="h-full bg-primary transition-all duration-500" style={{ width: `${Math.min(100, (accumulatedCharges / BILLING_THRESHOLD) * 100)}%` }} /></div>
-                        </div>
-                    </CardFooter>
-                </Card>
-            </div>
 
-            <div className="grid gap-6 md:grid-cols-2">
+            {/* ── Summary Cards ───────────────────────────────────────────── */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {/* GGB Injections */}
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">GGB Spreadsheet Injections</CardTitle>
+                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                        <CardTitle className="text-sm font-medium">GGB Injections</CardTitle>
                         <DatabaseZap className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.ggbInjectionsCount}</div>}
-                        <p className="text-[10px] text-muted-foreground">Usage: {formatCurrencyUSD(GGB_INJECTION_RATE)}/injection</p>
+                        {isLoading
+                            ? <Skeleton className="h-8 w-16" />
+                            : <div className="text-2xl font-bold">{ggbCount}</div>}
+                        <p className="text-xs text-muted-foreground mt-1">
+                            {formatGYD(GGB_INJECTION_RATE_GYD)} per injection
+                        </p>
+                        {!isLoading && ggbCount > 0 && (
+                            <p className="text-xs font-medium text-primary mt-1">{formatGYD(ggbCharge)} total</p>
+                        )}
                     </CardContent>
                 </Card>
+
+                {/* FIU Excel Downloads */}
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Report Excel Downloads</CardTitle>
-                        <File className="h-4 w-4 text-muted-foreground" />
+                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                        <CardTitle className="text-sm font-medium">FIU Excel Downloads</CardTitle>
+                        <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        {isLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{usage.reportDownloadsCount}</div>}
-                        <p className="text-[10px] text-muted-foreground">Usage: {formatCurrencyUSD(REPORT_DOWNLOAD_RATE)}/download</p>
+                        {isLoading
+                            ? <Skeleton className="h-8 w-16" />
+                            : <div className="text-2xl font-bold">{fiuCount}</div>}
+                        <p className="text-xs text-muted-foreground mt-1">
+                            {formatGYD(FIU_DOWNLOAD_RATE_GYD)} per download
+                        </p>
+                        {!isLoading && fiuCount > 0 && (
+                            <p className="text-xs font-medium text-primary mt-1">{formatGYD(fiuCharge)} total</p>
+                        )}
+                    </CardContent>
+                </Card>
+
+                {/* Accumulated (unbilled) */}
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                        <CardTitle className="text-sm font-medium">Accumulated (Unbilled)</CardTitle>
+                        <Clock className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading
+                            ? <Skeleton className="h-8 w-32" />
+                            : <div className="text-2xl font-bold">{formatGYD(accumulatedTotal)}</div>}
+                        <p className="text-xs text-muted-foreground mt-1">Since last invoice</p>
+                    </CardContent>
+                </Card>
+
+                {/* Outstanding balance */}
+                <Card className="bg-primary/5 border-primary/20">
+                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                        <CardTitle className="text-sm font-medium">Outstanding Balance</CardTitle>
+                        <Banknote className="h-4 w-4 text-primary" />
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading
+                            ? <Skeleton className="h-8 w-32" />
+                            : <div className="text-2xl font-bold text-primary">{formatGYD(outstandingTotal)}</div>}
+                        <p className="text-xs text-muted-foreground mt-1">Total unpaid invoices</p>
                     </CardContent>
                 </Card>
             </div>
 
+            {/* ── Rate Card ───────────────────────────────────────────────── */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><BarChart3 className="h-5 w-5" /> Visual Analytics</CardTitle>
-                    <CardDescription>Visualizing your resource consumption and monthly investment.</CardDescription>
+                    <CardTitle className="text-base">Pricing Schedule</CardTitle>
+                    <CardDescription>All charges are in Guyanese Dollars (GYD). Effective 20 August 2026.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid gap-6 md:grid-cols-2">
-                        <div className="space-y-4">
-                            <h4 className="text-sm font-semibold flex items-center gap-2"><LineChart className="h-4 w-4 text-primary" /> Usage Trends</h4>
-                            <BillingUsageChart data={chartData.usageTrends} config={usageChartConfig} />
+                    <div className="divide-y divide-border/50">
+                        <div className="flex items-center justify-between py-3">
+                            <div className="flex items-center gap-3">
+                                <div className="h-8 w-8 rounded-md bg-chart-1/10 flex items-center justify-center">
+                                    <DatabaseZap className="h-4 w-4 text-chart-1" />
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium">GGB Spreadsheet Injection</p>
+                                    <p className="text-xs text-muted-foreground">Per successful injection into the GGB workbook</p>
+                                </div>
+                            </div>
+                            <span className="font-bold text-lg">{formatGYD(GGB_INJECTION_RATE_GYD)}</span>
                         </div>
-                        <div className="space-y-4">
-                            <h4 className="text-sm font-semibold flex items-center gap-2"><BarChart3 className="h-4 w-4 text-primary" /> Financial History</h4>
-                            <BillingChargesChart data={chartData.financialHistory} config={financialChartConfig} />
+                        <div className="flex items-center justify-between py-3">
+                            <div className="flex items-center gap-3">
+                                <div className="h-8 w-8 rounded-md bg-chart-2/10 flex items-center justify-center">
+                                    <FileSpreadsheet className="h-4 w-4 text-chart-2" />
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium">FIU Excel Download</p>
+                                    <p className="text-xs text-muted-foreground">Per generated FIU Excel report download</p>
+                                </div>
+                            </div>
+                            <span className="font-bold text-lg">{formatGYD(FIU_DOWNLOAD_RATE_GYD)}</span>
                         </div>
                     </div>
                 </CardContent>
             </Card>
-            
+
+            {/* ── Charts ──────────────────────────────────────────────────── */}
+            {billingHistory && billingHistory.length > 0 && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <BarChart3 className="h-4 w-4" /> Analytics
+                        </CardTitle>
+                        <CardDescription>Historical usage and financial trends from generated invoices.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="grid gap-6 md:grid-cols-2">
+                            <div className="space-y-3">
+                                <h4 className="text-sm font-semibold flex items-center gap-2">
+                                    <LineChart className="h-4 w-4 text-primary" /> Usage Trends
+                                </h4>
+                                <BillingUsageChart data={chartData.usageTrends} config={usageChartConfig} />
+                            </div>
+                            <div className="space-y-3">
+                                <h4 className="text-sm font-semibold flex items-center gap-2">
+                                    <BarChart3 className="h-4 w-4 text-primary" /> Financial History
+                                </h4>
+                                <BillingChargesChart data={chartData.financialHistory} config={financialChartConfig} />
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
+
+            {/* ── Invoice History ──────────────────────────────────────────── */}
             <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><History className="h-5 w-5" /> Billing History & Documentation</CardTitle><CardDescription>A record of committed monthly invoices and fixed infrastructure payments.</CardDescription></CardHeader>
-                <CardContent className="space-y-4">
-                    {isLoading ? <Skeleton className="h-64 w-full" /> : (
-                        billingHistory && billingHistory.length > 0 ? (
-                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {billingHistory.map(item => (
-                                    <Card key={item.id} className={item.status === 'paid' ? 'bg-secondary/50' : 'border-primary/30 shadow-sm'}>
-                                        <CardHeader><div className="flex justify-between items-start"><div><CardTitle>{format(new Date(item.month), 'MMMM yyyy')}</CardTitle><CardDescription>Generated on {item.createdAt ? format(item.createdAt.toDate(), 'd MMMM yyyy') : '...'}</CardDescription></div><Badge variant={item.status === 'paid' ? 'secondary' : 'default'} className={item.status === 'unpaid' ? 'bg-red-500 text-white border-none' : ''}>{item.status.toUpperCase()}</Badge></div></CardHeader>
-                                        <CardContent className="space-y-2">
-                                            <p className="text-2xl font-bold">{formatCurrencyUSD(item.amount)}</p>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                        <History className="h-4 w-4" /> Invoice History
+                    </CardTitle>
+                    <CardDescription>All generated invoices. Click "Settle" to mark as paid.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {isLoading ? (
+                        <Skeleton className="h-48 w-full" />
+                    ) : billingHistory && billingHistory.length > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {billingHistory.map(item => {
+                                const isPaidItem = item.status === 'paid';
+                                // Support both new (fiuDownloadsCount) and legacy (reportDownloadsCount) fields
+                                const fiuCount = item.usage.fiuDownloadsCount ?? item.usage.reportDownloadsCount ?? 0;
+                                const fiuCharge = item.usage.fiuDownloadsCharge ?? item.usage.reportDownloadsCharge ?? 0;
+                                return (
+                                    <Card key={item.id} className={isPaidItem ? 'bg-muted/40' : 'border-primary/30 shadow-sm'}>
+                                        <CardHeader className="pb-2">
+                                            <div className="flex justify-between items-start gap-2">
+                                                <div>
+                                                    <CardTitle className="text-base">
+                                                        {format(new Date(item.month), 'MMMM yyyy')}
+                                                    </CardTitle>
+                                                    <CardDescription className="text-xs">
+                                                        Issued {item.createdAt?.toDate
+                                                            ? format(item.createdAt.toDate(), 'd MMM yyyy')
+                                                            : '...'}
+                                                    </CardDescription>
+                                                </div>
+                                                <Badge
+                                                    variant={isPaidItem ? 'secondary' : 'default'}
+                                                    className={!isPaidItem ? 'bg-destructive text-destructive-foreground border-none' : ''}
+                                                >
+                                                    {isPaidItem
+                                                        ? <><CheckCircle2 className="h-3 w-3 mr-1" />PAID</>
+                                                        : 'UNPAID'}
+                                                </Badge>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent className="space-y-3 pb-3">
+                                            <p className="text-2xl font-bold">{formatGYD(item.amount)}</p>
                                             <Separator />
-                                            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-2">
-                                                {item.usage.hostingCharge !== undefined && (
-                                                    <p>Hosting: {formatCurrencyUSD(item.usage.hostingCharge)}</p>
-                                                )}
-                                                {item.usage.ggbInjectionsCount !== undefined && (
-                                                    <p>GGB Injections: {item.usage.ggbInjectionsCount} ({formatCurrencyUSD(item.usage.ggbInjectionsCharge || 0)})</p>
-                                                )}
-                                                {item.usage.reportDownloadsCount !== undefined && (
-                                                    <p>Report Downloads: {item.usage.reportDownloadsCount} ({formatCurrencyUSD(item.usage.reportDownloadsCharge || 0)})</p>
-                                                )}
-                                                {item.usage.ggbInjectionsCount === undefined && item.usage.reportDownloadsCount === undefined && (
-                                                    <>
-                                                        <p>Records: {item.usage.totalCustomers}</p>
-                                                        <p>Writes: {item.usage.totalTransactions}</p>
-                                                        <p>Media Units: {item.usage.totalFiles}</p>
-                                                        <p>Admin Seats: {item.usage.totalUsers}</p>
-                                                        {item.usage.domainCharge !== undefined && <p>Domain: {formatCurrencyUSD(item.usage.domainCharge)}</p>}
-                                                        {item.usage.totalDeletes !== undefined && <p>Deletions: {item.usage.totalDeletes}</p>}
-                                                    </>
+                                            <div className="space-y-1 text-xs text-muted-foreground">
+                                                <div className="flex justify-between">
+                                                    <span>GGB Injections ({item.usage.ggbInjectionsCount ?? 0})</span>
+                                                    <span className="font-medium text-foreground">{formatGYD(item.usage.ggbInjectionsCharge ?? 0)}</span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span>FIU Downloads ({fiuCount})</span>
+                                                    <span className="font-medium text-foreground">{formatGYD(fiuCharge)}</span>
+                                                </div>
+                                                {isPaidItem && item.paidAt && (
+                                                    <p className="pt-1 text-green-600 dark:text-green-400">
+                                                        Paid on {format(item.paidAt.toDate ? item.paidAt.toDate() : new Date(item.paidAt), 'd MMM yyyy')}
+                                                    </p>
                                                 )}
                                             </div>
                                         </CardContent>
-                                        {item.status === 'unpaid' && (<CardFooter><Button onClick={() => handlePayBill(item.id, item.amount)} disabled={isPaying === item.id} className="w-full">{isPaying === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Banknote className="mr-2 h-4 w-4" />}Settle Invoice</Button></CardFooter>)}
+                                        {!isPaidItem && (
+                                            <CardFooter className="pt-0">
+                                                <Button
+                                                    onClick={() => handlePayBill(item.id, item.amount)}
+                                                    disabled={isPaying === item.id}
+                                                    className="w-full"
+                                                    size="sm"
+                                                >
+                                                    {isPaying === item.id
+                                                        ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                                                        : <Banknote className="mr-2 h-3.5 w-3.5" />}
+                                                    Settle Invoice
+                                                </Button>
+                                            </CardFooter>
+                                        )}
                                     </Card>
-                                ))}
-                           </div>
-                        ) : (<div className="text-center py-10 border-2 border-dashed rounded-lg"><History className="mx-auto h-12 w-12 text-muted-foreground" /><h3 className="mt-4 text-lg font-medium">No Billing History</h3><p className="mt-1 text-sm text-muted-foreground">Click "Generate Monthly Invoice" to document the current period's charges.</p></div>)
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <div className="text-center py-12 border-2 border-dashed rounded-xl">
+                            <History className="mx-auto h-10 w-10 text-muted-foreground/40" />
+                            <h3 className="mt-4 text-base font-medium">No Invoices Yet</h3>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Charges will accumulate above. Click "Generate Invoice" to issue a bill.
+                            </p>
+                        </div>
                     )}
                 </CardContent>
             </Card>
+
+            {/* ── Licensing Footer ─────────────────────────────────────────── */}
             <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> Ownership & Licensing Policy</CardTitle></CardHeader>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                        <ShieldCheck className="h-4 w-4" /> Ownership & Licensing
+                    </CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-4">
-                    <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is licensed for commercial use of this software product. Data storage and administrative seat charges reoccur monthly based on the volume of records maintained. Infrastructure fees (Hosting) are documented on monthly invoices and fixed per their respective cycles.</p>
+                    <p className="text-sm text-muted-foreground">
+                        <span className="font-semibold text-foreground">{companyProfile?.name || 'The Licensee'}</span> is
+                        licensed for commercial use of this software. Charges are billed per-use for GGB injections and
+                        FIU Excel report downloads, effective 20 August 2026.
+                    </p>
                     <Separator />
                     <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-                        {landingPageSettings?.developerLogoUrl && (<a href={landingPageSettings.developerLink || '#'} target="_blank" rel="noopener noreferrer" className="shrink-0"><div className="relative h-16 w-16 rounded-full overflow-hidden border-2 border-primary/50"><Image src={landingPageSettings.developerLogoUrl} alt="Developer Logo" fill className="object-cover" /></div></a>)}
-                        <div className="flex-1"><p className="text-xs font-medium text-muted-foreground">A Product Of</p><p className="text-xl font-bold">{landingPageSettings?.developerName || 'Airdash'}</p><p className="text-sm text-muted-foreground">Airdash Data Center</p></div>
-                        <div className="text-xs text-muted-foreground"><p>Copyright © {new Date().getFullYear()} {landingPageSettings?.developerName || 'Airdash'}.</p><p>All Rights Reserved.</p></div>
+                        {landingPageSettings?.developerLogoUrl && (
+                            <a href={landingPageSettings.developerLink || '#'} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                                <div className="relative h-14 w-14 rounded-full overflow-hidden border-2 border-primary/30">
+                                    <Image src={landingPageSettings.developerLogoUrl} alt="Developer Logo" fill className="object-cover" />
+                                </div>
+                            </a>
+                        )}
+                        <div className="flex-1">
+                            <p className="text-xs font-medium text-muted-foreground">A Product Of</p>
+                            <p className="text-xl font-bold">{landingPageSettings?.developerName || 'Airdash'}</p>
+                            <p className="text-sm text-muted-foreground">Airdash Data Center</p>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                            <p>Copyright © {new Date().getFullYear()} {landingPageSettings?.developerName || 'Airdash'}.</p>
+                            <p>All Rights Reserved.</p>
+                        </div>
                     </div>
                 </CardContent>
             </Card>

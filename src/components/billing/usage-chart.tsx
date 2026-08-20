@@ -12,37 +12,38 @@ import {
 
 export function BillingUsageChart({ data, config }: { data: any[], config: any }) {
   return (
-    <ChartContainer config={config} className="h-[300px] w-full">
-      <LineChart data={data} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.5} />
-        <XAxis 
-            dataKey="month" 
-            tickLine={false} 
-            tickMargin={10} 
-            axisLine={false} 
-            tick={{ fontSize: 12 }}
+    <ChartContainer config={config} className="h-[280px] w-full">
+      <LineChart data={data} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.4} />
+        <XAxis
+            dataKey="month"
+            tickLine={false}
+            tickMargin={10}
+            axisLine={false}
+            tick={{ fontSize: 11 }}
         />
-        <YAxis 
-            tickLine={false} 
-            axisLine={false} 
-            tick={{ fontSize: 12 }}
+        <YAxis
+            tickLine={false}
+            axisLine={false}
+            tick={{ fontSize: 11 }}
+            allowDecimals={false}
         />
         <ChartTooltip content={<ChartTooltipContent />} />
         <ChartLegend content={<ChartLegendContent />} />
-        <Line 
-            type="monotone" 
-            dataKey="ggbInjections" 
-            stroke="var(--color-ggbInjections)" 
-            strokeWidth={2} 
-            dot={{ r: 4 }} 
+        <Line
+            type="monotone"
+            dataKey="ggbInjections"
+            stroke="var(--color-ggbInjections)"
+            strokeWidth={2}
+            dot={{ r: 4 }}
             activeDot={{ r: 6 }}
         />
-        <Line 
-            type="monotone" 
-            dataKey="reportDownloads" 
-            stroke="var(--color-reportDownloads)" 
-            strokeWidth={2} 
-            dot={{ r: 4 }} 
+        <Line
+            type="monotone"
+            dataKey="fiuDownloads"
+            stroke="var(--color-fiuDownloads)"
+            strokeWidth={2}
+            dot={{ r: 4 }}
             activeDot={{ r: 6 }}
         />
       </LineChart>

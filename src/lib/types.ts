@@ -177,31 +177,26 @@ export interface Queue {
   transactionIds: string[];
 }
 
-export interface BillingSettings {
-  id: string;
-  perCustomerRate?: number;
-  perTransactionRate?: number;
-  perFileRate?: number;
-  perUserRate?: number;
-}
-
 export interface BillingHistory {
   id: string;
   month: string; // YYYY-MM
-  amount: number;
+  amount: number; // In GYD
   status: 'paid' | 'unpaid';
   createdAt: any;
   paidAt?: any;
   usage: {
-    totalCustomers: number;
-    totalTransactions: number;
-    totalUsers: number;
-    totalFiles: number;
+    ggbInjectionsCount: number;
+    ggbInjectionsCharge: number; // GYD
+    fiuDownloadsCount: number;
+    fiuDownloadsCharge: number; // GYD
+    // Legacy fields — present on old invoices only
+    totalCustomers?: number;
+    totalTransactions?: number;
+    totalUsers?: number;
+    totalFiles?: number;
     totalDeletes?: number;
     hostingCharge?: number;
     domainCharge?: number;
-    ggbInjectionsCount?: number;
-    ggbInjectionsCharge?: number;
     reportDownloadsCount?: number;
     reportDownloadsCharge?: number;
   }
