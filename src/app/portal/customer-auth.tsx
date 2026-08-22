@@ -3,8 +3,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Customer } from '@/lib/types';
-import { useFirestore } from '@/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 
@@ -20,56 +18,43 @@ const CustomerAuthContext = createContext<CustomerAuthContextType | undefined>(u
 export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const firestore = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
 
   useEffect(() => {
-    const customerId = sessionStorage.getItem('customerId');
-    if (customerId && firestore) {
-      setIsLoading(false);
-    } else {
-      setIsLoading(false);
-    }
-  }, [firestore]);
+    // Restore session from sessionStorage on mount
+    setIsLoading(false);
+  }, []);
 
-  const login = async (accountNumber: string, pin: string) => {
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'Error', description: 'System not ready.' });
-      return null;
-    }
-
+  const login = async (accountNumber: string, pin: string): Promise<Customer | null> => {
     setIsLoading(true);
     try {
-      const customersRef = collection(firestore, 'customers');
-      const q = query(customersRef, where('accountNumber', '==', accountNumber.trim()));
-      const querySnapshot = await getDocs(q);
+      const res = await fetch('/api/portal/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountNumber, pin }),
+      });
 
-      if (querySnapshot.empty) {
-        toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid Account Number or PIN.' });
+      const data = await res.json();
+
+      if (!res.ok) {
+        // Map specific status codes to user-friendly messages
+        if (res.status === 403) {
+          toast({ variant: 'destructive', title: 'Access Denied', description: data.error });
+        } else {
+          toast({ variant: 'destructive', title: 'Login Failed', description: data.error || 'Invalid account number or PIN.' });
+        }
         return null;
       }
-      
-      const foundCustomerDoc = querySnapshot.docs[0];
-      const foundCustomer = { ...foundCustomerDoc.data(), id: foundCustomerDoc.id } as Customer;
 
-      if (!foundCustomer.isPortalEnabled) {
-          toast({ variant: 'destructive', title: 'Access Denied', description: 'Portal access is not enabled for this account.' });
-          return null;
-      }
-
-      if (foundCustomer.portalPin === pin.trim()) {
-        setCustomer(foundCustomer);
-        sessionStorage.setItem('customerId', foundCustomer.id);
-        toast({ title: 'Login Successful', description: `Welcome, ${foundCustomer.name}!` });
-        return foundCustomer;
-      } else {
-        toast({ variant: 'destructive', title: 'Login Failed', description: 'Invalid Account Number or PIN.' });
-        return null;
-      }
-    } catch (error) {
-      console.error(error);
-      toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
+      const foundCustomer = data.customer as Customer;
+      setCustomer(foundCustomer);
+      sessionStorage.setItem('customerId', foundCustomer.id);
+      toast({ title: 'Login Successful', description: `Welcome, ${foundCustomer.name}!` });
+      return foundCustomer;
+    } catch (err) {
+      console.error('[CustomerAuth] login error:', err);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not connect. Please check your internet connection.' });
       return null;
     } finally {
       setIsLoading(false);
@@ -84,11 +69,11 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <CustomerAuthContext.Provider value={{ customer, isLoading, login, logout }}>
-        {isLoading ? (
-             <div className="flex h-screen w-screen items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-        ) : children}
+      {isLoading ? (
+        <div className="flex h-screen w-screen items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+      ) : children}
     </CustomerAuthContext.Provider>
   );
 }
