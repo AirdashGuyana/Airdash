@@ -194,6 +194,16 @@ service cloud.firestore {
     }
 
     /**
+     * @description OTP sessions for portal SMS login.
+     * Written and read exclusively by the server via Firebase Admin SDK.
+     * No client access is permitted.
+     */
+    match /otp_sessions/{sessionId} {
+      allow read, write: if false;
+    }
+
+
+    /**
      * @description Dashboard update banners. All authenticated users can read;
      *              only administrators can create, update, or delete.
      */
