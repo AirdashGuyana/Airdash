@@ -83,13 +83,20 @@ export default function CustomerLoginPage() {
   const [isPinLoading, setIsPinLoading] = useState(false);
 
   // ── OTP tab state ──────────────────────────────────────────────────────────
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  // Use a stable string ID — NOT a ref — so reCAPTCHA always finds the same element
+  const RECAPTCHA_ID = 'portal-recaptcha-container';
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const confirmationResultRef = useRef<ConfirmationResult | null>(null);
   const [otpStep, setOtpStep] = useState<'phone' | 'code'>('phone');
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [maskedPhone, setMaskedPhone] = useState('');
+
+  /** Safely destroy the current reCAPTCHA verifier */
+  function clearRecaptcha() {
+    try { recaptchaVerifierRef.current?.clear(); } catch { /* already cleared */ }
+    recaptchaVerifierRef.current = null;
+  }
 
   // ── Forms ──────────────────────────────────────────────────────────────────
   const pinForm = useForm<z.infer<typeof pinSchema>>({
@@ -116,9 +123,8 @@ export default function CustomerLoginPage() {
 
   // ── Clean up RecaptchaVerifier on unmount ──────────────────────────────────
   useEffect(() => {
-    return () => {
-      recaptchaVerifierRef.current?.clear();
-    };
+    return () => { clearRecaptcha(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── Redirect after successful login ───────────────────────────────────────
@@ -147,14 +153,14 @@ export default function CustomerLoginPage() {
       const firebaseAuth = getAuth(getApp());
       const e164 = toE164(values.phone);
 
-      // Initialise (or reuse) the invisible reCAPTCHA verifier
-      if (!recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(
-          firebaseAuth,
-          recaptchaContainerRef.current!,
-          { size: 'invisible' }
-        );
-      }
+      // Always destroy the old verifier first — avoids "already rendered" error
+      clearRecaptcha();
+
+      recaptchaVerifierRef.current = new RecaptchaVerifier(
+        firebaseAuth,
+        RECAPTCHA_ID,          // stable string ID, never a DOM ref
+        { size: 'invisible' }
+      );
 
       const confirmation = await signInWithPhoneNumber(
         firebaseAuth,
@@ -163,17 +169,15 @@ export default function CustomerLoginPage() {
       );
       confirmationResultRef.current = confirmation;
 
-      // Show masked number, e.g. "****4567"
       const digits = e164.replace(/\D/g, '');
-      setMaskedPhone(`****${digits.slice(-4)}`);
+      const masked = `****${digits.slice(-4)}`;
+      setMaskedPhone(masked);
       setOtpStep('code');
-      toast({ title: 'OTP Sent', description: `A 6-digit code was sent to ${`****${digits.slice(-4)}`}` });
+      toast({ title: 'OTP Sent', description: `A 6-digit code was sent to ${masked}` });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not send OTP.';
       toast({ variant: 'destructive', title: 'SMS Failed', description: msg });
-      // Reset reCAPTCHA so the user can try again
-      recaptchaVerifierRef.current?.clear();
-      recaptchaVerifierRef.current = null;
+      clearRecaptcha(); // always clean up on failure so the user can retry
     } finally {
       setIsSendingOtp(false);
     }
@@ -227,8 +231,8 @@ export default function CustomerLoginPage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 p-4">
-      {/* Invisible reCAPTCHA container (required by Firebase Phone Auth) */}
-      <div ref={recaptchaContainerRef} />
+      {/* Invisible reCAPTCHA container — must use a stable DOM ID, not a ref */}
+      <div id={RECAPTCHA_ID} />
 
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
@@ -394,8 +398,7 @@ export default function CustomerLoginPage() {
                       onClick={() => {
                         setOtpStep('phone');
                         otpForm.reset();
-                        recaptchaVerifierRef.current?.clear();
-                        recaptchaVerifierRef.current = null;
+                        clearRecaptcha();
                       }}
                     >
                       ← Use a different number
