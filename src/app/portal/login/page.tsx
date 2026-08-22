@@ -42,7 +42,7 @@ const pinSchema = z.object({
 });
 
 const phoneSchema = z.object({
-  phone: z.string().min(7, { message: 'Enter a valid phone number.' }),
+  phone: z.string().min(7, { message: 'Enter at least 7 digits.' }).max(20),
 });
 
 const otpSchema = z.object({
@@ -52,13 +52,22 @@ const otpSchema = z.object({
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Convert a local phone number to E.164 (best-effort for Guyana +592). */
+/**
+ * Convert any Guyanese phone format to E.164 for Firebase.
+ * Accepts:  1234567  /  5921234567  /  +5921234567  /  592-123-4567  / etc.
+ * Always produces: +592XXXXXXX
+ */
 function toE164(raw: string): string {
   const digits = raw.replace(/\D/g, '');
-  if (raw.startsWith('+')) return raw.replace(/\s/g, '');
-  // Guyanese numbers: 7 digits local → +592XXXXXXX
+  // Already E.164 with country code
+  if (raw.trim().startsWith('+')) return raw.replace(/\s/g, '');
+  // 7-digit local number → prepend Guyana country code
   if (digits.length === 7) return `+592${digits}`;
-  if (digits.length === 10 && digits.startsWith('592')) return `+1${digits}`;
-  if (digits.length === 10 && !digits.startsWith('592')) return `+592${digits}`;
+  // 10-digit starting with 592 → already has country code digits
+  if (digits.length === 10 && digits.startsWith('592')) return `+${digits}`;
+  // 11-digit starting with 1592 (erroneous North American prefix) → strip the 1
+  if (digits.length === 11 && digits.startsWith('1592')) return `+${digits.slice(1)}`;
+  // Fallback: prepend + and trust the user knows what they entered
   return `+${digits}`;
 }
 
@@ -338,19 +347,21 @@ export default function CustomerLoginPage() {
                       name="phone"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Phone Number on File</FormLabel>
+                          <FormLabel>Phone Number</FormLabel>
                           <FormControl>
                             <Input
                               type="tel"
-                              placeholder="+592 XXX-XXXX"
+                              placeholder="e.g. 6121234 or 5926121234"
+                              inputMode="numeric"
                               {...field}
                             />
                           </FormControl>
                           <FormMessage />
                           <p className="text-xs text-muted-foreground">
-                            Enter the phone number registered with your account. A 6-digit code will be sent via SMS.
+                            Enter the number on your account — 7 digits, or with 592. Country code is not required.
                           </p>
                         </FormItem>
+
                       )}
                     />
                     <Button type="submit" className="w-full" disabled={isSendingOtp}>

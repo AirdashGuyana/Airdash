@@ -52,39 +52,36 @@ export async function POST(req: NextRequest) {
         // We try both the raw E.164 and a localised version to be flexible.
         const rawDigits = firebasePhone.replace(/\D/g, '');
 
-        // Build candidate phone strings to match against Firestore
-        const candidates = new Set<string>([
-            firebasePhone,               // +15921234567
-            rawDigits,                   // 15921234567
-            rawDigits.replace(/^1/, ''), // 5921234567 (strip leading 1 for North America)
-        ]);
-
-        // Query customers — try each candidate until we find a match
-        let customerSnap: FirebaseFirestore.QueryDocumentSnapshot | null = null;
-
-        for (const candidate of candidates) {
-            const snap = await db
-                .collection('customers')
-                .where('phone', '==', candidate)
-                .limit(1)
-                .get();
-
-            if (!snap.empty) {
-                customerSnap = snap.docs[0];
-                break;
-            }
+        /**
+         * Normalize any phone number to its last 7 digits (Guyanese local number).
+         * This covers every storage format we use:
+         *   +5921234567  → 1234567
+         *   5921234567   → 1234567
+         *   1234567      → 1234567
+         *   592-123-4567 → 1234567
+         *   +592 123 4567 → 1234567
+         */
+        function last7(phone: string): string {
+            return phone.replace(/\D/g, '').slice(-7);
         }
 
-        // Also try matching the last 7 digits as a fallback for loosely formatted numbers
-        if (!customerSnap) {
-            const last7 = rawDigits.slice(-7);
-            const allCustomers = await db.collection('customers').get();
-            for (const doc of allCustomers.docs) {
-                const storedPhone = (doc.data().phone ?? '').replace(/\D/g, '');
-                if (storedPhone.endsWith(last7) && storedPhone.length >= 7) {
-                    customerSnap = doc;
-                    break;
-                }
+        const firebaseLast7 = last7(firebasePhone);
+
+        if (firebaseLast7.length < 7) {
+            return NextResponse.json({ error: 'Could not extract phone number from verification.' }, { status: 400 });
+        }
+
+        // Scan all customers and match by normalised last-7 digits.
+        // Firestore doesn't support suffix queries, so we fetch all and compare in-memory.
+        // Customer collections are small so this is fine.
+        const allCustomers = await db.collection('customers').get();
+        let customerSnap: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+
+        for (const doc of allCustomers.docs) {
+            const storedLast7 = last7(doc.data().phone ?? '');
+            if (storedLast7 === firebaseLast7) {
+                customerSnap = doc;
+                break;
             }
         }
 
@@ -93,6 +90,7 @@ export async function POST(req: NextRequest) {
                 error: 'No portal account found for this phone number. Please contact the office.',
             }, { status: 404 });
         }
+
 
         const data = customerSnap.data();
 
