@@ -163,7 +163,11 @@ export default function DeclarationsPage() {
           },
           company: {
             name: companyProfile?.name || 'Venita Gold Trading',
-            address: companyProfile?.address || 'Guyana, South America',
+            address: companyProfile?.address || '111 Miles Mahdia, Potaro-Siparuni, Guyana',
+            tin: companyProfile?.tin || '1155846921',
+            email: companyProfile?.email || 'Office@venitagoldtrading.com',
+            phone: companyProfile?.phone || '592-601-5609',
+            signatory: (companyProfile as any)?.signatory || 'Venita Singh',
           },
           year: selectedYear,
           transactions: yearTransactions,
