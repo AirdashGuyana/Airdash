@@ -141,6 +141,13 @@ service cloud.firestore {
     match /report_downloads/{downloadId} {
       allow read, write: if isAdmin();
     }
+
+    /**
+     * @description Manages declaration document download history records.
+     */
+    match /declaration_downloads/{downloadId} {
+      allow read, write: if isAdmin();
+    }
     
     /**
      * @description Manages appearance settings. Publicly readable for theming.
