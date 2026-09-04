@@ -280,7 +280,8 @@ def generate_xlsx(payload, temp_file_path):
 
     for tx in transactions:
         ws.cell(row=current_row, column=2, value=tx.get("date", "")).alignment = Alignment(horizontal="center")
-        ws.cell(row=current_row, column=3, value=tx.get("sdNumber", "")).alignment = Alignment(horizontal="center")
+        # Receipt No. (Col C / 3) -> tx.id (Transaction ID / Number)
+        ws.cell(row=current_row, column=3, value=str(tx.get("id") or tx.get("transactionId") or "")).alignment = Alignment(horizontal="center")
         
         # Quantity columns
         amount_dwt = float(tx.get("amountDwt", 0) or 0)
@@ -289,11 +290,11 @@ def generate_xlsx(payload, temp_file_path):
         ws.cell(row=current_row, column=6, value=amount_dwt).number_format = '#,##0.00'
         
         # Financial metrics
-        usd_rate = float(tx.get("usRate", 0) or tx.get("usdRate", 210.0) or 210.0)
-        price_oz = float(tx.get("er", 0) or tx.get("pricePerOzUsd", 0) or 0)
+        exchange_rate = float(tx.get("er", 0) or tx.get("exchangeRate", 210.0) or 210.0)
+        us_rate = float(tx.get("usRate", 0) or tx.get("usdRate", 0) or tx.get("pricePerOzUsd", 0) or 0)
         ws.cell(row=current_row, column=7, value=float(tx.get("purity", 0) or 0) or None)
-        ws.cell(row=current_row, column=8, value=usd_rate).number_format = '#,##0.00'
-        ws.cell(row=current_row, column=9, value=price_oz).number_format = '#,##0.00'
+        ws.cell(row=current_row, column=8, value=exchange_rate).number_format = '#,##0.00'
+        ws.cell(row=current_row, column=9, value=us_rate).number_format = '#,##0.00'
         ws.cell(row=current_row, column=10, value=float(tx.get("grossDwt", 0) or 0)).number_format = '#,##0.00'
         ws.cell(row=current_row, column=11, value=float(tx.get("r", 0) or 0)).number_format = '#,##0.00'
         ws.cell(row=current_row, column=12, value=float(tx.get("t", 0) or 0)).number_format = '#,##0.00'

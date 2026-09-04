@@ -209,45 +209,57 @@ async function generateXlsxBuffer(payload: any): Promise<Buffer> {
   for (const tx of transactions) {
     const r = ws.getRow(currRow);
     const amountDwt = Number(tx.amountDwt || 0);
-    const usdRate = Number(tx.usRate || tx.usdRate || 210.0);
-    const priceOz = Number(tx.er || tx.pricePerOzUsd || 0);
+    const exchangeRate = Number(tx.er || tx.exchangeRate || 210.0);
+    const usRate = Number(tx.usRate || tx.usdRate || tx.pricePerOzUsd || 0);
     const grossVal = Number(tx.grossDwt || 0);
     const royaltyVal = Number(tx.r || 0);
     const taxVal = Number(tx.t || 0);
     const netVal = Number(tx.total || 0);
 
+    // Col B (2): Date
     r.getCell(2).value = tx.date || '';
     r.getCell(2).alignment = { horizontal: 'center' };
 
-    r.getCell(3).value = tx.sdNumber || '';
+    // Col C (3): Receipt No. -> Transaction ID / Number (NOT SD Number)
+    r.getCell(3).value = tx.id || tx.transactionId || tx.receiptNumber || '';
     r.getCell(3).alignment = { horizontal: 'center' };
 
+    // Col D (4): Grams
     r.getCell(4).value = Math.round(amountDwt * 1.55517 * 100) / 100;
     r.getCell(4).numFmt = '#,##0.00';
 
+    // Col E (5): Oz
     r.getCell(5).value = Math.round((amountDwt / 20.0) * 1000) / 1000;
     r.getCell(5).numFmt = '#,##0.000';
 
+    // Col F (6): Dwt
     r.getCell(6).value = amountDwt;
     r.getCell(6).numFmt = '#,##0.00';
 
+    // Col G (7): Purity (%)
     r.getCell(7).value = Number(tx.purity || 0) || null;
 
-    r.getCell(8).value = usdRate;
+    // Col H (8): Exchange Rate -> tx.er
+    r.getCell(8).value = exchangeRate;
     r.getCell(8).numFmt = '#,##0.00';
 
-    r.getCell(9).value = priceOz;
+    // Col I (9): Price per Oz (USD) -> tx.usRate (US Gold Rate)
+    r.getCell(9).value = usRate;
     r.getCell(9).numFmt = '#,##0.00';
 
+    // Col J (10): Gross Value
     r.getCell(10).value = grossVal;
     r.getCell(10).numFmt = '#,##0.00';
 
+    // Col K (11): Royalty
     r.getCell(11).value = royaltyVal;
     r.getCell(11).numFmt = '#,##0.00';
 
+    // Col L (12): Tax
     r.getCell(12).value = taxVal;
     r.getCell(12).numFmt = '#,##0.00';
 
+    // Col M (13): Net Value
     r.getCell(13).value = netVal;
     r.getCell(13).numFmt = '#,##0.00';
 
