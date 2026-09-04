@@ -280,24 +280,53 @@ export async function POST(req: NextRequest) {
       erCell.value = Number(Number(tx.er || 0).toFixed(2));
       erCell.numFmt = '#,##0.00';
 
+      // Robust Gross Value determination:
+      const amountDwt = Number(tx.amountDwt || 0);
+      let grossGYD = 0;
+      if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
+        grossGYD = Number(tx.g);
+      } else if (amountDwt > 0 && tx.grossDwt && Number(tx.grossDwt) > 0) {
+        const gDwt = Number(tx.grossDwt);
+        grossGYD = gDwt > 100000 && amountDwt < 5 ? gDwt : (amountDwt * gDwt);
+      } else if (tx.grossDwt && Number(tx.grossDwt) > 0) {
+        grossGYD = Number(tx.grossDwt);
+      } else if (tx.total && Number(tx.total) > 0) {
+        grossGYD = Math.round((Number(tx.total) / 0.925) * 100) / 100;
+      }
+
+      let royaltyGYD = Number(tx.r || 0);
+      if (!royaltyGYD && grossGYD > 0) {
+        royaltyGYD = Math.round(grossGYD * 0.05 * 100) / 100;
+      }
+
+      let taxGYD = Number(tx.t || 0);
+      if (!taxGYD && grossGYD > 0) {
+        taxGYD = Math.round(grossGYD * 0.025 * 100) / 100;
+      }
+
+      let totalGYD = Number(tx.total || 0);
+      if (!totalGYD && grossGYD > 0) {
+        totalGYD = Math.round((grossGYD - royaltyGYD - taxGYD) * 100) / 100;
+      }
+
       // Col 20 (T): Gross GYD
       const gCell = row.getCell(20);
-      gCell.value = Number(Number(tx.g || 0).toFixed(2));
+      gCell.value = Number(grossGYD.toFixed(2));
       gCell.numFmt = '#,##0.00';
 
       // Col 21 (U): Royalty GYD
       const rCell = row.getCell(21);
-      rCell.value = Number(Number(tx.r || 0).toFixed(2));
+      rCell.value = Number(royaltyGYD.toFixed(2));
       rCell.numFmt = '#,##0.00';
 
       // Col 22 (V): Tax GYD
       const tCell = row.getCell(22);
-      tCell.value = Number(Number(tx.t || 0).toFixed(2));
+      tCell.value = Number(taxGYD.toFixed(2));
       tCell.numFmt = '#,##0.00';
 
       // Col 23 (W): Total Payment GYD
       const totalCell = row.getCell(23);
-      totalCell.value = Number(Number(tx.total || 0).toFixed(2));
+      totalCell.value = Number(totalGYD.toFixed(2));
       totalCell.numFmt = '#,##0.00';
       
       row.commit();

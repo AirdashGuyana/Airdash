@@ -91,11 +91,28 @@ export default function DeclarationsPage() {
     let net = 0;
 
     sorted.forEach(tx => {
-      dwt += tx.amountDwt || 0;
-      gross += tx.grossDwt || 0;
-      royalty += tx.r || 0;
-      tax += tx.t || 0;
-      net += tx.total || 0;
+      const amountDwt = Number(tx.amountDwt || 0);
+      let grossVal = 0;
+      if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
+        grossVal = Number(tx.g);
+      } else if (amountDwt > 0 && tx.grossDwt && Number(tx.grossDwt) > 0) {
+        const gDwt = Number(tx.grossDwt);
+        grossVal = gDwt > 100000 && amountDwt < 5 ? gDwt : (amountDwt * gDwt);
+      } else if (tx.grossDwt && Number(tx.grossDwt) > 0) {
+        grossVal = Number(tx.grossDwt);
+      } else if (tx.total && Number(tx.total) > 0) {
+        grossVal = Math.round((Number(tx.total) / 0.925) * 100) / 100;
+      }
+
+      const royaltyVal = Number(tx.r || 0) || (grossVal * 0.05);
+      const taxVal = Number(tx.t || 0) || (grossVal * 0.025);
+      const netVal = Number(tx.total || 0) || (grossVal - royaltyVal - taxVal);
+
+      dwt += amountDwt;
+      gross += grossVal;
+      royalty += royaltyVal;
+      tax += taxVal;
+      net += netVal;
     });
 
     return {
@@ -612,21 +629,40 @@ export default function DeclarationsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/10 font-medium">
-                      {yearTransactions.map((tx) => (
-                        <tr key={tx.id} className="hover:bg-zinc-100/50 dark:hover:bg-zinc-900/50 transition-colors">
-                          <td className="p-3 text-center text-muted-foreground">{tx.date}</td>
-                          <td className="p-3 text-center font-mono font-bold text-zinc-800 dark:text-zinc-200">
-                            {tx.sdNumber || 'N/A'}
-                          </td>
-                          <td className="p-3">{tx.district || 'N/A'}</td>
-                          <td className="p-3 text-muted-foreground">{tx.location || 'N/A'}</td>
-                          <td className="p-3 text-right font-mono font-bold">{tx.amountDwt.toFixed(2)}</td>
-                          <td className="p-3 text-right font-mono">{formatCurrency(tx.grossDwt)}</td>
-                          <td className="p-3 text-right font-mono text-rose-500">{formatCurrency(tx.r)}</td>
-                          <td className="p-3 text-right font-mono text-blue-500">{formatCurrency(tx.t)}</td>
-                          <td className="p-3 text-right font-mono font-bold text-primary">{formatCurrency(tx.total)}</td>
-                        </tr>
-                      ))}
+                      {yearTransactions.map((tx) => {
+                        const amountDwt = Number(tx.amountDwt || 0);
+                        let txGrossVal = 0;
+                        if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
+                          txGrossVal = Number(tx.g);
+                        } else if (amountDwt > 0 && tx.grossDwt && Number(tx.grossDwt) > 0) {
+                          const gDwt = Number(tx.grossDwt);
+                          txGrossVal = gDwt > 100000 && amountDwt < 5 ? gDwt : (amountDwt * gDwt);
+                        } else if (tx.grossDwt && Number(tx.grossDwt) > 0) {
+                          txGrossVal = Number(tx.grossDwt);
+                        } else if (tx.total && Number(tx.total) > 0) {
+                          txGrossVal = Math.round((Number(tx.total) / 0.925) * 100) / 100;
+                        }
+
+                        const txRoyaltyVal = Number(tx.r || 0) || (txGrossVal * 0.05);
+                        const txTaxVal = Number(tx.t || 0) || (txGrossVal * 0.025);
+                        const txNetVal = Number(tx.total || 0) || (txGrossVal - txRoyaltyVal - txTaxVal);
+
+                        return (
+                          <tr key={tx.id} className="hover:bg-zinc-100/50 dark:hover:bg-zinc-900/50 transition-colors">
+                            <td className="p-3 text-center text-muted-foreground">{tx.date}</td>
+                            <td className="p-3 text-center font-mono font-bold text-zinc-800 dark:text-zinc-200">
+                              {tx.sdNumber || 'N/A'}
+                            </td>
+                            <td className="p-3">{tx.district || 'N/A'}</td>
+                            <td className="p-3 text-muted-foreground">{tx.location || 'N/A'}</td>
+                            <td className="p-3 text-right font-mono font-bold">{amountDwt.toFixed(2)}</td>
+                            <td className="p-3 text-right font-mono">{formatCurrency(txGrossVal)}</td>
+                            <td className="p-3 text-right font-mono text-rose-500">{formatCurrency(txRoyaltyVal)}</td>
+                            <td className="p-3 text-right font-mono text-blue-500">{formatCurrency(txTaxVal)}</td>
+                            <td className="p-3 text-right font-mono font-bold text-primary">{formatCurrency(txNetVal)}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

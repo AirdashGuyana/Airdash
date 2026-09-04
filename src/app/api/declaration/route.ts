@@ -66,10 +66,34 @@ function generateDocxBuffer(templateBuf: Buffer, payload: any): Buffer {
   let totalTax = 0;
 
   for (const tx of transactions) {
-    totalDwt += Number(tx.amountDwt || 0);
-    totalGross += Number(tx.grossDwt || 0);
-    totalRoyalty += Number(tx.r || 0);
-    totalTax += Number(tx.t || 0);
+    const amountDwt = Number(tx.amountDwt || 0);
+
+    let grossVal = 0;
+    if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
+      grossVal = Number(tx.g);
+    } else if (amountDwt > 0 && tx.grossDwt && Number(tx.grossDwt) > 0) {
+      const gDwt = Number(tx.grossDwt);
+      grossVal = gDwt > 100000 && amountDwt < 5 ? gDwt : (amountDwt * gDwt);
+    } else if (tx.grossDwt && Number(tx.grossDwt) > 0) {
+      grossVal = Number(tx.grossDwt);
+    } else if (tx.total && Number(tx.total) > 0) {
+      grossVal = Math.round((Number(tx.total) / 0.925) * 100) / 100;
+    }
+
+    let royaltyVal = Number(tx.r || 0);
+    if (!royaltyVal && grossVal > 0) {
+      royaltyVal = Math.round(grossVal * 0.05 * 100) / 100;
+    }
+
+    let taxVal = Number(tx.t || 0);
+    if (!taxVal && grossVal > 0) {
+      taxVal = Math.round(grossVal * 0.025 * 100) / 100;
+    }
+
+    totalDwt += amountDwt;
+    totalGross += grossVal;
+    totalRoyalty += royaltyVal;
+    totalTax += taxVal;
   }
 
   const customerName = (customer.name || 'Customer').trim();
@@ -211,28 +235,54 @@ async function generateXlsxBuffer(payload: any): Promise<Buffer> {
     const amountDwt = Number(tx.amountDwt || 0);
     const exchangeRate = Number(tx.er || tx.exchangeRate || 210.0);
     const usRate = Number(tx.usRate || tx.usdRate || tx.pricePerOzUsd || 0);
-    const grossVal = Number(tx.grossDwt || 0);
-    const royaltyVal = Number(tx.r || 0);
-    const taxVal = Number(tx.t || 0);
-    const netVal = Number(tx.total || 0);
+
+    // Robust Gross Value determination:
+    // 1. tx.g (direct gross in GYD)
+    // 2. tx.amountDwt * tx.grossDwt (if tx.grossDwt is unit price per dwt)
+    // 3. tx.grossDwt (if already total gross GYD)
+    // 4. tx.total / 0.925 (derived from net payout)
+    let grossVal = 0;
+    if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
+      grossVal = Number(tx.g);
+    } else if (amountDwt > 0 && tx.grossDwt && Number(tx.grossDwt) > 0) {
+      const gDwt = Number(tx.grossDwt);
+      grossVal = gDwt > 100000 && amountDwt < 5 ? gDwt : (amountDwt * gDwt);
+    } else if (tx.grossDwt && Number(tx.grossDwt) > 0) {
+      grossVal = Number(tx.grossDwt);
+    } else if (tx.total && Number(tx.total) > 0) {
+      grossVal = Math.round((Number(tx.total) / 0.925) * 100) / 100;
+    }
+
+    let royaltyVal = Number(tx.r || 0);
+    if (!royaltyVal && grossVal > 0) {
+      royaltyVal = Math.round(grossVal * 0.05 * 100) / 100;
+    }
+
+    let taxVal = Number(tx.t || 0);
+    if (!taxVal && grossVal > 0) {
+      taxVal = Math.round(grossVal * 0.025 * 100) / 100;
+    }
+
+    let netVal = Number(tx.total || 0);
+    if (!netVal && grossVal > 0) {
+      netVal = Math.round((grossVal - royaltyVal - taxVal) * 100) / 100;
+    }
 
     // Col B (2): Date
     r.getCell(2).value = tx.date || '';
     r.getCell(2).alignment = { horizontal: 'center' };
 
-    // Col C (3): Receipt No. -> Transaction ID / Number (NOT SD Number)
+    // Col C (3): Receipt No. -> Transaction ID / Number
     r.getCell(3).value = tx.id || tx.transactionId || tx.receiptNumber || '';
     r.getCell(3).alignment = { horizontal: 'center' };
 
-    // Col D (4): Grams
-    r.getCell(4).value = Math.round(amountDwt * 1.55517 * 100) / 100;
-    r.getCell(4).numFmt = '#,##0.00';
+    // Col D (4): Grams -> BLANK (we do not use grams/oz, only dwt)
+    r.getCell(4).value = '';
 
-    // Col E (5): Oz
-    r.getCell(5).value = Math.round((amountDwt / 20.0) * 1000) / 1000;
-    r.getCell(5).numFmt = '#,##0.000';
+    // Col E (5): Oz -> BLANK (we do not use oz, only dwt)
+    r.getCell(5).value = '';
 
-    // Col F (6): Dwt
+    // Col F (6): Dwt -> Quantity in DWT
     r.getCell(6).value = amountDwt;
     r.getCell(6).numFmt = '#,##0.00';
 
@@ -286,13 +336,9 @@ async function generateXlsxBuffer(payload: any): Promise<Buffer> {
   totalLabelCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
   const lastDataRow = totalRow - 1;
-  const dCell = ws.getCell(`D${totalRow}`);
-  dCell.value = { formula: `SUM(D${startRow}:D${lastDataRow})` };
-  dCell.numFmt = '#,##0.00';
-
-  const eCell = ws.getCell(`E${totalRow}`);
-  eCell.value = { formula: `SUM(E${startRow}:E${lastDataRow})` };
-  eCell.numFmt = '#,##0.000';
+  // D & E remain blank
+  ws.getCell(`D${totalRow}`).value = '';
+  ws.getCell(`E${totalRow}`).value = '';
 
   const fCell = ws.getCell(`F${totalRow}`);
   fCell.value = { formula: `SUM(F${startRow}:F${lastDataRow})` };
