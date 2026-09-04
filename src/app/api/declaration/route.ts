@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import * as fflate from 'fflate';
 import ExcelJS from 'exceljs';
+import { YEARLY_DOCX_BASE64 } from '@/lib/yearly-docx-template';
 
 function escapeXml(str: string | number | undefined | null): string {
   if (str === undefined || str === null) return '';
@@ -17,8 +18,10 @@ function escapeXml(str: string | number | undefined | null): string {
 function findTemplatePath(filename: string): string | null {
   const candidates = [
     path.join(process.cwd(), 'yearly', filename),
+    path.join(process.cwd(), 'public', 'yearly', filename),
     path.join(process.cwd(), filename),
     path.join(__dirname, '..', '..', '..', '..', 'yearly', filename),
+    path.join(__dirname, '..', '..', '..', '..', 'public', 'yearly', filename),
     path.join(__dirname, '..', '..', '..', 'yearly', filename),
     `/Users/bissonsingh/Desktop/venitagoldtrading/yearly/${filename}`,
     `/Users/bissonsingh/Desktop/PrimeOS/Yearly/${filename}`,
@@ -341,11 +344,13 @@ export async function POST(req: NextRequest) {
     let fileBuffer: Buffer;
 
     if (docFormat === 'docx') {
+      let templateBuf: Buffer;
       const templatePath = findTemplatePath('Yearly.docx') || findTemplatePath('yearly.docx');
-      if (!templatePath) {
-        throw new Error('Yearly.docx template file not found on server.');
+      if (templatePath && fs.existsSync(templatePath)) {
+        templateBuf = fs.readFileSync(templatePath);
+      } else {
+        templateBuf = Buffer.from(YEARLY_DOCX_BASE64, 'base64');
       }
-      const templateBuf = fs.readFileSync(templatePath);
       fileBuffer = generateDocxBuffer(templateBuf, payload);
     } else {
       fileBuffer = await generateXlsxBuffer(payload);
@@ -371,7 +376,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('Error generating yearly declaration:', err);
     return NextResponse.json(
-      { error: 'Failed to compile document', details: err.message },
+      { error: 'Failed to compile document', details: err?.message || String(err) },
       { status: 500 }
     );
   }

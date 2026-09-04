@@ -176,7 +176,9 @@ export default function DeclarationsPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to generate file');
+        const errData = await response.json().catch(() => null);
+        const errMessage = errData?.details || errData?.error || 'Failed to generate file';
+        throw new Error(errMessage);
       }
 
       // Read filename from headers
