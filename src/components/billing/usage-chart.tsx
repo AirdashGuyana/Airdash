@@ -46,6 +46,14 @@ export function BillingUsageChart({ data, config }: { data: any[], config: any }
             dot={{ r: 4 }}
             activeDot={{ r: 6 }}
         />
+        <Line
+            type="monotone"
+            dataKey="declarationDownloads"
+            stroke="var(--color-declarationDownloads)"
+            strokeWidth={2}
+            dot={{ r: 4 }}
+            activeDot={{ r: 6 }}
+        />
       </LineChart>
     </ChartContainer>
   );

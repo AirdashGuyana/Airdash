@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { PricingSheet } from '@/components/pricing-sheet';
 
 function parseAddress(address: string = '') {
   if (!address) return { lot: '', street: '', town: '', region: '' };
@@ -544,6 +545,20 @@ export default function GGBExtractorPage() {
 
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto pb-10 pt-4">
+      {/* Top Header & Pricing Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 border border-border/20 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-sm">
+        <div>
+          <h1 className="text-xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">GGB Batch Injector</h1>
+          <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">Stage and pre-fill transactions into official Guyana Gold Board spreadsheets.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Badge variant="outline" className="text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20">
+            GYD $800 / batch
+          </Badge>
+          <PricingSheet highlightCategory="ggb" />
+        </div>
+      </div>
+
       {/* Two Column Workspace */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         

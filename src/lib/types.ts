@@ -189,6 +189,8 @@ export interface BillingHistory {
     ggbInjectionsCharge: number; // GYD
     fiuDownloadsCount: number;
     fiuDownloadsCharge: number; // GYD
+    declarationDownloadsCount?: number;
+    declarationDownloadsCharge?: number; // GYD
     // Legacy fields — present on old invoices only
     totalCustomers?: number;
     totalTransactions?: number;

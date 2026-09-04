@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { PricingSheet } from '@/components/pricing-sheet';
+import { Badge } from '@/components/ui/badge';
 
 const SALES_THRESHOLD = 2000000;
 
@@ -324,6 +326,20 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Top Header & Pricing Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 border border-border/20 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-sm">
+        <div>
+          <h1 className="text-xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">FIU Compliance Reports</h1>
+          <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">High-volume monthly customer thresholds and AML returns.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Badge variant="outline" className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20">
+            GYD $1,500 / report
+          </Badge>
+          <PricingSheet highlightCategory="fiu" />
+        </div>
+      </div>
+
       <Card className="border-border/40">
         <CardHeader>
           <CardTitle>Top Customer Reports</CardTitle>

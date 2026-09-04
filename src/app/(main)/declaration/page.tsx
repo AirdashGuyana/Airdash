@@ -2,21 +2,23 @@
 
 import { useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, where, orderBy, doc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { Customer, Transaction, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc } from '@/firebase/firestore/use-doc';
-import { FileText, FileSpreadsheet, Loader2, Calendar, Search, Award, Scale, DollarSign, Percent } from 'lucide-react';
+import { FileText, FileSpreadsheet, Files, Loader2, Calendar, Search, Award, Scale, DollarSign, Percent, Download } from 'lucide-react';
 import { format, parse, isValid } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { PricingSheet } from '@/components/pricing-sheet';
 
 export default function DeclarationsPage() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const { toast } = useToast();
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
@@ -24,6 +26,7 @@ export default function DeclarationsPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isDownloadingDocx, setIsDownloadingDocx] = useState(false);
   const [isDownloadingXlsx, setIsDownloadingXlsx] = useState(false);
+  const [isDownloadingBoth, setIsDownloadingBoth] = useState(false);
 
   // Firestore collections queries
   const customersQuery = useMemoFirebase(() => 
@@ -124,8 +127,68 @@ export default function DeclarationsPage() {
   const formatCurrency = (amount: number) => 
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
-  // Trigger download api bridge
-  const handleDownload = async (formatType: 'docx' | 'xlsx') => {
+  // Helper to fetch a single document file from API
+  const fetchAndTriggerDownload = async (formatType: 'docx' | 'xlsx') => {
+    if (!selectedCustomer) throw new Error('No customer selected');
+
+    const response = await fetch('/api/declaration', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        customer: {
+          name: selectedCustomer.name,
+          tin: selectedCustomer.tin || 'N/A',
+          idType: selectedCustomer.idType || 'ID',
+          idNumber: selectedCustomer.idNumber || 'N/A',
+          address: selectedCustomer.address || 'N/A',
+        },
+        company: {
+          name: companyProfile?.name || 'Venita Gold Trading',
+          address: companyProfile?.address || '111 Miles Mahdia, Potaro-Siparuni, Guyana',
+          tin: companyProfile?.tin || '1155846921',
+          email: companyProfile?.email || 'Office@venitagoldtrading.com',
+          phone: companyProfile?.phone || '592-601-5609',
+          signatory: (companyProfile as any)?.signatory || 'Venita Singh',
+        },
+        year: selectedYear,
+        transactions: yearTransactions,
+        format: formatType,
+      }),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => null);
+      const errMessage = errData?.details || errData?.error || 'Failed to generate file';
+      throw new Error(errMessage);
+    }
+
+    const contentDisposition = response.headers.get('Content-Disposition');
+    let filename = formatType === 'docx' 
+      ? `Declaration_${selectedCustomer.name.replace(/[^a-zA-Z0-9]/g, '_')}_${selectedYear}.docx`
+      : `Statement_${selectedCustomer.name.replace(/[^a-zA-Z0-9]/g, '_')}_${selectedYear}.xlsx`;
+
+    if (contentDisposition) {
+      const matches = /filename="([^"]+)"/.exec(contentDisposition);
+      if (matches && matches[1]) {
+        filename = matches[1];
+      }
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  };
+
+  // Trigger download api bridge & log billing event
+  const handleDownload = async (formatType: 'docx' | 'xlsx' | 'both') => {
     if (!selectedCustomer) {
       toast({
         title: 'Validation Error',
@@ -144,96 +207,79 @@ export default function DeclarationsPage() {
       return;
     }
 
-    const setLoader = formatType === 'docx' ? setIsDownloadingDocx : setIsDownloadingXlsx;
-    setLoader(true);
+    if (formatType === 'docx') setIsDownloadingDocx(true);
+    else if (formatType === 'xlsx') setIsDownloadingXlsx(true);
+    else setIsDownloadingBoth(true);
 
     try {
-      const response = await fetch('/api/declaration', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          customer: {
-            name: selectedCustomer.name,
-            tin: selectedCustomer.tin || 'N/A',
-            idType: selectedCustomer.idType || 'ID',
-            idNumber: selectedCustomer.idNumber || 'N/A',
-            address: selectedCustomer.address || 'N/A',
-          },
-          company: {
-            name: companyProfile?.name || 'Venita Gold Trading',
-            address: companyProfile?.address || '111 Miles Mahdia, Potaro-Siparuni, Guyana',
-            tin: companyProfile?.tin || '1155846921',
-            email: companyProfile?.email || 'Office@venitagoldtrading.com',
-            phone: companyProfile?.phone || '592-601-5609',
-            signatory: (companyProfile as any)?.signatory || 'Venita Singh',
-          },
-          year: selectedYear,
-          transactions: yearTransactions,
-          format: formatType,
-        }),
-      });
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => null);
-        const errMessage = errData?.details || errData?.error || 'Failed to generate file';
-        throw new Error(errMessage);
+      if (formatType === 'both') {
+        // Download DOCX then XLSX
+        await fetchAndTriggerDownload('docx');
+        await new Promise((r) => setTimeout(r, 400));
+        await fetchAndTriggerDownload('xlsx');
+      } else {
+        await fetchAndTriggerDownload(formatType);
       }
 
-      // Read filename from headers
-      const contentDisposition = response.headers.get('Content-Disposition');
-      let filename = formatType === 'docx' 
-        ? `Declaration_${selectedCustomer.name.replace(/[^a-zA-Z0-9]/g, '_')}_${selectedYear}.docx`
-        : `Statement_${selectedCustomer.name.replace(/[^a-zA-Z0-9]/g, '_')}_${selectedYear}.xlsx`;
-
-      if (contentDisposition) {
-        const matches = /filename="([^"]+)"/.exec(contentDisposition);
-        if (matches && matches[1]) {
-          filename = matches[1];
+      // Log download to Firestore for billing tracking ($500 for single, $1000 for both)
+      if (firestore) {
+        try {
+          const downloadRef = doc(collection(firestore, 'declaration_downloads'));
+          await setDoc(downloadRef, {
+            id: downloadRef.id,
+            format: formatType,
+            charge: formatType === 'both' ? 1000 : 500,
+            customerId: selectedCustomer.id,
+            customerName: selectedCustomer.name,
+            year: selectedYear,
+            createdAt: serverTimestamp(),
+            userName: user?.displayName || user?.email || 'System',
+            userId: user?.uid || 'unknown',
+          });
+        } catch (e) {
+          console.error("Failed to log declaration download in billing:", e);
         }
       }
 
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-
       toast({
         title: 'Download Successful',
-        description: `Your ${formatType.toUpperCase()} file has been compiled and downloaded.`,
+        description: formatType === 'both'
+          ? `Word Declaration and Excel Statement compiled & downloaded (Charged GYD $1,000).`
+          : `Your ${formatType.toUpperCase()} file has been compiled and downloaded (Charged GYD $500).`,
       });
 
     } catch (err: any) {
       console.error(err);
       toast({
         title: 'Compilation Failed',
-        description: 'There was a problem generating the document. Please try again.',
+        description: err?.message || 'There was a problem generating the document. Please try again.',
         variant: 'destructive',
       });
     } finally {
-      setLoader(false);
+      setIsDownloadingDocx(false);
+      setIsDownloadingXlsx(false);
+      setIsDownloadingBoth(false);
     }
   };
 
+  const isAnyDownloading = isDownloadingDocx || isDownloadingXlsx || isDownloadingBoth;
+
   return (
     <div className="space-y-6">
-      {/* Active Project ID Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-4 border border-border/20 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl">
+      {/* Active Project ID & Pricing Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 border border-border/20 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-sm">
         <div>
           <h1 className="text-xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">Yearly Declarations</h1>
-          <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">Generate Word certificates and Excel statement ledgers.</p>
+          <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">Generate formal Word certificates and Excel statement ledgers.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Active DB Project:</span>
-          <Badge variant="outline" className="font-mono text-[10px] bg-primary/5 text-primary border-primary/20">
-            {firestore?.app?.options?.projectId || 'Unknown'}
-          </Badge>
+        <div className="flex items-center gap-3">
+          <PricingSheet highlightCategory="declaration" />
+          <div className="flex items-center gap-2 pl-2 border-l border-border/20">
+            <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Active DB:</span>
+            <Badge variant="outline" className="font-mono text-[10px] bg-primary/5 text-primary border-primary/20">
+              {firestore?.app?.options?.projectId || 'Unknown'}
+            </Badge>
+          </div>
         </div>
       </div>
 
@@ -254,97 +300,136 @@ export default function DeclarationsPage() {
                 placeholder="Search customers..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-4 py-2 w-full text-sm rounded-xl border border-border/40 bg-white/40 dark:bg-zinc-900/30 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 transition"
+                className="w-full pl-9 pr-4 py-2 bg-white/60 dark:bg-zinc-900/60 border border-border/40 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
               />
             </div>
 
-            {/* Customers list grid */}
-            {isCustomersLoading ? (
-              <div className="space-y-2">
-                <Skeleton className="h-10 w-full rounded-xl" />
-                <Skeleton className="h-10 w-full rounded-xl" />
-              </div>
-            ) : (
-              <div className="max-h-40 overflow-y-auto divide-y divide-border/20 border border-border/20 rounded-xl bg-white/30 dark:bg-zinc-900/10">
-                {filteredCustomers.length > 0 ? (
-                  filteredCustomers.map(customer => (
-                    <button
+            {/* Customer List Radio Grid */}
+            <div className="max-h-[220px] overflow-y-auto space-y-1.5 pr-1">
+              {isCustomersLoading ? (
+                <div className="space-y-2 py-2">
+                  <Skeleton className="h-10 w-full rounded-xl" />
+                  <Skeleton className="h-10 w-full rounded-xl" />
+                  <Skeleton className="h-10 w-full rounded-xl" />
+                </div>
+              ) : filteredCustomers.length > 0 ? (
+                filteredCustomers.map((customer) => {
+                  const isSelected = selectedCustomerId === customer.id;
+                  return (
+                    <div
                       key={customer.id}
-                      onClick={() => {
-                        setSelectedCustomerId(customer.id);
-                        setSearchQuery('');
-                      }}
+                      onClick={() => setSelectedCustomerId(customer.id)}
                       className={cn(
-                        "w-full text-left px-4 py-2.5 text-xs font-bold transition-all flex items-center justify-between hover:bg-zinc-100 dark:hover:bg-zinc-850",
-                        selectedCustomerId === customer.id && "bg-primary/10 text-primary dark:text-primary border-l-2 border-primary"
+                        'flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer',
+                        isSelected 
+                          ? 'border-primary/50 bg-primary/5 shadow-sm text-primary' 
+                          : 'border-border/20 hover:border-border/40 hover:bg-zinc-100/50 dark:hover:bg-zinc-900/50'
                       )}
                     >
-                      <span className="truncate">{customer.name}</span>
-                      <span className="text-[10px] text-muted-foreground">TIN: {customer.tin || 'N/A'}</span>
-                    </button>
-                  ))
-                ) : (
-                  <p className="text-xs text-muted-foreground text-center py-4">No customers match search criteria</p>
-                )}
-              </div>
-            )}
+                      <div className="flex flex-col">
+                        <span className="text-xs font-black text-zinc-900 dark:text-zinc-100 uppercase tracking-tight">
+                          {customer.name}
+                        </span>
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
+                          <span>TIN: {customer.tin || 'N/A'}</span>
+                          <span>•</span>
+                          <span>{customer.idType || 'ID'}: {customer.idNumber || 'N/A'}</span>
+                        </div>
+                      </div>
+                      {isSelected && (
+                        <Badge className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5">
+                          Active
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="text-center py-6 text-xs text-muted-foreground">
+                  No customers found matching &quot;{searchQuery}&quot;
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
 
-        {/* Year Select Card */}
+        {/* Declaration Configuration Card */}
         <Card className="border-border/40 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-md p-6 flex flex-col justify-between">
           <div>
             <CardHeader className="p-0 pb-4 border-b border-border/20 mb-4">
-              <CardTitle className="text-sm font-black text-zinc-900 dark:text-zinc-50 uppercase tracking-widest">Select Calendar Year</CardTitle>
+              <CardTitle className="text-sm font-black text-zinc-900 dark:text-zinc-50 uppercase tracking-widest">Configuration</CardTitle>
               <CardDescription className="text-xs mt-0.5">Determine declaration period.</CardDescription>
             </CardHeader>
-            <CardContent className="p-0">
-              <div className="flex flex-col gap-3">
-                {years.map(yr => (
-                  <button
-                    key={yr}
-                    onClick={() => setSelectedYear(yr)}
-                    className={cn(
-                      "w-full py-2 px-4 rounded-xl text-xs font-black border border-border/20 flex items-center justify-between transition-all",
-                      selectedYear === yr
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-white/40 dark:bg-zinc-900/20 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                    )}
-                  >
-                    <span>{yr} Calendar Year</span>
-                    <Calendar className="h-4 w-4 opacity-70" />
-                  </button>
-                ))}
+            <CardContent className="p-0 space-y-4">
+              {/* Year Select buttons */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-zinc-700 dark:text-zinc-300">Reporting Calendar Year</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {years.map((y) => (
+                    <Button
+                      key={y}
+                      type="button"
+                      variant={selectedYear === y ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setSelectedYear(y)}
+                      className={cn(
+                        'rounded-xl font-bold text-xs h-9 transition-all',
+                        selectedYear === y ? 'shadow-sm' : 'border-border/40'
+                      )}
+                    >
+                      <Calendar className="mr-1.5 h-3.5 w-3.5" />
+                      {y}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Selected Customer Status info card */}
+              <div className="p-3 bg-white/40 dark:bg-zinc-900/30 border border-border/20 rounded-xl space-y-1">
+                <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Active Customer:</p>
+                <p className="text-xs font-black text-zinc-800 dark:text-zinc-200">
+                  {selectedCustomer ? selectedCustomer.name : 'None Selected'}
+                </p>
+                {selectedCustomer && (
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {selectedCustomer.address || 'No address specified'}
+                  </p>
+                )}
               </div>
             </CardContent>
           </div>
         </Card>
       </div>
 
-      {/* Selected Data Report Console */}
+      {/* Main Content Pane */}
       {selectedCustomer ? (
-        <div className="space-y-6">
-          {/* Summary Cards */}
+        <div className="space-y-6 animate-in fade-in-50 duration-200">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Summary details list */}
-            <Card className="border-border/40 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-md p-6 flex flex-col justify-between">
-              <div>
-                <CardHeader className="p-0 pb-4 border-b border-border/20 mb-4">
-                  <CardTitle className="text-sm font-black text-zinc-900 dark:text-zinc-50 uppercase tracking-widest">
-                    Declaration Summary - {selectedYear}
-                  </CardTitle>
-                  <CardDescription className="text-xs mt-0.5">
-                    TIN: {selectedCustomer.tin || 'N/A'} | Identification: {selectedCustomer.idType} {selectedCustomer.idNumber}
-                  </CardDescription>
+            {/* Stats Metrics Display */}
+            <Card className="border-border/40 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-md p-6">
+              <div className="flex flex-col justify-between h-full space-y-4">
+                <CardHeader className="p-0 pb-4 border-b border-border/20">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-sm font-black text-zinc-900 dark:text-zinc-50 uppercase tracking-widest">
+                        {selectedYear} Summary Aggregation
+                      </CardTitle>
+                      <CardDescription className="text-xs mt-0.5">Aggregated purchase metrics for this tax year.</CardDescription>
+                    </div>
+                    <Badge variant="outline" className="text-xs font-mono font-bold bg-primary/5 text-primary border-primary/20">
+                      {yearTransactions.length} Orders
+                    </Badge>
+                  </div>
                 </CardHeader>
-                <CardContent className="p-0 space-y-3.5">
+
+                <CardContent className="p-0 space-y-3">
                   <div className="flex justify-between items-center py-2.5 border-b border-border/10">
                     <div className="flex items-center gap-2">
                       <Scale className="h-4 w-4 text-amber-500" />
-                      <span className="text-xs font-extrabold text-zinc-600 dark:text-zinc-400">Total Gold Supplied</span>
+                      <span className="text-xs font-extrabold text-zinc-600 dark:text-zinc-400">Total Gold Volume</span>
                     </div>
                     <span className="text-sm font-black text-zinc-900 dark:text-zinc-50">
-                      {stats.dwt.toFixed(2)} dwt ({ (stats.dwt * 1.55517).toFixed(2) }g)
+                      {stats.dwt.toFixed(2)} dwt <span className="text-xs text-muted-foreground font-normal">({(stats.dwt * 1.55517).toFixed(2)} g)</span>
                     </span>
                   </div>
 
@@ -386,59 +471,105 @@ export default function DeclarationsPage() {
             {/* Document Compilation Download Center */}
             <Card className="border-border/40 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-md p-6 flex flex-col justify-between">
               <div>
-                <CardHeader className="p-0 pb-4 border-b border-border/20 mb-4">
-                  <CardTitle className="text-sm font-black text-zinc-900 dark:text-zinc-50 uppercase tracking-widest">Document Center</CardTitle>
-                  <CardDescription className="text-xs mt-0.5">Generate formal certificate downloads.</CardDescription>
+                <CardHeader className="p-0 pb-4 border-b border-border/20 mb-4 flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="text-sm font-black text-zinc-900 dark:text-zinc-50 uppercase tracking-widest">Document Center</CardTitle>
+                    <CardDescription className="text-xs mt-0.5">Generate formal certificate downloads & ledgers.</CardDescription>
+                  </div>
+                  <PricingSheet highlightCategory="declaration" />
                 </CardHeader>
-                <CardContent className="p-0 space-y-4">
-                  <div className="flex flex-col gap-4">
+                <CardContent className="p-0 space-y-3">
+                  <div className="flex flex-col gap-3">
                     {/* DOCX button */}
-                    <div className="p-4 bg-white/40 dark:bg-zinc-900/30 border border-border/20 rounded-2xl flex items-center justify-between gap-4">
+                    <div className="p-3.5 bg-white/50 dark:bg-zinc-900/40 border border-border/20 rounded-2xl flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/10">
-                          <FileText className="h-5 w-5" />
+                        <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
+                          <FileText className="h-4 w-4" />
                         </div>
                         <div className="text-left">
-                          <p className="text-xs font-black text-zinc-900 dark:text-zinc-50">Word Declaration Document</p>
-                          <p className="text-[10px] text-muted-foreground mt-0.5">Formal certificate certificate for submission to GRA.</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs font-black text-zinc-900 dark:text-zinc-50">Word Declaration</p>
+                            <Badge variant="outline" className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20">
+                              GYD $500
+                            </Badge>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">Formal certificate for submission to GRA.</p>
                         </div>
                       </div>
                       <Button
                         onClick={() => handleDownload('docx')}
-                        disabled={isDownloadingDocx || isTxLoading || yearTransactions.length === 0}
-                        className="rounded-xl font-bold text-xs"
+                        disabled={isAnyDownloading || isTxLoading || yearTransactions.length === 0}
+                        className="rounded-xl font-bold text-xs shrink-0"
                         size="sm"
                       >
                         {isDownloadingDocx ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          'Compile Docx'
+                          'Compile DOCX'
                         )}
                       </Button>
                     </div>
 
                     {/* XLSX button */}
-                    <div className="p-4 bg-white/40 dark:bg-zinc-900/30 border border-border/20 rounded-2xl flex items-center justify-between gap-4">
+                    <div className="p-3.5 bg-white/50 dark:bg-zinc-900/40 border border-border/20 rounded-2xl flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/10">
-                          <FileSpreadsheet className="h-5 w-5" />
+                        <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                          <FileSpreadsheet className="h-4 w-4" />
                         </div>
                         <div className="text-left">
-                          <p className="text-xs font-black text-zinc-900 dark:text-zinc-50">Excel Transaction Ledger</p>
-                          <p className="text-[10px] text-muted-foreground mt-0.5">Full spreadsheet statement of individual orders.</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs font-black text-zinc-900 dark:text-zinc-50">Excel Statement Ledger</p>
+                            <Badge variant="outline" className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20">
+                              GYD $500
+                            </Badge>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">Official GGB yearly transaction breakdown.</p>
                         </div>
                       </div>
                       <Button
                         onClick={() => handleDownload('xlsx')}
-                        disabled={isDownloadingXlsx || isTxLoading || yearTransactions.length === 0}
+                        disabled={isAnyDownloading || isTxLoading || yearTransactions.length === 0}
                         variant="secondary"
-                        className="rounded-xl font-bold text-xs border border-border/40"
+                        className="rounded-xl font-bold text-xs border border-border/40 shrink-0"
                         size="sm"
                       >
                         {isDownloadingXlsx ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          'Compile Xlsx'
+                          'Compile XLSX'
+                        )}
+                      </Button>
+                    </div>
+
+                    {/* BUNDLE: Both DOCX + XLSX */}
+                    <div className="p-3.5 bg-primary/5 border border-primary/30 rounded-2xl flex items-center justify-between gap-3 ring-1 ring-primary/10">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20">
+                          <Files className="h-4 w-4" />
+                        </div>
+                        <div className="text-left">
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs font-black text-zinc-900 dark:text-zinc-50">Download Both (Bundle)</p>
+                            <Badge variant="default" className="text-[10px] font-bold bg-primary text-primary-foreground">
+                              GYD $1,000 ($500 + $500)
+                            </Badge>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">Simultaneously download Word Declaration & Excel Ledger.</p>
+                        </div>
+                      </div>
+                      <Button
+                        onClick={() => handleDownload('both')}
+                        disabled={isAnyDownloading || isTxLoading || yearTransactions.length === 0}
+                        className="rounded-xl font-bold text-xs shrink-0 shadow-sm bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
+                        size="sm"
+                      >
+                        {isDownloadingBoth ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Download Both</span>
+                          </>
                         )}
                       </Button>
                     </div>
@@ -480,34 +611,38 @@ export default function DeclarationsPage() {
                         <th className="p-3 text-right text-primary">Net Payout</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border/10">
-                      {yearTransactions.map(tx => (
-                        <tr key={tx.id} className="hover:bg-zinc-100/50 dark:hover:bg-zinc-850/30">
-                          <td className="p-3 text-center font-semibold">{tx.date}</td>
-                          <td className="p-3 text-center font-mono">{tx.sdNumber}</td>
-                          <td className="p-3 font-semibold">{tx.district}</td>
+                    <tbody className="divide-y divide-border/10 font-medium">
+                      {yearTransactions.map((tx) => (
+                        <tr key={tx.id} className="hover:bg-zinc-100/50 dark:hover:bg-zinc-900/50 transition-colors">
+                          <td className="p-3 text-center text-muted-foreground">{tx.date}</td>
+                          <td className="p-3 text-center font-mono font-bold text-zinc-800 dark:text-zinc-200">
+                            {tx.sdNumber || 'N/A'}
+                          </td>
+                          <td className="p-3">{tx.district || 'N/A'}</td>
                           <td className="p-3 text-muted-foreground">{tx.location || 'N/A'}</td>
-                          <td className="p-3 text-right font-black">{tx.amountDwt.toFixed(2)}</td>
-                          <td className="p-3 text-right font-semibold">{formatCurrency(tx.grossDwt)}</td>
-                          <td className="p-3 text-right text-rose-500 font-semibold">{formatCurrency(tx.r || 0)}</td>
-                          <td className="p-3 text-right text-blue-500 font-semibold">{formatCurrency(tx.t || 0)}</td>
-                          <td className="p-3 text-right text-primary font-black">{formatCurrency(tx.total)}</td>
+                          <td className="p-3 text-right font-mono font-bold">{tx.amountDwt.toFixed(2)}</td>
+                          <td className="p-3 text-right font-mono">{formatCurrency(tx.grossDwt)}</td>
+                          <td className="p-3 text-right font-mono text-rose-500">{formatCurrency(tx.r)}</td>
+                          <td className="p-3 text-right font-mono text-blue-500">{formatCurrency(tx.t)}</td>
+                          <td className="p-3 text-right font-mono font-bold text-primary">{formatCurrency(tx.total)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <div className="py-12 text-center border border-dashed border-border/40 rounded-xl bg-zinc-100/40 dark:bg-zinc-900/10">
-                  <p className="text-xs text-zinc-400 dark:text-zinc-500 font-bold">No transactions found for the year {selectedYear}</p>
+                <div className="text-center py-8 text-xs text-muted-foreground border border-dashed border-border/40 rounded-xl">
+                  No gold transactions recorded for {selectedCustomer.name} in {selectedYear}.
                 </div>
               )}
             </CardContent>
           </Card>
         </div>
       ) : (
-        <Card className="border-border/40 bg-zinc-50/50 dark:bg-zinc-950/40 backdrop-blur-md rounded-2xl shadow-md p-12 text-center">
-          <p className="text-sm text-zinc-400 dark:text-zinc-500 font-black">
+        <Card className="border-dashed border-border/40 bg-zinc-50/20 dark:bg-zinc-950/20 p-12 text-center rounded-2xl">
+          <Award className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-40" />
+          <h3 className="text-sm font-black text-zinc-900 dark:text-zinc-100 uppercase tracking-widest">No Customer Active</h3>
+          <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
             Select a customer from the lookups panel to compile yearly declarations and statements.
           </p>
         </Card>
