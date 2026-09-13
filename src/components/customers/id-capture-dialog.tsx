@@ -109,7 +109,7 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
       const msg =
         err?.message?.includes('Permission') || err?.name === 'NotAllowedError'
           ? 'Camera permission denied. Please allow camera access in your browser settings.'
-          : err?.message || 'Failed to launch Scanbot document scanner.';
+          : err?.message || 'Failed to launch document scanner.';
       setErrorMessage(msg);
       toast({
         variant: 'destructive',
@@ -155,7 +155,7 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  Scanbot Document Scanner SDK • Auto-capture & Perspective Dewarping
+                  Document Scanner • Auto-capture & Perspective Dewarping
                 </DialogDescription>
               </div>
             </div>
@@ -330,7 +330,7 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
               <Camera className="h-4 w-4" />
             </div>
             <div className="text-xs space-y-1">
-              <p className="font-medium text-foreground">Scanbot Smart Auto-Capture</p>
+              <p className="font-medium text-foreground">Smart Auto-Capture & Dewarping</p>
               <p className="text-muted-foreground leading-relaxed">
                 Hold the camera steadily above the card. The scanner detects edges, aligns the document, straightens perspective distortion, and applies enhanced document filters automatically.
               </p>

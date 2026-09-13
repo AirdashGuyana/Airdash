@@ -4,11 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "mkdir -p public/scanbot-web-sdk && cp -R node_modules/scanbot-web-sdk/bundle/bin public/scanbot-web-sdk/ && NODE_ENV=production next build",
+    "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit",
-    "postinstall": "mkdir -p public/scanbot-web-sdk && cp -R node_modules/scanbot-web-sdk/bundle/bin public/scanbot-web-sdk/ || true"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.633.0",
@@ -60,7 +59,6 @@
     "react-dom": "^19.2.1",
     "react-hook-form": "^7.54.2",
     "recharts": "^2.15.1",
-    "scanbot-web-sdk": "^9.0.0",
     "tailwind-merge": "^3.0.1",
     "tailwindcss-animate": "^1.0.7",
     "use-debounce": "^10.0.1",

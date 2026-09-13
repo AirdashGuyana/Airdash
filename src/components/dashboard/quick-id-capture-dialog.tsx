@@ -117,7 +117,7 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
       toast({
         variant: 'destructive',
         title: 'Scanner Error',
-        description: err?.message || 'Failed to launch Scanbot scanner.',
+        description: err?.message || 'Failed to launch document scanner.',
       });
     } finally {
       setIsScanning(false);
@@ -160,7 +160,7 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
         action: 'update',
         entityType: 'Customer',
         entityId: selectedCustomer.id,
-        details: `Updated ID images for ${selectedCustomer.name} via Quick Capture (Scanbot SDK).`,
+        details: `Updated ID images for ${selectedCustomer.name} via Quick Capture (Document Scanner).`,
       });
 
       toast({ title: 'Success', description: `ID images for ${selectedCustomer.name} updated.` });
@@ -201,7 +201,7 @@ export function QuickIdCaptureDialog({ children }: QuickIdCaptureDialogProps) {
           <DialogDescription className="text-xs mt-1 flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
             {step === 'scan'
-              ? 'Scanbot Document Scanner SDK • Perspective Dewarping & Enhanced Scan'
+              ? 'Document Scanner • Perspective Dewarping & Enhanced Scan'
               : 'Select which customer profile to link these ID scans to.'}
           </DialogDescription>
         </DialogHeader>

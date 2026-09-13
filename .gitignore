@@ -46,4 +46,3 @@ firestore-debug.log
 
 # local temp files
 /tmp
-public/scanbot-web-sdk/
