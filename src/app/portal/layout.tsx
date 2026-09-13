@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 function PortalHeader() {
     const { logout } = useCustomerAuth();
@@ -59,11 +60,7 @@ function PortalHeader() {
                 <div className="flex items-center gap-3">
                     {customer ? (
                         <div className="flex items-center gap-2">
-                            <Avatar className="h-8 w-8 border border-primary/20">
-                                <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
-                                    {initials}
-                                </AvatarFallback>
-                            </Avatar>
+                            <CustomerAvatar customer={customer} size={32} />
                             <span className="font-medium text-sm hidden sm:block text-foreground">{customer.name}</span>
                         </div>
                     ) : (

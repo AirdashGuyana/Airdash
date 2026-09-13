@@ -21,8 +21,8 @@ import { toTitleCase } from '@/lib/utils';
 
 
 function SingleReceipt({ transaction, customer, companyProfile, preSigned, managerSignatureUrl }: { transaction: Transaction, customer: Customer, companyProfile: CompanyProfile | null, preSigned?: boolean, managerSignatureUrl?: string }) {
-    const qrCodeUrl = (typeof window !== 'undefined' && transaction.id)
-        ? `${window.location.origin}/verify/receipt/${transaction.id}`
+    const qrCodeUrl = transaction.id
+        ? (typeof window !== 'undefined' ? `${window.location.origin}/verify/receipt/${transaction.id}` : `/verify/receipt/${transaction.id}`)
         : null;
 
     const formatCurrency = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
@@ -200,11 +200,13 @@ function SingleReceipt({ transaction, customer, companyProfile, preSigned, manag
                 
                  <div className="flex justify-end items-end gap-4 pt-2 print:pt-1">
                     {qrCodeUrl && (
-                        <QRCode
-                            url={qrCodeUrl}
-                            logoUrl={companyProfile?.logoUrl}
-                            size={100}
-                        />
+                        <div className="flex flex-col items-center">
+                            <QRCode
+                                url={qrCodeUrl}
+                                size={88}
+                            />
+                            <span className="text-[9px] text-muted-foreground print:text-[8px] mt-0.5 tracking-tight font-medium">Scan to Verify</span>
+                        </div>
                     )}
                 </div>
 

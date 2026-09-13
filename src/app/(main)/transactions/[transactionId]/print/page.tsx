@@ -41,6 +41,8 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url, pre
     const netDwt = transaction.amountDwt > 0 ? transaction.total / transaction.amountDwt : 0;
     const isColor = companyProfile?.receiptPrintColor ?? true;
 
+    const qrUrl = url || (typeof window !== 'undefined' ? `${window.location.origin}/verify/receipt/${transaction.id}` : `/verify/receipt/${transaction.id}`);
+
     return (
          <Card className={cn(
             "print-receipt-card shadow-lg print:shadow-none print:border-none print:rounded-none break-inside-avoid",
@@ -194,12 +196,14 @@ function ReceiptCopy({ transaction, customer, companyProfile, copyType, url, pre
                 </div>
                 
                  <div className="flex justify-end items-end gap-4 pt-2 print:pt-1">
-                    {url && (
-                       <QRCode
-                            url={url}
-                            logoUrl={companyProfile?.logoUrl}
-                            size={100}
-                        />
+                    {qrUrl && (
+                        <div className="flex flex-col items-center">
+                            <QRCode
+                                url={qrUrl}
+                                size={88}
+                            />
+                            <span className="text-[9px] text-muted-foreground print:text-[8px] mt-0.5 tracking-tight font-medium">Scan to Verify</span>
+                        </div>
                     )}
                 </div>
 

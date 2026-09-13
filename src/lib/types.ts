@@ -105,6 +105,13 @@ export interface Transaction {
     addressStructured?: { lot: string; street: string; town: string; region: string; } | null;
 }
 
+export interface IdCropSettings {
+  x: number; // Center X percentage (0 - 100)
+  y: number; // Center Y percentage (0 - 100)
+  size: number; // Diameter percentage of card width (10 - 60)
+  sampleIdUrl?: string;
+}
+
 export interface CompanyProfile {
   id: string;
   name: string;
@@ -118,6 +125,7 @@ export interface CompanyProfile {
   enablePrintQueue?: boolean;
   receiptPrintColor?: boolean;
   notificationSoundUrl?: string;
+  idCropSettings?: IdCropSettings;
 }
 
 export interface FeatureSetting {

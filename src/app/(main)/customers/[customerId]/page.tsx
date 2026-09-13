@@ -26,6 +26,7 @@ import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { toTitleCase } from '@/lib/utils';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 const generateAccountNumber = (fullName: string) => {
     const names = fullName.split(' ').filter(Boolean);
@@ -348,6 +349,7 @@ export default function CustomerDetailsPage() {
                     <ArrowLeft className="h-5 w-5" />
                     <span className="sr-only">Back</span>
                 </Button>
+                <CustomerAvatar customer={customer} size={64} className="shrink-0" />
                  <div className="min-w-0">
                     <h1 className="text-2xl font-semibold md:text-3xl break-words">{toTitleCase(customer.name)}</h1>
                     <p className="text-muted-foreground text-sm">Customer since {customer.createdAt ? format(new Date(customer.createdAt.seconds * 1000), 'd MMM yyyy, h:mm a') : 'N/A'}</p>

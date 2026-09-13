@@ -28,6 +28,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { hexToHslString, hslStringToHex } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { SignatureCaptureDialog } from "@/components/customers/signature-capture-dialog";
+import { IdCropSettingsCard } from "@/components/settings/id-crop-settings-card";
 
 
 // Schemas for individual forms
@@ -1285,8 +1286,9 @@ export default function SettingsPage() {
     return (
         <div className="space-y-6">
             <Tabs defaultValue="general" className="w-full">
-                <TabsList className="grid w-full grid-cols-6">
+                <TabsList className="grid w-full grid-cols-7">
                     <TabsTrigger value="general">General</TabsTrigger>
+                    <TabsTrigger value="avatar-crop">ID Avatar Crop</TabsTrigger>
                     <TabsTrigger value="profile">My Profile</TabsTrigger>
                     <TabsTrigger value="appearance">Appearance</TabsTrigger>
                     <TabsTrigger value="landing-page">Landing Page</TabsTrigger>
@@ -1295,6 +1297,9 @@ export default function SettingsPage() {
                 </TabsList>
                 <TabsContent value="general" className="mt-6 space-y-6">
                     <CompanyProfileForm />
+                </TabsContent>
+                <TabsContent value="avatar-crop" className="mt-6 space-y-6">
+                    <IdCropSettingsCard />
                 </TabsContent>
                 <TabsContent value="profile" className="mt-6 space-y-6">
                     <MyProfileForm />

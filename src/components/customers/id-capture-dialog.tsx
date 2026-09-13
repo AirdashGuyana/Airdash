@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -11,286 +10,380 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Camera, RefreshCcw, Loader2, AlertTriangle, Check, ChevronLeft } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  RefreshCcw,
+  Loader2,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Layers,
+  ArrowRight,
+  ShieldCheck,
+} from 'lucide-react';
+import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { launchScanbotIdScanner } from '@/lib/scanbot';
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 interface IdCaptureDialogProps {
-  onCaptureComplete: (images: { front: string, back: string }) => void;
+  onCaptureComplete: (images: { front: string; back: string }) => void;
   isUploading: boolean;
   children: React.ReactNode;
 }
 
 export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: IdCaptureDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [frontImage, setFrontImage] = useState<string | null>(null);
   const [backImage, setBackImage] = useState<string | null>(null);
-  const [step, setStep] = useState<'front' | 'back'>('front');
-  const [showFlash, setShowFlash] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
   const { toast } = useToast();
 
-  // Start camera when dialog opens; clean up when it closes
-  useEffect(() => {
-    if (!isOpen) {
-      // Stop camera and reset all state
-      stopCamera();
-      setFrontImage(null);
-      setBackImage(null);
-      setStep('front');
-      setHasCameraPermission(null);
-      return;
+  const resetState = () => {
+    setFrontImage(null);
+    setBackImage(null);
+    setIsScanning(false);
+    setErrorMessage(null);
+  };
+
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) {
+      resetState();
     }
+  };
 
-    startCamera();
-  }, [isOpen]);
-
-  const startCamera = async () => {
+  // Launch Scanbot for a single side ('front' or 'back') or 'both'
+  const handleScan = async (mode: 'front' | 'back' | 'both') => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: 'environment',
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
+      setIsScanning(true);
+      setErrorMessage(null);
+
+      const result = await launchScanbotIdScanner({
+        mode,
+        title:
+          mode === 'front'
+            ? 'Scan Front of ID'
+            : mode === 'back'
+            ? 'Scan Back of ID'
+            : 'Scan ID Card (Front & Back)',
+        guidanceText:
+          mode === 'front'
+            ? 'Align front of ID inside frame. Hold steady for auto-capture.'
+            : mode === 'back'
+            ? 'Align back of ID inside frame. Hold steady for auto-capture.'
+            : 'Scan front first, then flip to back.',
       });
-      streamRef.current = stream;
-      setHasCameraPermission(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+
+      if (!result) {
+        // User closed or canceled scanner
+        return;
       }
-    } catch {
-      setHasCameraPermission(false);
+
+      if (mode === 'front' && result.front) {
+        setFrontImage(result.front);
+        toast({
+          title: 'Front of ID Captured',
+          description: 'Perspective corrected and enhanced successfully.',
+        });
+      } else if (mode === 'back' && result.back) {
+        setBackImage(result.back);
+        toast({
+          title: 'Back of ID Captured',
+          description: 'Perspective corrected and enhanced successfully.',
+        });
+      } else if (mode === 'both') {
+        if (result.front) setFrontImage(result.front);
+        if (result.back) setBackImage(result.back);
+        toast({
+          title: 'ID Scanning Complete',
+          description: 'Front and back scans captured and enhanced.',
+        });
+      }
+    } catch (err: any) {
+      console.error('Scanbot Document Scanner Error:', err);
+      const msg =
+        err?.message?.includes('Permission') || err?.name === 'NotAllowedError'
+          ? 'Camera permission denied. Please allow camera access in your browser settings.'
+          : err?.message || 'Failed to launch Scanbot document scanner.';
+      setErrorMessage(msg);
       toast({
         variant: 'destructive',
-        title: 'Camera Access Denied',
-        description: 'Please enable camera permissions in your browser settings.',
+        title: 'Scanner Error',
+        description: msg,
       });
+    } finally {
+      setIsScanning(false);
     }
-  };
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-  };
-
-  // Re-attach live stream to video when stepping back to a capture step
-  const reattachStream = () => {
-    if (videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-    }
-  };
-
-  const handleCapture = () => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    const cw = video.clientWidth;
-    const ch = video.clientHeight;
-    if (!vw || !cw) return;
-
-    // Scale from display coords to actual video resolution
-    const scaleX = vw / cw;
-    const scaleY = vh / ch;
-
-    // Crop to the 80%-wide, aspect-[1.58] card overlay (centred)
-    const ow = cw * 0.80;
-    const oh = ow / 1.58;
-    const ox = (cw - ow) / 2;
-    const oy = (ch - oh) / 2;
-
-    canvas.width  = ow * scaleX;
-    canvas.height = oh * scaleY;
-    ctx.drawImage(video, ox * scaleX, oy * scaleY, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
-
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
-
-    if (step === 'front') {
-      setFrontImage(dataUrl);
-    } else {
-      setBackImage(dataUrl);
-    }
-
-    // Shutter flash
-    setShowFlash(true);
-    setTimeout(() => setShowFlash(false), 200);
-  };
-
-  const handleRetake = () => {
-    if (step === 'front') setFrontImage(null);
-    else setBackImage(null);
-    reattachStream();
-  };
-
-  const handleConfirmFront = () => {
-    setStep('back');
-    // Camera stream is still running — just let video element reattach
-    reattachStream();
   };
 
   const handleFinish = () => {
-    if (!frontImage || !backImage) return;
+    if (!frontImage || !backImage) {
+      toast({
+        variant: 'destructive',
+        title: 'Both Sides Required',
+        description: 'Please scan both the front and back of the ID before saving.',
+      });
+      return;
+    }
+
     onCaptureComplete({ front: frontImage, back: backImage });
     setIsOpen(false);
   };
 
-  const currentImage = step === 'front' ? frontImage : backImage;
-  const showVideo = !currentImage;
+  const hasBoth = Boolean(frontImage && backImage);
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent className="max-w-2xl w-full gap-0 p-0 overflow-hidden rounded-2xl">
-        {/* Step header */}
-        <DialogHeader className="px-6 pt-5 pb-3">
-          <div className="flex items-center gap-3">
-            {/* Step indicators */}
-            <div className="flex items-center gap-1.5">
-              <div className={cn("h-2 w-8 rounded-full transition-colors", step === 'front' ? 'bg-primary' : 'bg-emerald-500')} />
-              <div className={cn("h-2 w-8 rounded-full transition-colors", step === 'back' ? 'bg-primary' : 'bg-muted')} />
-            </div>
-            <DialogTitle className="text-base font-semibold">
-              {step === 'front' ? 'Step 1 — Scan Front of ID' : 'Step 2 — Scan Back of ID'}
-            </DialogTitle>
-          </div>
-          <DialogDescription className="text-xs mt-1">
-            {step === 'front'
-              ? 'Place the front of the ID flat inside the frame, then tap Capture.'
-              : 'Flip the ID and align the back inside the frame, then tap Capture.'}
-          </DialogDescription>
-        </DialogHeader>
-
-        {/* Camera / image area */}
-        <div className="relative w-full aspect-[16/9] bg-black overflow-hidden">
-          <canvas ref={canvasRef} className="hidden" />
-
-          {/* Flash effect */}
-          <div className={cn('absolute inset-0 bg-white z-50 pointer-events-none transition-opacity duration-150', showFlash ? 'opacity-100' : 'opacity-0')} />
-
-          {/* Live camera feed */}
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className={cn('absolute inset-0 w-full h-full object-cover', (!hasCameraPermission || !showVideo) && 'invisible')}
-          />
-
-          {/* Captured image preview */}
-          {currentImage && (
-            <img src={currentImage} alt="Captured ID" className="absolute inset-0 w-full h-full object-contain bg-black" />
-          )}
-
-          {/* Loading overlay */}
-          {hasCameraPermission === null && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 text-white gap-2">
-              <Loader2 className="h-6 w-6 animate-spin" />
-              <p className="text-xs font-medium">Starting camera…</p>
-            </div>
-          )}
-
-          {/* Permission denied */}
-          {hasCameraPermission === false && (
-            <div className="absolute inset-0 flex items-center justify-center p-6">
-              <Alert variant="destructive">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Camera Access Required</AlertTitle>
-                <AlertDescription>
-                  Please allow camera access in your browser settings and refresh the page.
-                </AlertDescription>
-              </Alert>
-            </div>
-          )}
-
-          {/* ID card overlay guide — only when camera is live */}
-          {hasCameraPermission && showVideo && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              {/* Dark vignette outside the card zone */}
-              <div className="absolute inset-0 bg-black/40" />
-              {/* Card cutout */}
-              <div className="relative w-[80%] aspect-[1.58] z-10">
-                {/* Clear window */}
-                <div className="absolute inset-0 rounded-xl border-2 border-white/80 bg-transparent shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
-                {/* Corner brackets */}
-                <span className="absolute -top-1 -left-1 h-7 w-7 border-t-4 border-l-4 border-white rounded-tl-lg" />
-                <span className="absolute -top-1 -right-1 h-7 w-7 border-t-4 border-r-4 border-white rounded-tr-lg" />
-                <span className="absolute -bottom-1 -left-1 h-7 w-7 border-b-4 border-l-4 border-white rounded-bl-lg" />
-                <span className="absolute -bottom-1 -right-1 h-7 w-7 border-b-4 border-r-4 border-white rounded-br-lg" />
-                {/* Label */}
-                <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-white/80 bg-black/30 px-2 py-0.5 rounded-full whitespace-nowrap">
-                    Align ID here
-                  </span>
-                </div>
+      <DialogContent className="max-w-2xl w-full p-0 overflow-hidden rounded-2xl border bg-background shadow-2xl">
+        {/* Header */}
+        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-muted/20">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center border border-amber-500/20">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base font-semibold tracking-tight">
+                  Scan Customer ID Document
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  Scanbot Document Scanner SDK • Auto-capture & Perspective Dewarping
+                </DialogDescription>
               </div>
             </div>
+
+            {hasBoth && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Both Sides Scanned
+              </span>
+            )}
+          </div>
+        </DialogHeader>
+
+        {/* Body content */}
+        <div className="p-6 space-y-5">
+          {errorMessage && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>Scanning Issue</AlertTitle>
+              <AlertDescription className="text-xs">{errorMessage}</AlertDescription>
+            </Alert>
           )}
-        </div>
 
-        {/* Footer controls */}
-        <DialogFooter className="px-6 py-4 border-t bg-muted/30">
-          {currentImage ? (
-            // Image preview state: retake or confirm
-            <div className="flex w-full items-center justify-between gap-3">
-              <Button variant="outline" onClick={handleRetake} className="gap-2">
-                <RefreshCcw className="h-4 w-4" />
-                Retake
-              </Button>
+          {/* Dual ID Cards Preview */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Front Card Slot */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs font-medium px-0.5">
+                <span className="flex items-center gap-1.5">
+                  <span className={cn('h-2 w-2 rounded-full', frontImage ? 'bg-emerald-500' : 'bg-muted-foreground')} />
+                  Front of ID
+                </span>
+                {frontImage && (
+                  <span className="text-[11px] text-emerald-600 font-normal">Enhanced Scan</span>
+                )}
+              </div>
 
-              {step === 'front' ? (
-                <Button onClick={handleConfirmFront} className="gap-2">
-                  <Check className="h-4 w-4" />
-                  Looks Good — Scan Back
-                </Button>
-              ) : (
-                <Button onClick={handleFinish} disabled={isUploading} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
-                  {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                  {isUploading ? 'Uploading…' : 'Done — Save Both Images'}
-                </Button>
-              )}
-            </div>
-          ) : (
-            // Camera live state: back button (if on step 2) + capture
-            <div className="flex w-full items-center justify-between gap-3">
-              {step === 'back' && (
+              <div
+                className={cn(
+                  'relative aspect-[1.586] rounded-xl border-2 overflow-hidden flex flex-col items-center justify-center p-3 transition-all',
+                  frontImage
+                    ? 'border-emerald-500/40 bg-black/5 shadow-sm'
+                    : 'border-dashed border-muted-foreground/25 bg-muted/20 hover:border-amber-500/40 hover:bg-muted/40 cursor-pointer'
+                )}
+                onClick={() => !frontImage && !isScanning && handleScan('front')}
+              >
+                {frontImage ? (
+                  <>
+                    <img
+                      src={frontImage}
+                      alt="Front of ID"
+                      className="w-full h-full object-cover rounded-lg"
+                    />
+                    <div className="absolute inset-0 bg-black/0 hover:bg-black/30 transition-colors flex items-center justify-center opacity-0 hover:opacity-100">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-8 gap-1.5 text-xs font-medium shadow-md"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleScan('front');
+                        }}
+                        disabled={isScanning}
+                      >
+                        <RefreshCcw className="h-3.5 w-3.5" />
+                        Retake Front
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-center p-4">
+                    <div className="h-10 w-10 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-2">
+                      <Camera className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-medium text-foreground">Tap to Scan Front</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Edge-detection & perspective crop
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {frontImage && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="gap-1.5 text-muted-foreground"
-                  onClick={() => { setStep('front'); setBackImage(null); reattachStream(); }}
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground self-center gap-1"
+                  onClick={() => handleScan('front')}
+                  disabled={isScanning}
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                  Redo Front
+                  <RefreshCcw className="h-3 w-3" />
+                  Retake Front Side
                 </Button>
               )}
-              <Button
-                onClick={handleCapture}
-                disabled={!hasCameraPermission}
-                className={cn('gap-2', step === 'front' && 'ml-auto')}
-              >
-                <Camera className="h-4 w-4" />
-                Capture {step === 'front' ? 'Front' : 'Back'}
-              </Button>
             </div>
-          )}
+
+            {/* Back Card Slot */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs font-medium px-0.5">
+                <span className="flex items-center gap-1.5">
+                  <span className={cn('h-2 w-2 rounded-full', backImage ? 'bg-emerald-500' : 'bg-muted-foreground')} />
+                  Back of ID
+                </span>
+                {backImage && (
+                  <span className="text-[11px] text-emerald-600 font-normal">Enhanced Scan</span>
+                )}
+              </div>
+
+              <div
+                className={cn(
+                  'relative aspect-[1.586] rounded-xl border-2 overflow-hidden flex flex-col items-center justify-center p-3 transition-all',
+                  backImage
+                    ? 'border-emerald-500/40 bg-black/5 shadow-sm'
+                    : 'border-dashed border-muted-foreground/25 bg-muted/20 hover:border-amber-500/40 hover:bg-muted/40 cursor-pointer'
+                )}
+                onClick={() => !backImage && !isScanning && handleScan('back')}
+              >
+                {backImage ? (
+                  <>
+                    <img
+                      src={backImage}
+                      alt="Back of ID"
+                      className="w-full h-full object-cover rounded-lg"
+                    />
+                    <div className="absolute inset-0 bg-black/0 hover:bg-black/30 transition-colors flex items-center justify-center opacity-0 hover:opacity-100">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-8 gap-1.5 text-xs font-medium shadow-md"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleScan('back');
+                        }}
+                        disabled={isScanning}
+                      >
+                        <RefreshCcw className="h-3.5 w-3.5" />
+                        Retake Back
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-center p-4">
+                    <div className="h-10 w-10 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-2">
+                      <Layers className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-medium text-foreground">Tap to Scan Back</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Edge-detection & perspective crop
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {backImage && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground self-center gap-1"
+                  onClick={() => handleScan('back')}
+                  disabled={isScanning}
+                >
+                  <RefreshCcw className="h-3 w-3" />
+                  Retake Back Side
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Quick Guidance Card */}
+          <div className="rounded-xl border bg-muted/30 p-3.5 flex items-start gap-3">
+            <div className="h-7 w-7 rounded-md bg-primary/10 text-primary flex items-center justify-center flex-shrink-0 mt-0.5">
+              <Camera className="h-4 w-4" />
+            </div>
+            <div className="text-xs space-y-1">
+              <p className="font-medium text-foreground">Scanbot Smart Auto-Capture</p>
+              <p className="text-muted-foreground leading-relaxed">
+                Hold the camera steadily above the card. The scanner detects edges, aligns the document, straightens perspective distortion, and applies enhanced document filters automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer controls */}
+        <DialogFooter className="px-6 py-4 border-t bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleScan('both')}
+            disabled={isScanning}
+            className="w-full sm:w-auto gap-2 text-xs"
+          >
+            {isScanning ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4 text-amber-500" />
+            )}
+            Scan Both Sides (Fast)
+          </Button>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setIsOpen(false)}
+              className="text-xs"
+            >
+              Cancel
+            </Button>
+
+            <Button
+              type="button"
+              onClick={handleFinish}
+              disabled={!hasBoth || isUploading || isScanning}
+              className="gap-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white min-w-[140px]"
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  Use Scanned ID
+                </>
+              )}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

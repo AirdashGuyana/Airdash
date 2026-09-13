@@ -19,6 +19,7 @@ import { logActivity } from '@/lib/activity-log';
 import { Input } from '@/components/ui/input';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 import {
   DropdownMenu,
@@ -385,19 +386,7 @@ export default function CustomersPage() {
                             <Card key={customer.id} className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 border-emerald-800/10 bg-card/50 backdrop-blur-sm shadow-sm hover:shadow-md transition-all duration-300">
                                 <div className="flex items-center gap-4 flex-1 min-w-0">
                                     {/* ID Profile Picture or Initials */}
-                                    <div className="h-12 w-12 rounded-full overflow-hidden border border-emerald-500/20 bg-emerald-500/5 shrink-0 flex items-center justify-center relative">
-                                        {customer.idImageUrlFront ? (
-                                            <img 
-                                                src={customer.idImageUrlFront} 
-                                                alt={customer.name} 
-                                                className="h-full w-full object-cover" 
-                                            />
-                                        ) : (
-                                            <span className="text-emerald-400 font-extrabold text-sm">
-                                                {getInitials(customer.name)}
-                                            </span>
-                                        )}
-                                    </div>
+                                    <CustomerAvatar customer={customer} size={48} className="shrink-0" />
 
                                     {/* Responsive Info Grid */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 flex-1 min-w-0">
