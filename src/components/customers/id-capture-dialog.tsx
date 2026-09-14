@@ -99,6 +99,15 @@ export function IdCaptureDialog({ onCaptureComplete, isUploading, children }: Id
       } else if (mode === 'both') {
         if (result.front) setFrontImage(result.front);
         if (result.back) setBackImage(result.back);
+        if (result.front && result.back) {
+          toast({
+            title: 'ID Attached',
+            description: 'Front and back scans captured and attached.',
+          });
+          onCaptureComplete({ front: result.front, back: result.back });
+          setIsOpen(false);
+          return;
+        }
         toast({
           title: 'ID Scanning Complete',
           description: 'Front and back scans captured and enhanced.',
