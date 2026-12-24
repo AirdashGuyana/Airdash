@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, where, orderBy, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -68,29 +68,26 @@ export default function DeclarationsPage() {
     }
   };
 
-  // Filter and aggregate transactions for selected year
-  const { yearTransactions, stats } = useMemo(() => {
-    if (!rawTransactions) return { yearTransactions: [], stats: { dwt: 0, gross: 0, royalty: 0, tax: 0, net: 0 } };
+  // Filter, group by SD number, and aggregate transactions for selected year
+  const { yearTransactions, sdGroups, stats } = useMemo(() => {
+    if (!rawTransactions) {
+      return {
+        yearTransactions: [],
+        sdGroups: [] as Array<{
+          sdNumber: string;
+          transactions: Transaction[];
+          stats: { dwt: number; gross: number; royalty: number; tax: number; net: number };
+        }>,
+        stats: { dwt: 0, gross: 0, royalty: 0, tax: 0, net: 0 }
+      };
+    }
 
     const filtered = rawTransactions.filter(tx => {
       const txDate = safeParseDate(tx.date);
       return txDate ? txDate.getFullYear() === selectedYear : false;
     });
 
-    // Sort by date descending in JavaScript client-side
-    const sorted = [...filtered].sort((a, b) => {
-      const dateA = safeParseDate(a.date)?.getTime() || 0;
-      const dateB = safeParseDate(b.date)?.getTime() || 0;
-      return dateB - dateA;
-    });
-
-    let dwt = 0;
-    let gross = 0;
-    let royalty = 0;
-    let tax = 0;
-    let net = 0;
-
-    sorted.forEach(tx => {
+    const computeTxMetrics = (tx: Transaction) => {
       const amountDwt = Number(tx.amountDwt || 0);
       let grossVal = 0;
       if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
@@ -107,16 +104,65 @@ export default function DeclarationsPage() {
       const royaltyVal = Number(tx.r || 0) || (grossVal * 0.05);
       const taxVal = Number(tx.t || 0) || (grossVal * 0.025);
       const netVal = Number(tx.total || 0) || (grossVal - royaltyVal - taxVal);
+      return { amountDwt, grossVal, royaltyVal, taxVal, netVal };
+    };
 
-      dwt += amountDwt;
-      gross += grossVal;
-      royalty += royaltyVal;
-      tax += taxVal;
-      net += netVal;
+    // Group by SD number
+    const groupMap = new Map<string, Transaction[]>();
+    filtered.forEach(tx => {
+      const sdKey = String(tx.sdNumber || '').trim() || 'Unspecified';
+      const existing = groupMap.get(sdKey);
+      if (existing) existing.push(tx);
+      else groupMap.set(sdKey, [tx]);
     });
 
+    const sortedSdKeys = Array.from(groupMap.keys()).sort((a, b) => {
+      if (a === 'Unspecified') return 1;
+      if (b === 'Unspecified') return -1;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    let dwt = 0;
+    let gross = 0;
+    let royalty = 0;
+    let tax = 0;
+    let net = 0;
+
+    const groups = sortedSdKeys.map(sdKey => {
+      const groupTxs = [...(groupMap.get(sdKey) || [])].sort((a, b) => {
+        const dateA = safeParseDate(a.date)?.getTime() || 0;
+        const dateB = safeParseDate(b.date)?.getTime() || 0;
+        return dateB - dateA;
+      });
+
+      const groupStats = { dwt: 0, gross: 0, royalty: 0, tax: 0, net: 0 };
+      groupTxs.forEach(tx => {
+        const m = computeTxMetrics(tx);
+        groupStats.dwt += m.amountDwt;
+        groupStats.gross += m.grossVal;
+        groupStats.royalty += m.royaltyVal;
+        groupStats.tax += m.taxVal;
+        groupStats.net += m.netVal;
+      });
+
+      dwt += groupStats.dwt;
+      gross += groupStats.gross;
+      royalty += groupStats.royalty;
+      tax += groupStats.tax;
+      net += groupStats.net;
+
+      return {
+        sdNumber: sdKey,
+        transactions: groupTxs,
+        stats: groupStats,
+      };
+    });
+
+    const sortedAll = groups.flatMap(g => g.transactions);
+
     return {
-      yearTransactions: sorted,
+      yearTransactions: sortedAll,
+      sdGroups: groups,
       stats: { dwt, gross, royalty, tax, net }
     };
   }, [rawTransactions, selectedYear]);
@@ -433,9 +479,16 @@ export default function DeclarationsPage() {
                       </CardTitle>
                       <CardDescription className="text-xs mt-0.5">Aggregated purchase metrics for this tax year.</CardDescription>
                     </div>
-                    <Badge variant="outline" className="text-xs font-mono font-bold bg-primary/5 text-primary border-primary/20">
-                      {yearTransactions.length} Orders
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      {sdGroups.length > 0 && (
+                        <Badge variant="outline" className="text-xs font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
+                          {sdGroups.length} {sdGroups.length === 1 ? 'SD Sheet' : 'SD Sheets'}
+                        </Badge>
+                      )}
+                      <Badge variant="outline" className="text-xs font-mono font-bold bg-primary/5 text-primary border-primary/20">
+                        {yearTransactions.length} Orders
+                      </Badge>
+                    </div>
                   </div>
                 </CardHeader>
 
@@ -540,7 +593,13 @@ export default function DeclarationsPage() {
                               GYD $500
                             </Badge>
                           </div>
-                          <p className="text-[10px] text-muted-foreground mt-0.5">Official GGB yearly transaction breakdown.</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">
+                            {sdGroups.length > 1
+                              ? `Separate Excel tab per SD (${sdGroups.length} sheets: ${sdGroups.map(g => g.sdNumber).join(', ')}).`
+                              : sdGroups.length === 1
+                                ? `Official GGB yearly breakdown with SD ${sdGroups[0].sdNumber} in header.`
+                                : 'Official GGB yearly transaction breakdown.'}
+                          </p>
                         </div>
                       </div>
                       <Button
@@ -629,40 +688,71 @@ export default function DeclarationsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/10 font-medium">
-                      {yearTransactions.map((tx) => {
-                        const amountDwt = Number(tx.amountDwt || 0);
-                        let txGrossVal = 0;
-                        if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
-                          txGrossVal = Number(tx.g);
-                        } else if (amountDwt > 0 && tx.grossDwt && Number(tx.grossDwt) > 0) {
-                          const gDwt = Number(tx.grossDwt);
-                          txGrossVal = gDwt > 100000 && amountDwt < 5 ? gDwt : (amountDwt * gDwt);
-                        } else if (tx.grossDwt && Number(tx.grossDwt) > 0) {
-                          txGrossVal = Number(tx.grossDwt);
-                        } else if (tx.total && Number(tx.total) > 0) {
-                          txGrossVal = Math.round((Number(tx.total) / 0.925) * 100) / 100;
-                        }
-
-                        const txRoyaltyVal = Number(tx.r || 0) || (txGrossVal * 0.05);
-                        const txTaxVal = Number(tx.t || 0) || (txGrossVal * 0.025);
-                        const txNetVal = Number(tx.total || 0) || (txGrossVal - txRoyaltyVal - txTaxVal);
-
-                        return (
-                          <tr key={tx.id} className="hover:bg-zinc-100/50 dark:hover:bg-zinc-900/50 transition-colors">
-                            <td className="p-3 text-center text-muted-foreground">{tx.date}</td>
-                            <td className="p-3 text-center font-mono font-bold text-zinc-800 dark:text-zinc-200">
-                              {tx.sdNumber || 'N/A'}
+                      {sdGroups.map((group, groupIdx) => (
+                        <Fragment key={group.sdNumber}>
+                          <tr className="bg-primary/5 dark:bg-primary/10 border-y border-border/30">
+                            <td colSpan={9} className="px-3 py-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="text-[10px] font-mono font-black bg-background border-primary/30 text-primary">
+                                    Sheet {groupIdx + 1}
+                                  </Badge>
+                                  <span className="text-xs font-black text-zinc-900 dark:text-zinc-100">
+                                    SD Number: <span className="font-mono">{group.sdNumber === 'Unspecified' ? 'N/A' : group.sdNumber}</span>
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-semibold text-muted-foreground">
+                                  {group.transactions.length} {group.transactions.length === 1 ? 'transaction' : 'transactions'}
+                                </span>
+                              </div>
                             </td>
-                            <td className="p-3">{tx.district || 'N/A'}</td>
-                            <td className="p-3 text-muted-foreground">{tx.location || 'N/A'}</td>
-                            <td className="p-3 text-right font-mono font-bold">{amountDwt.toFixed(2)}</td>
-                            <td className="p-3 text-right font-mono">{formatCurrency(txGrossVal)}</td>
-                            <td className="p-3 text-right font-mono text-rose-500">{formatCurrency(txRoyaltyVal)}</td>
-                            <td className="p-3 text-right font-mono text-blue-500">{formatCurrency(txTaxVal)}</td>
-                            <td className="p-3 text-right font-mono font-bold text-primary">{formatCurrency(txNetVal)}</td>
                           </tr>
-                        );
-                      })}
+                          {group.transactions.map((tx) => {
+                            const amountDwt = Number(tx.amountDwt || 0);
+                            let txGrossVal = 0;
+                            if (tx.g !== undefined && tx.g !== null && Number(tx.g) > 0) {
+                              txGrossVal = Number(tx.g);
+                            } else if (amountDwt > 0 && tx.grossDwt && Number(tx.grossDwt) > 0) {
+                              const gDwt = Number(tx.grossDwt);
+                              txGrossVal = gDwt > 100000 && amountDwt < 5 ? gDwt : (amountDwt * gDwt);
+                            } else if (tx.grossDwt && Number(tx.grossDwt) > 0) {
+                              txGrossVal = Number(tx.grossDwt);
+                            } else if (tx.total && Number(tx.total) > 0) {
+                              txGrossVal = Math.round((Number(tx.total) / 0.925) * 100) / 100;
+                            }
+
+                            const txRoyaltyVal = Number(tx.r || 0) || (txGrossVal * 0.05);
+                            const txTaxVal = Number(tx.t || 0) || (txGrossVal * 0.025);
+                            const txNetVal = Number(tx.total || 0) || (txGrossVal - txRoyaltyVal - txTaxVal);
+
+                            return (
+                              <tr key={tx.id} className="hover:bg-zinc-100/50 dark:hover:bg-zinc-900/50 transition-colors">
+                                <td className="p-3 text-center text-muted-foreground">{tx.date}</td>
+                                <td className="p-3 text-center font-mono font-bold text-zinc-800 dark:text-zinc-200">
+                                  {tx.sdNumber || 'N/A'}
+                                </td>
+                                <td className="p-3">{tx.district || 'N/A'}</td>
+                                <td className="p-3 text-muted-foreground">{tx.location || 'N/A'}</td>
+                                <td className="p-3 text-right font-mono font-bold">{amountDwt.toFixed(2)}</td>
+                                <td className="p-3 text-right font-mono">{formatCurrency(txGrossVal)}</td>
+                                <td className="p-3 text-right font-mono text-rose-500">{formatCurrency(txRoyaltyVal)}</td>
+                                <td className="p-3 text-right font-mono text-blue-500">{formatCurrency(txTaxVal)}</td>
+                                <td className="p-3 text-right font-mono font-bold text-primary">{formatCurrency(txNetVal)}</td>
+                              </tr>
+                            );
+                          })}
+                          <tr className="bg-zinc-100/70 dark:bg-zinc-900/70 border-t border-border/30 font-black">
+                            <td colSpan={4} className="p-2.5 text-right text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                              SD {group.sdNumber === 'Unspecified' ? 'N/A' : group.sdNumber} Subtotal
+                            </td>
+                            <td className="p-2.5 text-right font-mono">{group.stats.dwt.toFixed(2)}</td>
+                            <td className="p-2.5 text-right font-mono">{formatCurrency(group.stats.gross)}</td>
+                            <td className="p-2.5 text-right font-mono text-rose-500">{formatCurrency(group.stats.royalty)}</td>
+                            <td className="p-2.5 text-right font-mono text-blue-500">{formatCurrency(group.stats.tax)}</td>
+                            <td className="p-2.5 text-right font-mono text-primary">{formatCurrency(group.stats.net)}</td>
+                          </tr>
+                        </Fragment>
+                      ))}
                     </tbody>
                   </table>
                 </div>

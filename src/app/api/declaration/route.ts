@@ -147,14 +147,56 @@ function generateDocxBuffer(templateBuf: Buffer, payload: any): Buffer {
   return Buffer.from(zipped);
 }
 
-async function generateXlsxBuffer(payload: any): Promise<Buffer> {
-  const customer = payload.customer || {};
-  const company = payload.company || {};
-  const year = payload.year || new Date().getFullYear();
-  const transactions = payload.transactions || [];
+function parseTransactionDateMs(dateStr: unknown): number {
+  if (!dateStr || typeof dateStr !== 'string') return 0;
+  const trimmed = dateStr.trim();
+  if (!trimmed) return 0;
+  if (trimmed.includes('.')) {
+    const parts = trimmed.split('.');
+    if (parts.length === 3) {
+      const day = Number(parts[0]);
+      const month = Number(parts[1]) - 1;
+      const rawYear = Number(parts[2]);
+      const year = rawYear < 100 ? 2000 + rawYear : rawYear;
+      const d = new Date(year, month, day);
+      if (!Number.isNaN(d.getTime())) return d.getTime();
+    }
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+}
 
-  const workbook = new ExcelJS.Workbook();
-  const ws = workbook.addWorksheet('No. 1');
+function makeSafeSheetName(sdKey: string, usedNames: Set<string>): string {
+  const isUnspecified = sdKey === 'Unspecified';
+  const cleaned = sdKey.replace(/[\\/?*[\]:]/g, '-').replace(/\s+/g, ' ').trim();
+  const baseRaw = isUnspecified
+    ? 'No SD'
+    : /^sd[\s_-]/i.test(cleaned)
+      ? cleaned
+      : `SD ${cleaned}`;
+
+  const maxLen = 31;
+  let candidate = baseRaw.slice(0, maxLen).trim() || 'No SD';
+  let suffix = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const suffixStr = ` (${suffix})`;
+    candidate = `${baseRaw.slice(0, maxLen - suffixStr.length).trim()}${suffixStr}`;
+    suffix++;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function populateSdWorksheet(
+  workbook: ExcelJS.Workbook,
+  sheetName: string,
+  sdLabel: string,
+  customer: any,
+  company: any,
+  year: number | string,
+  transactions: any[]
+) {
+  const ws = workbook.addWorksheet(sheetName);
 
   // Title
   ws.mergeCells('B1:M1');
@@ -173,6 +215,11 @@ async function generateXlsxBuffer(payload: any): Promise<Buffer> {
   ws.getCell('B3').font = { name: 'Arial', size: 10 };
   ws.getCell('D3').value = year;
   ws.getCell('D3').font = { name: 'Arial', size: 10, bold: true };
+
+  ws.getCell('I3').value = 'S.D NO: …........................................';
+  ws.getCell('I3').font = { name: 'Arial', size: 10 };
+  ws.getCell('K3').value = sdLabel;
+  ws.getCell('K3').font = { name: 'Arial', size: 10, bold: true };
 
   ws.getCell('B4').value = 'Entity sold at: …..............................................................';
   ws.getCell('B4').font = { name: 'Arial', size: 10 };
@@ -389,6 +436,47 @@ async function generateXlsxBuffer(payload: any): Promise<Buffer> {
   ws.getColumn(11).width = 14;
   ws.getColumn(12).width = 14;
   ws.getColumn(13).width = 16;
+}
+
+async function generateXlsxBuffer(payload: any): Promise<Buffer> {
+  const customer = payload.customer || {};
+  const company = payload.company || {};
+  const year = payload.year || new Date().getFullYear();
+  const transactions = Array.isArray(payload.transactions) ? payload.transactions : [];
+
+  const workbook = new ExcelJS.Workbook();
+
+  // Group transactions by SD number so each SD gets its own worksheet tab
+  const groupedBySd = new Map<string, any[]>();
+  for (const tx of transactions) {
+    const sdKey = String(tx.sdNumber || '').trim() || 'Unspecified';
+    const list = groupedBySd.get(sdKey);
+    if (list) {
+      list.push(tx);
+    } else {
+      groupedBySd.set(sdKey, [tx]);
+    }
+  }
+
+  if (groupedBySd.size === 0) {
+    populateSdWorksheet(workbook, 'No. 1', 'N/A', customer, company, year, []);
+  } else {
+    const sortedSdKeys = Array.from(groupedBySd.keys()).sort((a, b) => {
+      if (a === 'Unspecified') return 1;
+      if (b === 'Unspecified') return -1;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    const usedSheetNames = new Set<string>();
+    for (const sdKey of sortedSdKeys) {
+      const sdTransactions = [...(groupedBySd.get(sdKey) || [])].sort(
+        (a, b) => parseTransactionDateMs(b.date) - parseTransactionDateMs(a.date)
+      );
+      const sheetName = makeSafeSheetName(sdKey, usedSheetNames);
+      const sdLabel = sdKey === 'Unspecified' ? 'N/A' : sdKey;
+      populateSdWorksheet(workbook, sheetName, sdLabel, customer, company, year, sdTransactions);
+    }
+  }
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);
